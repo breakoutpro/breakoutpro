@@ -1,8 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from "react";
-import { DISCLAIMER } from "./utils/helpers";
-import AuthScreen from "./screens/AuthScreen";
-import HeaderAuth from "./components/HeaderAuth";
+import { G, DISCLAIMER } from "./utils/helpers";
 import { STOCKS } from "./data/stocks";
+import { NEWS } from "./data/news";
 import { useLiveNews } from "./hooks/useLiveNews";
 import { useMarketMood } from "./hooks/useMarketMood";
 import { useResponsive } from "./hooks/useResponsive";
@@ -10,7 +9,6 @@ import { useWatchlist } from "./hooks/useWatchlist";
 import { DEMO_STOCKS } from "./data/marketsStocks";
 import ProvenanceBadge from "./components/ProvenanceBadge";
 import { ThemeProvider, useTheme } from "./theme/ThemeProvider";
-import { t, useLang } from "./i18n/translations";
 import DisclaimerTicker from "./components/DisclaimerTicker";
 // SAFETY PATCH: useWatchlistAlerts import removed - fabricated candle-based
 // pattern detection was firing real OS notifications on simulated data.
@@ -36,17 +34,12 @@ import AIScreen     from "./screens/AI";
 import LearnScreen  from "./screens/Learn";
 import NewsScreen   from "./screens/News";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { useDensity } from "./theme/density";
-import { setOpenIntent, parseOpenUrl } from "./alerts/openIntent";
 var OIChain = lazy(function(){ return import("./screens/OIChain"); });
 var PriceActionZones = lazy(function(){ return import("./screens/PriceActionZones"); });
 var RangeIntelligence = lazy(function(){ return import("./screens/home/RangeIntelligence"); });
-var ChartPatternScanner = lazy(function(){ return import("./screens/ChartPatternScanner"); });
-var BreakoutTimeframe = lazy(function(){ return import("./screens/BreakoutTimeframe"); });
 var MarketMood = lazy(function(){ return import("./screens/MarketMood"); });
-var LargeCapMovers = lazy(function(){ return import("./screens/LargeCapMovers"); });
 var BreakoutScanner = lazy(function(){ return import("./screens/BreakoutScanner"); });
-var AlertsScreen = lazy(function(){ return import("./screens/SmartAlertsPro"); });
+var AlertsScreen = lazy(function(){ return import("./screens/Alerts"); });
 var ExpiryAlerts = lazy(function(){ return import("./screens/ExpiryAlerts"); });
 var SettingsScreen = lazy(function(){ return import("./screens/Settings"); });
 var AIBriefing = lazy(function(){ return import("./screens/AIBriefing"); });
@@ -95,8 +88,101 @@ var AlertCenterPro = lazy(function(){ return import("./screens/AlertCenterPro");
 
 function Loader() {
   return (
-    <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:200,color:"var(--bp-text2,#64748B)",fontSize:14,fontWeight:700}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:200,color:G,fontSize:14,fontWeight:700}}>
       Loading...
+    </div>
+  );
+}
+
+function AuthScreen(props) {
+  var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
+
+  var [mode,setMode] = useState("login");
+  var [name,setName] = useState("");
+  var [phone,setPhone] = useState("");
+  var [pass,setPass] = useState("");
+  var [invite,setInvite] = useState("");
+  var [err,setErr] = useState("");
+
+  function submit() {
+    setErr("");
+    if(!phone||phone.length<10){setErr("Enter valid 10-digit phone");return;}
+    if(!pass||pass.length<6){setErr("Password min 6 chars");return;}
+    setErr("Checking...");
+
+    if(mode=="register"){
+      // Verify invite code on the SERVER (code list never ships to the browser).
+      fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"verifyCode",code:(invite||"").trim()})})
+        .then(function(r){return r.json();})
+        .then(function(d){
+          if(!d||!d.ok){ setErr("Valid invite code required for private beta"); return; }
+          if(!name){ setErr("Enter your name"); return; }
+          // Beta access granted by server. Store session token only (no password persisted).
+          try{ sessionStorage.setItem("bp_session", d.token||""); }catch(e){}
+          try{
+            var reg=JSON.parse(localStorage.getItem("bp_users")||"{}");
+            reg[phone]={name:name,phone:phone}; // no plaintext password stored
+            localStorage.setItem("bp_users",JSON.stringify(reg));
+          }catch(e){}
+          props.onLogin({name:name,phone:phone,trialStart:Date.now()});
+        })
+        .catch(function(){ setErr("Network error. Try again."); });
+      return;
+    }
+
+    // LOGIN: try admin (server-verified) first, then known beta user.
+    fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"admin",phone:phone,pass:pass})})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if(d&&d.ok&&d.role=="admin"){
+          try{ sessionStorage.setItem("bp_session", d.token||""); }catch(e){}
+          props.onLogin({name:"Admin",phone:phone,isAdmin:true,isPrem:true,trialStart:Date.now()});
+          return;
+        }
+        // Not admin: check locally-registered beta user (registered earlier via server code check).
+        var users={};
+        try{users=JSON.parse(localStorage.getItem("bp_users")||"{}");}catch(e){}
+        if(!users[phone]){ setErr("No account found. Register with your invite code."); return; }
+        props.onLogin({name:users[phone].name||"Trader",phone:phone,trialStart:Date.now()});
+      })
+      .catch(function(){ setErr("Network error. Try again."); });
+  }
+
+  var inp={width:"100%",background:"#fff",border:"1.5px solid #E5E7EB",borderRadius:10,padding:"12px 12px",color:"#111827",fontSize:14,fontFamily:"inherit",outline:"none",boxSizing:"border-box",marginBottom:12};
+  return (
+    <div style={{background:"#F8F9FA",minHeight:"100vh",display:"flex",flexDirection:"column"}}>
+      <div style={{flex:1,minHeight:"85vh",display:"flex",alignItems:"center",justifyContent:"center",padding:"24px 16px"}}>
+        <div style={{maxWidth:400,width:"100%",background:theme.c.card,border:"1px solid "+theme.c.border,borderRadius:16,boxShadow:"0 8px 30px rgba(0,0,0,0.08)",overflow:"hidden"}}>
+          <div style={{padding:"32px 28px 20px",textAlign:"center",borderBottom:"1px solid "+theme.c.border}}>
+            <div style={{width:56,height:56,borderRadius:16,background:"#2563EB",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 12px",boxShadow:"0 4px 14px rgba(37,99,235,0.3)"}}>
+              <span style={{fontFamily:"Arial",fontSize:18,fontWeight:900,color:"#fff"}}>BP</span>
+            </div>
+            <div style={{fontSize:22,fontWeight:900,color:"#111827"}}>Breakout<span style={{color:G}}> Pro</span></div>
+            <div style={{fontSize:12,color:theme.c.warn,fontWeight:800,letterSpacing:2,marginTop:4}}>CATCH EVERY BREAKOUT</div>
+            <div style={{display:"inline-block",marginTop:8,background:"#EFF6FF",border:"1px solid #BFDBFE",borderRadius:20,padding:"4px 12px"}}>
+              <span style={{fontSize:12,fontWeight:800,color:"#2563EB"}}>Private Beta &bull; Early Access Testing</span>
+            </div>
+            <div style={{fontSize:12,color:"#9CA3AF",marginTop:8}}>India's Advanced Market Intelligence Platform</div>
+          </div>
+          <div style={{padding:"24px 28px"}}>
+            <div style={{display:"flex",background:"#F3F4F6",borderRadius:12,padding:4,marginBottom:24}}>
+              {[["login","Login"],["register","Register"]].map(function(kv){
+                var act=mode==kv[0];
+                return <button key={kv[0]} onClick={function(){setMode(kv[0]);setErr("");}} style={{flex:1,padding:"12px",borderRadius:9,border:"none",background:act?"#fff":"transparent",color:act?"#111827":"#6B7280",fontWeight:act?700:500,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{kv[1]}</button>;
+              })}
+            </div>
+            {err?<div style={{background:"#FEF2F2",border:"1px solid #FECACA",borderRadius:10,padding:"12px 12px",marginBottom:12,fontSize:12,color:theme.c.down}}>! {err}</div>:null}
+            {mode=="register"?<input style={inp} placeholder="Full Name" value={name} onChange={function(e){setName(e.target.value);}}/>:null}
+            {mode=="register"?<input style={inp} placeholder="Invite Code (private beta)" value={invite} onChange={function(e){setInvite(e.target.value);}}/>:null}
+            <input style={inp} placeholder="Phone (10 digits)" type="tel" maxLength={10} value={phone} onChange={function(e){setPhone(e.target.value);}}/>
+            <input style={inp} placeholder="Password (min 6 chars)" type="password" value={pass} onChange={function(e){setPass(e.target.value);}}/>
+            <button style={{width:"100%",boxSizing:"border-box",background:theme.c.blue,border:"none",borderRadius:12,padding:"16px",fontSize:14,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit",transition:"filter 0.15s"}} onMouseOver={function(e){e.target.style.filter="brightness(1.08)";}} onMouseOut={function(e){e.target.style.filter="none";}} onClick={submit}>
+              {mode=="login"?"Login to Breakout Pro":"Create Account"}
+            </button>
+            <div style={{marginTop:16,background:"#FFF7ED",border:"1px solid #FED7AA",borderRadius:10,padding:"10px 12px",fontSize:11,color:"#92400E",textAlign:"center"}}>! {DISCLAIMER}</div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -170,7 +256,7 @@ function HeatmapScreen() {
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
 
   var DB=theme.c.bg,G2=theme.c.up,R=theme.c.down,T1=theme.c.text1;
-  function col(chg){if(chg>=1.5)return{bg:G2,tx:theme.c.bg};if(chg>=0)return{bg:theme.c.bullSoft,tx:G2};if(chg>-1.5)return{bg:theme.c.bearSoft,tx:R};return{bg:R,tx:theme.c.bg};}
+  function col(chg){if(chg>=3)return{bg:theme.c.brand,tx:"#fff"};if(chg>=1.5)return{bg:"#4CAF50",tx:"#fff"};if(chg>=0)return{bg:"rgba(0,153,68,0.12)",tx:G2};if(chg>=-1.5)return{bg:"rgba(220,38,38,0.12)",tx:R};return{bg:R,tx:"#fff"};}
   return (
     <div style={{background:DB,minHeight:"100%",paddingBottom:80,fontFamily:"Inter,Arial,sans-serif"}}>
       <div style={{padding:"16px 16px 8px",fontSize:16,fontWeight:900,color:T1}}>NIFTY 50 <span style={{color:theme.c.brand}}>Heatmap</span></div>
@@ -202,8 +288,6 @@ function FiiScreen() {
 
 function MoreScreen(props) {
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-  useLang();
-  var D = useDensity();
 
   var BG = theme.c.bg;
   var CARD = theme.c.card;
@@ -238,26 +322,26 @@ function MoreScreen(props) {
   };
 
   var sections = [
-    {title:"Practice & Learning", sk:"practice", items:[
+    {title:"Practice & Learning", items:[
       {id:"portfolio",  label:"Portfolio Analytics",  sub:"AI analyzes your holdings (educational)"},
       {id:"paper",      label:"Paper Trading",         sub:"Virtual Rs 5L  practice free"},
       {id:"quiz",       label:"Daily Quiz",            sub:"Earn XP and badges"},
       {id:"challenges", label:"Challenges",            sub:"Skill milestones and XP rewards"},
       {id:"watchlist",  label:"My Watchlist",          sub:"Track favorite stocks"},
     ]},
-    {title:"Tools & Calculators", sk:"tools", items:[
+    {title:"Tools & Calculators", items:[
       {id:"datahub",  label:"Data Hub",             sub:"100+ data points, 15 categories"},
       {id:"voice",    label:"AI Voice Assistant",  sub:"Ask market questions by voice"},
       {id:"backtest", label:"Backtesting",          sub:"Test strategies on historical data"},
       {id:"strategy", label:"Strategy Builder",     sub:"Create custom buy/sell rules"},
       {id:"journal",  label:"Trading Journal",      sub:"Track trades and P&L history"},
-      {id:"tools",    label:"Risk Calculator",      sub:"R:R ratio, position size, risk & target"},
+      {id:"tools",    label:"Risk Calculator",      sub:"R:R ratio, position size, Greeks"},
     ]},
-    {title:"Account & Settings", sk:"account", items:[
+    {title:"Account & Settings", items:[
       {id:"profile",    label:"Profile",            sub:"Personal info, KYC, preferences"},
       {id:"morning",    label:"Morning Pulse",      sub:"AI overnight + market briefing"},
       {id:"marketclose",label:"Market Close Summary",sub:"Today's recap and tomorrow's watch"},
-      {id:"news",       label:"Market News",        sub:"Headlines from the news provider"},
+      {id:"news",       label:"Market News",        sub:"Live news feed from ET Markets"},
       {id:"ipo",        label:"IPO Center Pro",       sub:"Educational/Demo IPO Center - details, timeline, education"},
       {id:"settings",   label:"Settings",           sub:"Alerts, notifications, preferences"},
       {id:"referral",   label:"Refer & Earn",       sub:"Invite friends, unlock Premium"},
@@ -269,8 +353,6 @@ function MoreScreen(props) {
       {id:"optionsintelpro", label:"Options Intelligence Pro", sub:"Greeks, Max Pain, PCR, IV Crush - fully offline"},
       {id:"pazones", label:"Smart Price Action Zones", sub:"Historical support/resistance zones - educational analysis"},
       {id:"rangeintel", label:"Range Intelligence", sub:"Multi-timeframe range structure - educational analysis"},
-      {id:"chartscanner", label:"Chart Pattern Scanner", sub:"Candle patterns on verified daily candles - Current and History"},
-      {id:"breakouttf", label:"Breakout Time Frame Confirmation", sub:"Breakout vs higher time frames on verified candles - educational"},
       {id:"stockresearchpro", label:"AI Stock Research Pro", sub:"Real technical analysis, honest data-availability"},
       {id:"marketreplay", label:"Market Replay Simulator", sub:"Replay real historical candles, mark your decisions"},
       {id:"econcalendar", label:"Economic Calendar Pro", sub:"Educational/Demo Calendar - RBI, Fed, CPI, earnings & more"},
@@ -285,27 +367,27 @@ function MoreScreen(props) {
 
   return (
     <div style={{background:BG,minHeight:"100vh",paddingBottom:80,fontFamily:"Inter,Arial,sans-serif"}}>
-      <div style={{background:BG,padding:D.on?"12px 16px 8px":"24px 16px 16px",borderBottom:"1px solid "+BORDER}}>
-        <div style={{fontSize:D.on?20:22,fontWeight:900,color:T1}}>{t("more.title")}</div>
-        <div style={{fontSize:12,color:T2,marginTop:D.on?2:4}}>{t("more.subtitle")}</div>
+      <div style={{background:BG,padding:"24px 16px 16px",borderBottom:"1px solid "+BORDER}}>
+        <div style={{fontSize:22,fontWeight:900,color:T1}}>More Features</div>
+        <div style={{fontSize:12,color:T2,marginTop:4}}>Tools, practice, account settings</div>
       </div>
-      <div style={D.on ? {padding:"12px 16px",columnWidth:400,columnGap:12} : {padding:"12px 16px"}}>
+      <div style={{padding:"12px 16px"}}>
         {sections.map(function(sec){
           return (
-            <div key={sec.title} style={{marginBottom:D.on?12:16,minWidth:0,breakInside:D.on?"avoid":undefined}}>
-              <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:1,marginBottom:D.on?6:12,paddingLeft:4}}>{t("more.sec."+sec.sk, sec.title).toUpperCase()}</div>
-              <div style={{background:CARD,border:"1px solid "+BORDER,borderRadius:D.on?12:16,overflow:"hidden"}}>
+            <div key={sec.title} style={{marginBottom:16}}>
+              <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:1,marginBottom:12,paddingLeft:4}}>{sec.title.toUpperCase()}</div>
+              <div style={{background:CARD,border:"1px solid "+BORDER,borderRadius:16,overflow:"hidden"}}>
                 {sec.items.map(function(item,i){
                   var isAction = !!item.action;
                   var iconBg = isAction ? "rgba(37,99,235,0.08)" : CARD2;
                   var iconBorder = isAction ? BLUE : BORDER;
                   var iconColor = isAction ? BLUE : T2;
                   return (
-                    <div key={item.id} onClick={function(){props.setTab(item.id);}} style={{display:"flex",alignItems:"center",gap:12,padding:D.on?"8px 12px":"16px 16px",borderBottom:i<sec.items.length-1?"1px solid "+BORDER2:"none",cursor:"pointer"}}>
-                      <div style={{width:D.on?34:40,height:D.on?34:40,borderRadius:D.on?10:12,background:iconBg,border:"1px solid "+iconBorder,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,color:iconColor}} dangerouslySetInnerHTML={{__html:ICONS[item.id]||ICONS.tools}}/>
-                      <div style={{flex:1,minWidth:0}}>
-                        <div style={{fontSize:14,fontWeight:700,color:isAction?BLUE:T1}}>{t("more."+item.id+".l", item.label)}</div>
-                        <div style={{fontSize:12,color:T2,marginTop:D.on?2:4}}>{t("more."+item.id+".s", item.sub)}</div>
+                    <div key={item.id} onClick={function(){props.setTab(item.id);}} style={{display:"flex",alignItems:"center",gap:12,padding:"16px 16px",borderBottom:i<sec.items.length-1?"1px solid "+BORDER2:"none",cursor:"pointer"}}>
+                      <div style={{width:40,height:40,borderRadius:12,background:iconBg,border:"1px solid "+iconBorder,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,color:iconColor}} dangerouslySetInnerHTML={{__html:ICONS[item.id]||ICONS.tools}}/>
+                      <div style={{flex:1}}>
+                        <div style={{fontSize:14,fontWeight:700,color:isAction?BLUE:T1}}>{item.label}</div>
+                        <div style={{fontSize:12,color:T2,marginTop:4}}>{item.sub}</div>
                       </div>
                       <span style={{color:T3,fontSize:18}}>&#8250;</span>
                     </div>
@@ -322,29 +404,19 @@ function MoreScreen(props) {
 
 function AppInner() {
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-  useLang(); // whole app re-renders the moment the language changes (no reload)
 
   var liveNewsData = useLiveNews();
   var mm = useMarketMood();
   // SAFETY PATCH: watchlistAlerts engine unmounted - see notes above.
-  // Only headlines the provider returned. No stored or example headlines are ever substituted.
-  var LIVE_NEWS = liveNewsData.news;
+  var LIVE_NEWS = liveNewsData.news.length > 0 ? liveNewsData.news : NEWS;
   function getSess(){
     try{var s=JSON.parse(localStorage.getItem("bp_sess")||"null");if(s&&s.name&&s.phone)return s;return null;}catch(e){return null;}
   }
   var saved = getSess();
   var [splash,setSplash] = useState(true);
-  var [showTutorial,setShowTutorial] = useState(false); // first-run welcome modal removed
+  var [showTutorial,setShowTutorial] = useState(function(){ try{ return shouldShowTutorial(); }catch(e){ return false; } });
   var [user,setUser] = useState(saved);
   var [tab,setTab] = useState("home");
-  // Logged-out visitors see the public Home page only. Anything else asks them to sign in first
-  // (authMode picks the Login / Register tab) and returns to the page they wanted afterwards.
-  var [authMode,setAuthMode] = useState(null);
-  var [afterLogin,setAfterLogin] = useState(null);
-  var [indexDeepLink,setIndexDeepLink] = useState(null); // Home index card -> existing index detail page inside Markets
-  useEffect(function(){
-    if(!user && tab!="home"){ setAfterLogin(tab); setAuthMode("login"); setTab("home"); }
-  },[user,tab]);
   var [notifAsked,setNotifAsked] = useState(false);
   var [selectedStock,setSelectedStock] = useState(null);
   var [academyDeepLink,setAcademyDeepLink] = useState(null);
@@ -372,38 +444,23 @@ function AppInner() {
   var trialDays  = Math.max(0,7-Math.floor((Date.now()-trialStart)/(1000*60*60*24)));
 
   useEffect(function(){
-    var splashTimer=setTimeout(function(){setSplash(false);},1500);
+    var t=setTimeout(function(){setSplash(false);},1500);
     // Register service worker
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(function(){});
-      // Notification tap while the app is already open: the service worker asks us to open the alert.
-      try{
-        navigator.serviceWorker.addEventListener("message", function(ev){
-          var d = ev && ev.data;
-          if(d && d.type=="bp-open"){
-            var o = parseOpenUrl(d.url);
-            if(o){ setOpenIntent({ id:o.id, symbol:d.symbol||null }); setTab("alerts"); }
-          }
-        });
-      }catch(e){}
     }
-    // Notification tap that launched the app: /?tab=alerts&open=<id>
-    try{
-      var launch = parseOpenUrl(window.location.search);
-      if(launch){ setOpenIntent({ id:launch.id, symbol:null }); setTab("alerts"); }
-    }catch(e){}
     // Inject CSS animations
     if (!document.getElementById("bp-global-css")) {
       var el = document.createElement("style");
       el.id = "bp-global-css";
-      el.textContent = "@keyframes slideDown{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:translateY(0)}} @keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}} @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}} * {-webkit-tap-highlight-color:transparent;} input,select,textarea{background:var(--bp-input-bg,#0E131A)!important;color:var(--bp-text,#fff)!important;border-color:var(--bp-border,#27303D)!important;} input::placeholder,textarea::placeholder{color:var(--bp-text3,#8591A3)!important;} ::-webkit-scrollbar{width:2px;height:2px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:var(--bp-border,#27303D);border-radius:10px}";
+      el.textContent = "@keyframes slideDown{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:translateY(0)}} @keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}} @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}} body{background:#07111F!important;} * {-webkit-tap-highlight-color:transparent;} input,select,textarea{background:rgba(16,27,46,0.9)!important;color:#fff!important;border-color:#1E3A5F!important;} ::-webkit-scrollbar{width:2px;height:2px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:#1E3A5F;border-radius:10px}";
       document.head.appendChild(el);
     }
-    return function(){clearTimeout(splashTimer);};
+    return function(){clearTimeout(t);};
   },[]);
 
   // Browser back button support
-  var MORE_SCREENS = ["global","movers","heatmap","fiidii","journal","challenges","sub","tools","candle","chart","detector","analysis","scalper","quiz","briefing","oi","alerts","settings","patterns","paper","share","morning","watchlist","chartscanner","breakouttf"];
+  var MORE_SCREENS = ["global","heatmap","fiidii","journal","challenges","sub","tools","candle","chart","detector","analysis","scalper","quiz","briefing","oi","alerts","settings","patterns","paper","share","morning","watchlist"];
   useEffect(function(){
     function onBack(e){
       e.preventDefault();
@@ -436,15 +493,6 @@ function AppInner() {
     setTab(newTab);
   }
 
-  // Back from a detail screen: use browser history when this screen was pushed
-  // by goTo (so the browser Back button and the in-app Back stay in step),
-  // otherwise fall back to Home.
-  function goBack(){
-    var st = null;
-    try{ st = window.history.state; }catch(e){}
-    if(st && st.tab && tab!="home"){ window.history.back(); } else { setTab("home"); }
-  }
-
   function login(u){
     if(!u.trialStart)u.trialStart=Date.now();
     setUser(u);setIsPrem(u.isPrem||u.isAdmin||false);
@@ -454,7 +502,6 @@ function AppInner() {
     setUser(null);setIsPrem(false);
     try{localStorage.removeItem("bp_sess");}catch(e){}
     setSidebar(false);
-    setTab("home");setAuthMode(null);setAfterLogin(null);
   }
   function upgrade(plan){
     var nu=Object.assign({},user,{isPrem:true,plan:plan.id});
@@ -481,17 +528,17 @@ function AppInner() {
 
   var hp={nifty:nifty,sensex:sensex,bankNifty:bankNifty,midcap:midcap,
     stocks:STOCKS,news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
-    onBriefing:loadBriefing,user:user,setTab:goTo,glTab:glTab,setGlTab:setGlTab};
+    onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","movers","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","chartscanner","breakouttf","breakoutscan"];
+  var KNOWN_TABS = ["home","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan"];
 
   function renderScreen(){
     return (
       <ErrorBoundary key={tab}>
       <Suspense fallback={<Loader/>}>
         <AlertBanner/>
-        {tab=="home"     ? <HomeScreen mm={mm} nifty={hp.nifty} sensex={hp.sensex} bankNifty={hp.bankNifty} midcap={hp.midcap} stocks={hp.stocks} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onAuth={function(m){ setAuthMode(m); }} onLogout={logout} onOpenIndex={function(ix){ setIndexDeepLink(ix); goTo("markets"); }} liveNews={liveNewsData} onSelectStock={function(st){ setSelectedStock(st); goTo("stockprofile"); }} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
-        {tab=="markets"  ? <MarketsScreen stocks={STOCKS} openIndex={indexDeepLink} onIndexOpened={function(){ setIndexDeepLink(null); }}/> : null}
+        {tab=="home"     ? <HomeScreen mm={mm} nifty={hp.nifty} sensex={hp.sensex} bankNifty={hp.bankNifty} midcap={hp.midcap} stocks={hp.stocks} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
+        {tab=="markets"  ? <MarketsScreen stocks={STOCKS}/> : null}
         {tab=="scan"     ? <ScannerScreen stocks={STOCKS}/> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){setTab("home");}} /> : null}
         {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){setTab("home");}} /> : null}
@@ -514,13 +561,13 @@ function AppInner() {
         {tab=="learn"    ? <LearnScreen/> : null}
         {tab=="ai"       ? <AIScreen/> : null}
         {tab=="briefing" ? <AIBriefing/> : null}
-        {tab=="alerts"   ? <AlertsScreen setTab={setTab} onOpenInstrument={function(st){ setSelectedStock(st); setTab("stockprofile"); }}/> : null}
+        {tab=="alerts"   ? <AlertsScreen setTab={setTab}/> : null}
         {tab=="settings"  ? <SettingsScreen user={user} isPrem={isPrem} isAdmin={isAdmin} setTab={setTab} onLogout={logout}/> : null}
         {tab=="studio"    ? <SocialStudio setTab={setTab}/> : null}
         {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){setTab("more");}}/> : null}
         {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);setTab("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
         {tab=="aimentor"  ? <AIMentor onBack={function(){setTab("more");}} onOpenModule={function(){setTab("academy");}} onOpenLibrary={function(){setTab("academy");}} onOpenPractice={function(){setTab("academy");}}/> : null}
-        {tab=="optionsintelpro" ? <OptionsIntelPro onBack={function(){setTab("more");}} onOpenLiveChain={function(){setTab("oi");}}/> : null}
+        {tab=="optionsintelpro" ? <OptionsIntelPro onBack={function(){setTab("more");}}/> : null}
         {tab=="stockresearchpro" ? <StockResearchPro onBack={function(){setTab("more");}}/> : null}
         {tab=="marketreplay" ? <MarketReplaySimulator onBack={function(){setTab("more");}}/> : null}
         {tab=="econcalendar" ? <EconomicCalendarPro onBack={function(){setTab("more");}}/> : null}
@@ -535,9 +582,9 @@ function AppInner() {
         {tab=="watchlist" ? <WatchlistScreen setTab={setTab}/> : null}
         {tab=="patterns"  ? <ChartPatterns/> : null}
         {tab=="paper"     ? <PaperTrading isPrem={isPrem} setTab={setTab}/> : null}
-        {tab=="news"     ? <NewsScreen news={LIVE_NEWS} newsStatus={liveNewsData.status} overnightNews={liveNewsData.overnightNews} isAdmin={isAdmin} setTab={setTab}/> : null}
+        {tab=="news"     ? <NewsScreen news={LIVE_NEWS} overnightNews={liveNewsData.overnightNews} isAdmin={isAdmin} setTab={setTab}/> : null}
         {tab=="candle"   ? <CandleScreen setTab={setTab}/> : null}
-        {tab=="chart"    ? <ChartEngine setTab={setTab}/> : null}
+        {tab=="chart"    ? <ChartEngine/> : null}
         {tab=="detector" ? <CandleDetector setTab={setTab}/> : null}
         {tab=="analysis" ? <MarketAnalysis/> : null}
         {tab=="scalper"  ? <ScalperMode setTab={setTab}/> : null}
@@ -551,12 +598,9 @@ function AppInner() {
         {tab=="sub"        ? <SubScreen isPrem={isPrem} trialDays={trialDays} onUpgrade={upgrade}/> : null}
         {tab=="oi"       ? <OIChain/> : null}
         {tab=="pazones"  ? <PriceActionZones onBack={function(){setTab("more");}} setTab={setTab}/> : null}
-        {tab=="rangeintel" ? <RangeIntelligence setTab={function(t2){ if(t2=="home") goBack(); else goTo(t2); }} mm={mm}/> : null}
-        {tab=="chartscanner" ? <ChartPatternScanner mm={mm} onBack={function(){setTab("more");}}/> : null}
-        {tab=="breakouttf" ? <BreakoutTimeframe onBack={goBack}/> : null}
-        {tab=="marketmood" ? <MarketMood mm={mm} onClose={goBack}/> : null}
-        {tab=="breakoutscan" ? <BreakoutScanner onBack={goBack}/> : null}
-        {tab=="movers" ? <LargeCapMovers/> : null}
+        {tab=="rangeintel" ? <RangeIntelligence setTab={setTab} mm={mm}/> : null}
+        {tab=="marketmood" ? <MarketMood mm={mm} onClose={function(){setTab("home");}}/> : null}
+        {tab=="breakoutscan" ? <BreakoutScanner onBack={function(){setTab("home");}}/> : null}
         {tab=="tools"    ? <ToolsScreen/> : null}
         {KNOWN_TABS.indexOf(tab)==-1 ? <MoreScreen setTab={setTab}/> : null}
       </Suspense>
@@ -566,12 +610,7 @@ function AppInner() {
 
   if(splash) return <SplashScreen onDone={function(){setSplash(false);}}/>;
 
-  if(!user && authMode) return (
-    <AuthScreen mode={authMode} disclaimer={DISCLAIMER}
-      onClose={function(){ setAuthMode(null); setAfterLogin(null); }}
-      onLogin={function(u){ login(u); setAuthMode(null); if(afterLogin){ setTab(afterLogin); } setAfterLogin(null); }}/>
-  );
-
+  if(!user) return <AuthScreen onLogin={login}/>;
 
   var tutorialOverlay = showTutorial ? <FirstRunTutorial onClose={function(){setShowTutorial(false);}}/> : null;
 
@@ -593,36 +632,52 @@ function AppInner() {
   // zoomed behavior unchanged (flagged here, not silently decided) since
   // removing zoom for lg/xl/xxl must not silently change tv/tv4k too.
   var showRightPanel = (bp=="xl" || isXxl || isTvClass) && tab!="home";
-  var rightW = isTvClass?280:(isXxl?300:264);
+  var rightW = 280;
   var shellMax = isXxl?2200:(isTvClass?2200:1800);
-  var shellPad = isXxl?24:(isTvClass?32:16);
-  var shellGap = isXxl?20:(isTvClass?28:16);
-  var shellChromeH = 56 + (tab=="home" ? 37 : 0) + shellPad; // header + market ticker (Home only, 36px + 1px border) + vertical shell padding
+  var shellPad = isXxl?32:(isTvClass?32:24);
+  var shellGap = isXxl?28:(isTvClass?28:24);
   var zoomLevel = isTvClass?1.5:1; // lg/xl/xxl: no zoom (locked contract). tv/tv4k: unchanged current value.
   var centerMaxW = isDesktop ? "none" : (isTablet ? 1000 : 430);
 
   // The mobile app column (unchanged on mobile).
   var appColumn = (
-    <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":((tab=="home" && typeof CSS!="undefined" && CSS.supports && CSS.supports("height","100dvh"))?"100dvh":"100vh"),boxSizing:"border-box",paddingBottom:(!isDesktop && tab=="home")?"calc(61px + env(safe-area-inset-bottom))":0,fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
-      {/* Market ticker: Home only. Mobile and tablet render it inside the Home header block (EquityHomeMobile / EquityHomeTablet). */}
+    <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
       <div style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
-        {!isDesktop && tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search"&&tab!="rangeintel" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
+        {!isDesktop && tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
         {/* SAFETY PATCH: PatternAlertBanner removed with its fake data source. */}
         <OfflineBanner/>
         {renderScreen()}
       </div>
       {/* BUILD FIX: ExpiryAlertPopup render removed with its import above. */}
-      <DisclaimerTicker wrap={!isDesktop && !isTablet && tab=="home"}/>
+      {!notifAsked && typeof Notification != "undefined" && Notification.permission == "default" ? (
+        <div style={{flexShrink:0,padding:"8px 14px 0"}}>
+          <div style={{background:theme.c.card,border:"1px solid "+theme.c.border,borderRadius:14,padding:"12px 16px",display:"flex",alignItems:"center",gap:12,boxShadow:"0 -4px 20px rgba(0,0,0,0.15)"}}>
+            <div style={{fontSize:22}}>&#128276;</div>
+            <div style={{flex:1}}>
+              <div style={{fontSize:12,fontWeight:700,color:theme.c.text1,marginBottom:4}}>Enable Alert Notifications</div>
+              <div style={{fontSize:12,color:theme.c.text2}}>Get breakout & pattern alerts on your phone</div>
+            </div>
+            <button onClick={function(){
+              setNotifAsked(true);
+              if (typeof Notification != "undefined") {
+                Notification.requestPermission();
+              }
+            }} style={{background:theme.c.brand,border:"none",borderRadius:10,padding:"8px 16px",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>Enable</button>
+            <button onClick={function(){setNotifAsked(true);}} style={{background:"none",border:"none",color:theme.c.text3,fontSize:14,cursor:"pointer",padding:4}}>X</button>
+          </div>
+        </div>
+      ) : null}
+      <DisclaimerTicker/>
       {!isDesktop ? <TabBar tab={tab} setTab={goTo}/> : null}
-      {sidebar && user ?(
+      {sidebar?(
         <div style={{position:"absolute",top:0,left:0,right:0,bottom:0,zIndex:200,display:"flex"}}>
-          <div style={{width:260,background:theme.c.card,borderRight:"1px solid "+theme.c.border,display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
-            <div style={{padding:"24px 16px",borderBottom:"1px solid "+theme.c.border2}}>
+          <div style={{width:260,background:"#fff",borderRight:"1px solid #E5E7EB",display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
+            <div style={{padding:"24px 16px",borderBottom:"1px solid #F0F0F0"}}>
               <div style={{display:"flex",alignItems:"center",gap:12}}>
-                <div style={{width:40,height:40,borderRadius:"50%",background:theme.c.accent,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:900,color:theme.c.onAccent}}>{user.name[0].toUpperCase()}</div>
+                <div style={{width:40,height:40,borderRadius:"50%",background:"#2563EB",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:900,color:"#fff"}}>{user.name[0].toUpperCase()}</div>
                 <div>
-                  <div style={{fontSize:14,fontWeight:800,color:theme.c.text1}}>{user.name}</div>
-                  <div style={{fontSize:12,color:theme.c.text3}}>{user.phone}</div>
+                  <div style={{fontSize:14,fontWeight:800,color:"#111827"}}>{user.name}</div>
+                  <div style={{fontSize:12,color:"#9CA3AF"}}>{user.phone}</div>
                 </div>
               </div>
             </div>
@@ -630,15 +685,15 @@ function AppInner() {
               {navItems.map(function(item){
                 var act=tab==item.id;
                 return (
-                  <button key={item.id} style={{width:"100%",boxSizing:"border-box",background:act?theme.c.blueSoft:"none",border:"none",borderLeft:act?"3px solid "+theme.c.blue:"3px solid transparent",padding:"12px 16px",display:"flex",alignItems:"center",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}} onClick={function(){setTab(item.id);setSidebar(false);}}>
-                    <span style={{fontSize:14,fontWeight:act?700:500,color:act?theme.c.blue:theme.c.text2}}>{t("side."+item.id, item.label)}</span>
+                  <button key={item.id} style={{width:"100%",boxSizing:"border-box",background:act?"#F0FDF4":"none",border:"none",borderLeft:act?"3px solid "+G:"3px solid transparent",padding:"12px 16px",display:"flex",alignItems:"center",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}} onClick={function(){setTab(item.id);setSidebar(false);}}>
+                    <span style={{fontSize:14,fontWeight:act?700:500,color:act?G:"#374151"}}>{item.label}</span>
                   </button>
                 );
               })}
             </div>
-            <div style={{padding:"16px",borderTop:"1px solid "+theme.c.border2}}>
-              <div style={{fontSize:12,color:theme.c.text3,marginBottom:12,lineHeight:1.6}}>! {DISCLAIMER}</div>
-              <button style={{width:"100%",boxSizing:"border-box",background:theme.c.card2,border:"1px solid "+theme.c.border,borderRadius:10,padding:"12px",color:theme.c.text1,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}} onClick={logout}>{t("side.logout")}</button>
+            <div style={{padding:"16px",borderTop:"1px solid #F0F0F0"}}>
+              <div style={{fontSize:12,color:"#9CA3AF",marginBottom:12,lineHeight:1.6}}>! {DISCLAIMER}</div>
+              <button style={{width:"100%",boxSizing:"border-box",background:"#FEF2F2",border:"1px solid #FECACA",borderRadius:10,padding:"12px",color:theme.c.down,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}} onClick={logout}>Logout</button>
             </div>
           </div>
           <div style={{flex:1,background:"rgba(0,0,0,0.3)"}} onClick={function(){setSidebar(false);}}></div>
@@ -661,15 +716,14 @@ function AppInner() {
   function onSelectStock(s){ setSelectedStock(s); setTab("stockprofile"); }
   return (
     <div style={{width:"100%",height:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif",overflow:"hidden"}}>
-      {tab!="rangeintel" ? <GlobalHeader setTab={goTo} onSelectStock={onSelectStock} tab={tab} user={user} onLogout={logout} onAuth={function(m){ setAuthMode(m); }}/> : null}
-      {/* Desktop Home shows market boxes (HomeMarketTiles) instead of the slim strip; mobile and tablet render the strip inside their Home header block. */}
+      <GlobalHeader setTab={goTo} onSelectStock={onSelectStock} tab={tab} user={user} onLogout={logout}/>
       <div style={{flex:1,width:"100%",maxWidth:noShellCap?"none":shellMax,margin:noShellCap?0:"0 auto",display:"grid",gridTemplateColumns:showRightPanel?"minmax(0, 1fr) "+rightW+"px":"minmax(0, 1fr)",gap:shellGap,padding:(shellPad/2)+"px "+shellPad+"px",boxSizing:"border-box",minHeight:0}}>
         <div style={{minWidth:0,height:"100%",overflowY:"auto",overflowX:"hidden",background:theme.c.bg}}>
-          <div style={{zoom:isTvClass?zoomLevel:undefined,width:"100%",maxWidth:(tab=="home"||isTvClass)?"none":1440,margin:"0 auto"}}>
+          <div style={{zoom:isTvClass?zoomLevel:undefined,width:"100%"}}>
             {appColumn}
           </div>
         </div>
-        {showRightPanel ? <DesktopRightSidebar setTab={goTo} liveNews={LIVE_NEWS} width={rightW} chromeH={shellChromeH} onSelectStock={onSelectStock}/> : null}
+        {showRightPanel ? <DesktopRightSidebar setTab={goTo} liveNews={LIVE_NEWS} width={rightW} onSelectStock={onSelectStock}/> : null}
       </div>
       {tutorialOverlay}
     </div>
@@ -680,12 +734,13 @@ function AppInner() {
 // --- DESKTOP RIGHT SIDEBAR (320px) ---
 function GlobalHeader(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-  useLang();
   var BG=theme.c.bg,CARD2=theme.c.card2,BD=theme.c.border,BD2=theme.c.border2,T1=theme.c.text1,T2=theme.c.text2,T3=theme.c.text3,BLUE=theme.c.blue;
   var [query,setQuery] = useState("");
   var [open,setOpen] = useState(false);
   var [profileOpen,setProfileOpen] = useState(false);
   var [moreOpen,setMoreOpen] = useState(false);
+  var [langOpen,setLangOpen] = useState(false);
+  var isDarkTheme = theme.c.text1=="#FFFFFF";
   var results = query.length>0 ? DEMO_STOCKS.filter(function(s){
     return s.sym.toLowerCase().indexOf(query.toLowerCase())>=0 || s.name.toLowerCase().indexOf(query.toLowerCase())>=0;
   }).slice(0,8) : [];
@@ -694,19 +749,18 @@ function GlobalHeader(props){
     setQuery("");
   }
   return (
-    <div style={{height:56,flexShrink:0,display:"flex",alignItems:"center",padding:"0 16px",borderBottom:"1px solid "+BD,gap:12,background:BG}}>
-      <div onClick={function(){props.setTab("home");}} style={{display:"flex",alignItems:"center",gap:8,fontSize:20,fontWeight:900,letterSpacing:-0.5,flexShrink:0,cursor:"pointer"}}>
-        <svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke={theme.c.blue} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M3 26l7-8 6 5 12-15"/><path d="M20 8h8v8"/></svg>
-        <span><span style={{color:T1}}>Breakout</span><span style={{color:theme.c.brand}}>Pro</span></span>
+    <div style={{height:64,flexShrink:0,display:"flex",alignItems:"center",padding:"0 20px",borderBottom:"1px solid "+BD,gap:14,background:BG}}>
+      <div onClick={function(){props.setTab("home");}} style={{fontSize:16,fontWeight:900,letterSpacing:-0.5,flexShrink:0,cursor:"pointer"}}>
+        <span style={{color:T1}}>Breakout</span><span style={{color:theme.c.brand}}>Pro</span>
       </div>
-      <div style={{position:"relative",flex:"1 1 300px",minWidth:280,maxWidth:340}}>
+      <div style={{position:"relative",flex:1,maxWidth:220}}>
         <input
           value={query}
           onChange={function(e){setQuery(e.target.value);}}
           onFocus={function(){setOpen(true);}}
           onBlur={function(){setTimeout(function(){setOpen(false);},150);}}
-          placeholder={t("gh.search")}
-          style={{width:"100%",boxSizing:"border-box",background:theme.c.card,border:"1px solid "+BD,borderRadius:999,padding:"9px 16px",color:T1,fontSize:13,fontFamily:"inherit",textOverflow:"ellipsis"}}
+          placeholder="Search NIFTY, BANKNIFTY, RELIANCE..."
+          style={{width:"100%",boxSizing:"border-box",background:CARD2,border:"1px solid "+BD,borderRadius:11,padding:"8px 14px",color:T1,fontSize:13,fontFamily:"inherit"}}
         />
         {open && results.length>0 ? (
           <div style={{position:"absolute",top:"110%",left:0,right:0,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)"}}>
@@ -723,50 +777,81 @@ function GlobalHeader(props){
       </div>
       <div style={{display:"flex",alignItems:"center",gap:2}}>
         {[
-          {label:"Markets",id:"markets",k:"gh.n.markets"},
-          {label:"Scanner",id:"scan",k:"gh.n.scan"},
-          {label:"Options",id:"optionsintelpro",k:"gh.n.options"},
-          {label:"AI",id:"guardian",k:"gh.n.ai"},
-          {label:"News",id:"news",k:"side.news"}
+          {label:"Home",id:"home",match:["home"]},
+          {label:"Scalper \u26A1",id:"scalper",match:["scalper"],action:true},
+          {label:"Scanner",id:"scan",match:["scan","scanner","breakoutscan"]},
+          {label:"Options",id:"optionsintelpro",match:["optionsintelpro","oi"]},
+          {label:"AI",id:"guardian",match:["guardian"]}
         ].map(function(n){
-          var act = props.tab==n.id;
-          return <button key={n.id} onClick={function(){props.setTab(n.id);}} style={{background:act?theme.c.blueSoft:"none",border:"none",borderRadius:8,padding:"7px 10px",cursor:"pointer",color:act?BLUE:T2,fontSize:13,fontWeight:act?800:600,fontFamily:"inherit"}}>{t(n.k,n.label)}</button>;
+          var act = n.match.indexOf(props.tab)>=0;
+          if(n.action){
+            return <button key={n.id} onClick={function(){props.setTab(n.id);}} style={{background:BLUE,border:"1px solid "+BLUE,boxShadow:act?"0 0 0 2px "+BLUE+"55":"none",borderRadius:8,padding:"6px 12px",cursor:"pointer",color:"#FFFFFF",fontSize:13,fontWeight:800,fontFamily:"inherit",whiteSpace:"nowrap"}}>{n.label}</button>;
+          }
+          return <button key={n.id} onClick={function(){props.setTab(n.id);}} style={{background:act?theme.c.blueSoft:"none",border:"none",borderRadius:8,padding:"7px 10px",cursor:"pointer",color:act?BLUE:T2,fontSize:13,fontWeight:act?800:600,fontFamily:"inherit",whiteSpace:"nowrap"}}>{n.label}</button>;
         })}
         <div style={{position:"relative"}}>
-          <button onClick={function(){setMoreOpen(function(p){return !p;});}} onBlur={function(){setTimeout(function(){setMoreOpen(false);},150);}} style={{background:"none",border:"none",borderRadius:8,padding:"7px 10px",cursor:"pointer",color:T2,fontSize:13,fontWeight:600,fontFamily:"inherit"}}>{t("side.more","More")} &#9662;</button>
+          <button onClick={function(){setMoreOpen(function(p){return !p;});}} onBlur={function(){setTimeout(function(){setMoreOpen(false);},150);}} style={{background:"none",border:"none",borderRadius:8,padding:"7px 10px",cursor:"pointer",color:T2,fontSize:13,fontWeight:600,fontFamily:"inherit"}}>More &#9662;</button>
           {moreOpen ? (
             <div style={{position:"absolute",top:"130%",left:0,minWidth:200,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)",padding:"6px 0"}}>
               {[
-                {label:"Smart Price Action Zones",id:"pazones",k:"gh.m.pazones"},
-                {label:"Market Heatmap",id:"heatmap",k:"gh.m.heatmap"},
-                {label:"FII / DII Intelligence Pro",id:"fiidiipro",k:"gh.m.fiidiipro"},
-                {label:"Learn",id:"learn",k:"side.learn"},
-                {label:"My Watchlist",id:"watchlist",k:"gh.m.watchlist"},
-                {label:"Portfolio Analytics",id:"portfolio",k:"gh.m.portfolio"},
-                {label:"Trading Journal",id:"journal",k:"gh.m.journal"},
-                {label:"Economic Calendar Pro",id:"econcalendar",k:"gh.m.econcalendar"},
-                {label:"Risk Calculator",id:"tools",k:"gh.m.tools"},
-                {label:"Settings",id:"settings",k:"gh.m.settings"}
+                {label:"Markets",id:"markets"},
+                {label:"News",id:"news"},
+                {label:"Smart Price Action Zones",id:"pazones"},
+                {label:"Market Heatmap",id:"heatmap"},
+                {label:"FII / DII Intelligence Pro",id:"fiidiipro"},
+                {label:"Learn",id:"learn"},
+                {label:"My Watchlist",id:"watchlist"},
+                {label:"Portfolio Analytics",id:"portfolio"},
+                {label:"Trading Journal",id:"journal"},
+                {label:"Economic Calendar Pro",id:"econcalendar"},
+                {label:"Settings",id:"settings"}
               ].map(function(n){
-                return <button key={n.id} onMouseDown={function(){props.setTab(n.id);}} style={{width:"100%",boxSizing:"border-box",background:"none",border:"none",textAlign:"left",padding:"9px 14px",color:T2,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>{t(n.k,n.label)}</button>;
+                return <button key={n.id} onMouseDown={function(){props.setTab(n.id);}} style={{width:"100%",boxSizing:"border-box",background:"none",border:"none",textAlign:"left",padding:"9px 14px",color:T2,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>{n.label}</button>;
               })}
             </div>
           ) : null}
         </div>
       </div>
       <div style={{flex:1}}></div>
-      <button onClick={function(){props.setTab("home");}} title={t("nav.home")} style={{background:props.tab=="home"?theme.c.blueSoft:"none",border:"1px solid "+(props.tab=="home"?BLUE+"4D":"transparent"),borderRadius:9,padding:"7px 10px",cursor:"pointer",color:props.tab=="home"?BLUE:T2,fontSize:13,fontWeight:700,display:"flex",alignItems:"center",gap:6}}><span style={{fontSize:15}}>&#127968;</span>{t("side.home","Home")}</button>
-      <button onClick={function(){props.setTab("alerts");}} title={t("aria.alerts")} aria-label={t("aria.alerts")} style={{background:"none",border:"none",cursor:"pointer",color:T2,minWidth:40,minHeight:40,display:"flex",alignItems:"center",justifyContent:"center"}}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-      </button>
-      <HeaderAuth user={props.user} onAuth={props.onAuth} onLogout={props.onLogout} setTab={props.setTab}/>
+      <button onClick={function(){theme.setTheme(isDarkTheme?"light":"dark");}} title={isDarkTheme?"Switch to Light":"Switch to Dark"} style={{background:"none",border:"1px solid "+BD,borderRadius:8,width:30,height:30,cursor:"pointer",color:T1,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center"}}>{isDarkTheme?"\u2600":"\u263E"}</button>
+      <div style={{position:"relative"}}>
+        <button onClick={function(){setLangOpen(function(p){return !p;});}} onBlur={function(){setTimeout(function(){setLangOpen(false);},150);}} title="Language" style={{background:"none",border:"1px solid "+BD,borderRadius:8,height:30,padding:"0 9px",cursor:"pointer",color:T1,fontSize:12,fontWeight:800,fontFamily:"inherit"}}>EN &#9662;</button>
+        {langOpen ? (
+          <div style={{position:"absolute",top:"130%",right:0,minWidth:160,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)",padding:"4px 0"}}>
+            {[["EN","English"],["TE","Telugu"],["HI","Hindi"],["TA","Tamil"],["KN","Kannada"]].map(function(l){
+              var on = l[0]=="EN";
+              return <div key={l[0]} style={{display:"flex",justifyContent:"space-between",padding:"7px 14px",fontSize:12,color:on?T1:T3,fontWeight:on?800:500}}><span>{l[0]} &middot; {l[1]}</span><span style={{fontSize:10,color:on?theme.c.up:T3}}>{on?"Active":"Soon"}</span></div>;
+            })}
+            <div style={{fontSize:10,color:T3,padding:"4px 14px 6px"}}>Private beta is English-only.</div>
+          </div>
+        ) : null}
+      </div>
+      <button onClick={function(){props.setTab("alerts");}} title="Alerts" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128276;</button>
+      <div style={{position:"relative"}}>
+        <button
+          onClick={function(){setProfileOpen(function(p){return !p;});}}
+          onBlur={function(){setTimeout(function(){setProfileOpen(false);},150);}}
+          title="Profile" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128100;</button>
+        {profileOpen ? (
+          <div style={{position:"absolute",top:"130%",right:0,minWidth:200,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)"}}>
+            <div style={{display:"flex",alignItems:"center",gap:10,padding:"12px 14px",borderBottom:"1px solid "+BD2}}>
+              <div style={{width:32,height:32,borderRadius:"50%",background:BLUE,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:900,color:"#fff",flexShrink:0}}>{props.user.name[0].toUpperCase()}</div>
+              <div style={{minWidth:0}}>
+                <div style={{fontSize:12,fontWeight:800,color:T1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{props.user.name}</div>
+                <div style={{fontSize:11,color:T3}}>{props.user.phone}</div>
+              </div>
+            </div>
+            <button onMouseDown={function(){props.setTab("profile");}} style={{width:"100%",boxSizing:"border-box",background:"none",border:"none",textAlign:"left",padding:"10px 14px",color:T2,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>View Profile</button>
+            <button onMouseDown={props.onLogout} style={{width:"100%",boxSizing:"border-box",background:"rgba(239,68,68,0.08)",border:"none",textAlign:"left",padding:"10px 14px",color:"#EF4444",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Logout</button>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
 
 function DesktopRightSidebar(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-  useLang();
 
   var BG=theme.c.bgAlt,CARD=theme.c.card,CARD2=theme.c.card2,BD=theme.c.border,BD2=theme.c.border2,T1=theme.c.text1,T2=theme.c.text2,T3=theme.c.text3,BLUE=theme.c.blue,UP=theme.c.up,DOWN=theme.c.down;
   var W=props.width||320;
@@ -788,7 +873,7 @@ function DesktopRightSidebar(props){
     return wlQuery.length===0 || sym.toLowerCase().indexOf(wlQuery.toLowerCase())>=0;
   });
   return (
-    <div style={{width:W,flexShrink:0,height:"calc(100vh - "+(props.chromeH||88)+"px)",position:"sticky",top:0,overflowY:"auto",overflowX:"hidden",paddingRight:4}}>
+    <div style={{width:W,flexShrink:0,height:"calc(100vh - 88px)",position:"sticky",top:12,overflowY:"auto",overflowX:"hidden",paddingRight:4}}>
       <Card title="Watchlist" action="All" onAction={function(){props.setTab("watchlist");}}>
         <input
           value={wlQuery}
@@ -816,7 +901,7 @@ function DesktopRightSidebar(props){
       <Card title="Market News" action="All" onAction={function(){props.setTab("news");}}>
         {news.length?news.map(function(n,i){
           return <div key={i} style={{padding:"6px 0",borderBottom:i<news.length-1?"1px solid "+BD2:"none"}}><div style={{fontSize:11,color:T1,lineHeight:1.4,overflow:"hidden",textOverflow:"ellipsis",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical"}}>{n.title||n.headline||"Market update"}</div></div>;
-        }):<div style={{fontSize:11,color:T3}}>{t("news.empty")}</div>}
+        }):<div style={{fontSize:11,color:T3}}>Loading market news...</div>}
       </Card>
     </div>
   );

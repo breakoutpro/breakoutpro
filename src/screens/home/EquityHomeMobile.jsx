@@ -79,14 +79,13 @@ function Svg(p){
 export default function EquityHomeMobile(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
   var isDark = theme.c.text1=="#FFFFFF";
-  var BG = isDark ? "#090d16" : theme.c.bg;
-  var CARD = isDark ? "#0e1523" : theme.c.card;
-  var BD = isDark ? "#1b2538" : theme.c.border;
+  // Unified palette comes from theme tokens (dark = #090d16 / #111827 / #1e293b).
+  var BG = theme.c.bg;
+  var CARD = theme.c.card;
+  var BD = theme.c.border;
   var BLUE = theme.c.blue, UP = theme.c.up, DOWN = theme.c.down, WARN = theme.c.warn;
   var T1 = theme.c.text1, T2 = theme.c.text2, T3 = theme.c.text3;
-  // The light-theme "up" green is dark; on pitch dark use a brighter green.
-  var GREEN = isDark ? "#22C55E" : UP;
-  var RED = isDark ? "#F87171" : DOWN;
+  var GREEN = UP, RED = DOWN;
   var setTab = props.setTab || function(){};
   var data = useHomeData();
   var mm = data.mm;

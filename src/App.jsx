@@ -6,9 +6,10 @@ import { useLiveNews } from "./hooks/useLiveNews";
 import { useMarketMood } from "./hooks/useMarketMood";
 import { useResponsive } from "./hooks/useResponsive";
 import { useWatchlist } from "./hooks/useWatchlist";
+import { useMarketBackgroundRun } from "./hooks/useMarketBackgroundRun";
 import { DEMO_STOCKS } from "./data/marketsStocks";
 import ProvenanceBadge from "./components/ProvenanceBadge";
-import { ThemeProvider, useTheme } from "./theme/ThemeProvider";
+import { ThemeProvider, useTheme, DarkScope } from "./theme/ThemeProvider";
 import DisclaimerTicker from "./components/DisclaimerTicker";
 // SAFETY PATCH: useWatchlistAlerts import removed - fabricated candle-based
 // pattern detection was firing real OS notifications on simulated data.
@@ -25,12 +26,15 @@ import AlertBanner from "./components/AlertBanner";
 import { ToolsScreen, ChallengesScreen, SubScreen } from "./screens/InlineScreens";
 var TradingJournalHome = lazy(function(){ return import("./screens/TradingJournalHome"); });
 import SplashScreen from "./screens/SplashScreen";
+import LoginScreen from "./screens/LoginScreen";
 
 // Direct imports for core screens (faster - no lazy delay)
 import HomeScreen   from "./screens/Home";
 import MarketsScreen from "./screens/Markets";
 import ScannerScreen from "./screens/Scanner";
 var ScanScreen = lazy(function(){ return import("./screens/ScanScreen"); });
+var StockIntel360 = lazy(function(){ return import("./screens/StockIntel360"); });
+var SmartWatchlist = lazy(function(){ return import("./screens/SmartWatchlist"); });
 import AIScreen     from "./screens/AI";
 import LearnScreen  from "./screens/Learn";
 import NewsScreen   from "./screens/News";
@@ -91,99 +95,6 @@ function Loader() {
   return (
     <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:200,color:G,fontSize:14,fontWeight:700}}>
       Loading...
-    </div>
-  );
-}
-
-function AuthScreen(props) {
-  var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-
-  var [mode,setMode] = useState("login");
-  var [name,setName] = useState("");
-  var [phone,setPhone] = useState("");
-  var [pass,setPass] = useState("");
-  var [invite,setInvite] = useState("");
-  var [err,setErr] = useState("");
-
-  function submit() {
-    setErr("");
-    if(!phone||phone.length<10){setErr("Enter valid 10-digit phone");return;}
-    if(!pass||pass.length<6){setErr("Password min 6 chars");return;}
-    setErr("Checking...");
-
-    if(mode=="register"){
-      // Verify invite code on the SERVER (code list never ships to the browser).
-      fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"verifyCode",code:(invite||"").trim()})})
-        .then(function(r){return r.json();})
-        .then(function(d){
-          if(!d||!d.ok){ setErr("Valid invite code required for private beta"); return; }
-          if(!name){ setErr("Enter your name"); return; }
-          // Beta access granted by server. Store session token only (no password persisted).
-          try{ sessionStorage.setItem("bp_session", d.token||""); }catch(e){}
-          try{
-            var reg=JSON.parse(localStorage.getItem("bp_users")||"{}");
-            reg[phone]={name:name,phone:phone}; // no plaintext password stored
-            localStorage.setItem("bp_users",JSON.stringify(reg));
-          }catch(e){}
-          props.onLogin({name:name,phone:phone,trialStart:Date.now()});
-        })
-        .catch(function(){ setErr("Network error. Try again."); });
-      return;
-    }
-
-    // LOGIN: try admin (server-verified) first, then known beta user.
-    fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"admin",phone:phone,pass:pass})})
-      .then(function(r){return r.json();})
-      .then(function(d){
-        if(d&&d.ok&&d.role=="admin"){
-          try{ sessionStorage.setItem("bp_session", d.token||""); }catch(e){}
-          props.onLogin({name:"Admin",phone:phone,isAdmin:true,isPrem:true,trialStart:Date.now()});
-          return;
-        }
-        // Not admin: check locally-registered beta user (registered earlier via server code check).
-        var users={};
-        try{users=JSON.parse(localStorage.getItem("bp_users")||"{}");}catch(e){}
-        if(!users[phone]){ setErr("No account found. Register with your invite code."); return; }
-        props.onLogin({name:users[phone].name||"Trader",phone:phone,trialStart:Date.now()});
-      })
-      .catch(function(){ setErr("Network error. Try again."); });
-  }
-
-  var inp={width:"100%",background:"#fff",border:"1.5px solid #E5E7EB",borderRadius:10,padding:"12px 12px",color:"#111827",fontSize:14,fontFamily:"inherit",outline:"none",boxSizing:"border-box",marginBottom:12};
-  return (
-    <div style={{background:"#F8F9FA",minHeight:"100vh",display:"flex",flexDirection:"column"}}>
-      <div style={{flex:1,minHeight:"85vh",display:"flex",alignItems:"center",justifyContent:"center",padding:"24px 16px"}}>
-        <div style={{maxWidth:400,width:"100%",background:theme.c.card,border:"1px solid "+theme.c.border,borderRadius:16,boxShadow:"0 8px 30px rgba(0,0,0,0.08)",overflow:"hidden"}}>
-          <div style={{padding:"32px 28px 20px",textAlign:"center",borderBottom:"1px solid "+theme.c.border}}>
-            <div style={{width:56,height:56,borderRadius:16,background:"#2563EB",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 12px",boxShadow:"0 4px 14px rgba(37,99,235,0.3)"}}>
-              <span style={{fontFamily:"Arial",fontSize:18,fontWeight:900,color:"#fff"}}>BP</span>
-            </div>
-            <div style={{fontSize:22,fontWeight:900,color:"#111827"}}>Breakout<span style={{color:G}}> Pro</span></div>
-            <div style={{fontSize:12,color:theme.c.warn,fontWeight:800,letterSpacing:2,marginTop:4}}>CATCH EVERY BREAKOUT</div>
-            <div style={{display:"inline-block",marginTop:8,background:"#EFF6FF",border:"1px solid #BFDBFE",borderRadius:20,padding:"4px 12px"}}>
-              <span style={{fontSize:12,fontWeight:800,color:"#2563EB"}}>Private Beta &bull; Early Access Testing</span>
-            </div>
-            <div style={{fontSize:12,color:"#9CA3AF",marginTop:8}}>India's Advanced Market Intelligence Platform</div>
-          </div>
-          <div style={{padding:"24px 28px"}}>
-            <div style={{display:"flex",background:"#F3F4F6",borderRadius:12,padding:4,marginBottom:24}}>
-              {[["login","Login"],["register","Register"]].map(function(kv){
-                var act=mode==kv[0];
-                return <button key={kv[0]} onClick={function(){setMode(kv[0]);setErr("");}} style={{flex:1,padding:"12px",borderRadius:9,border:"none",background:act?"#fff":"transparent",color:act?"#111827":"#6B7280",fontWeight:act?700:500,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{kv[1]}</button>;
-              })}
-            </div>
-            {err?<div style={{background:"#FEF2F2",border:"1px solid #FECACA",borderRadius:10,padding:"12px 12px",marginBottom:12,fontSize:12,color:theme.c.down}}>! {err}</div>:null}
-            {mode=="register"?<input style={inp} placeholder="Full Name" value={name} onChange={function(e){setName(e.target.value);}}/>:null}
-            {mode=="register"?<input style={inp} placeholder="Invite Code (private beta)" value={invite} onChange={function(e){setInvite(e.target.value);}}/>:null}
-            <input style={inp} placeholder="Phone (10 digits)" type="tel" maxLength={10} value={phone} onChange={function(e){setPhone(e.target.value);}}/>
-            <input style={inp} placeholder="Password (min 6 chars)" type="password" value={pass} onChange={function(e){setPass(e.target.value);}}/>
-            <button style={{width:"100%",boxSizing:"border-box",background:theme.c.blue,border:"none",borderRadius:12,padding:"16px",fontSize:14,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit",transition:"filter 0.15s"}} onMouseOver={function(e){e.target.style.filter="brightness(1.08)";}} onMouseOut={function(e){e.target.style.filter="none";}} onClick={submit}>
-              {mode=="login"?"Login to Breakout Pro":"Create Account"}
-            </button>
-            <div style={{marginTop:16,background:"#FFF7ED",border:"1px solid #FED7AA",borderRadius:10,padding:"10px 12px",fontSize:11,color:"#92400E",textAlign:"center"}}>! {DISCLAIMER}</div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
@@ -313,6 +224,7 @@ function MoreScreen(props) {
     tools:      "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><path d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/></svg>",
     quiz:       "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><circle cx='12' cy='8' r='6'/><path d='M15.477 12.89L17 22l-5-3-5 3 1.523-9.11'/></svg>",
     challenges: "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><polyline points='22 12 16 12 14 15 10 15 8 12 2 12'/><path d='M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/></svg>",
+    smartwatch: "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><path d='M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9'/><path d='M13.73 21a2 2 0 0 1-3.46 0'/></svg>",
     watchlist:  "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><path d='M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z'/></svg>",
     settings:   "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/></svg>",
     morning:    "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><circle cx='12' cy='12' r='5'/><line x1='12' y1='1' x2='12' y2='3'/><line x1='12' y1='21' x2='12' y2='23'/><line x1='4.22' y1='4.22' x2='5.64' y2='5.64'/><line x1='18.36' y1='18.36' x2='19.78' y2='19.78'/><line x1='1' y1='12' x2='3' y2='12'/><line x1='21' y1='12' x2='23' y2='12'/><line x1='4.22' y1='19.78' x2='5.64' y2='18.36'/><line x1='18.36' y1='5.64' x2='19.78' y2='4.22'/></svg>",
@@ -323,6 +235,9 @@ function MoreScreen(props) {
   };
 
   var sections = [
+    {title:"AI Alert Bot", items:[
+      {id:"smartwatch", label:"Smart Watchlist Bot",   sub:"Candle + breakout voice alerts (2 stocks free)"},
+    ]},
     {title:"Practice & Learning", items:[
       {id:"portfolio",  label:"Portfolio Analytics",  sub:"AI analyzes your holdings (educational)"},
       {id:"paper",      label:"Paper Trading",         sub:"Virtual Rs 5L  practice free"},
@@ -444,6 +359,17 @@ function AppInner() {
     try{var u=JSON.parse(localStorage.getItem("bp_sess")||"{}");return u.isPrem||u.isAdmin||false;}catch(e){return false;}
   });
   var isAdmin = (user&&user.isAdmin) || false;
+  // AI Candle and Voice Alert Bot: one poller for the whole app (real candles, market hours only).
+  var botStatus = useMarketBackgroundRun(isPrem || isAdmin, !!user);
+  var [stock360,setStock360] = useState(null);
+  var [stock360Back,setStock360Back] = useState("home");
+  function open360(s){
+    var sym = typeof s == "string" ? s : (s && (s.sym || s.symbol));
+    if(!sym) return;
+    setStock360({ sym:String(sym).toUpperCase(), name:(s && typeof s != "string" && s.name) || null });
+    setStock360Back(tab == "stock360" ? stock360Back : tab);
+    setTab("stock360");
+  }
   var trialStart = saved&&saved.trialStart?saved.trialStart:Date.now();
   var trialDays  = Math.max(0,7-Math.floor((Date.now()-trialStart)/(1000*60*60*24)));
 
@@ -534,7 +460,7 @@ function AppInner() {
     stocks:STOCKS,news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan"];
+  var KNOWN_TABS = ["home","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch"];
 
   function renderScreen(){
     return (
@@ -543,7 +469,7 @@ function AppInner() {
         <AlertBanner/>
         {tab=="home"     ? <HomeScreen mm={mm} nifty={hp.nifty} sensex={hp.sensex} bankNifty={hp.bankNifty} midcap={hp.midcap} stocks={hp.stocks} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
         {tab=="markets"  ? <MarketsScreen stocks={STOCKS}/> : null}
-        {tab=="scan"     ? <ScannerScreen stocks={STOCKS}/> : null}
+        {tab=="scan"     ? <DarkScope><ScannerScreen stocks={STOCKS} onStock={open360}/></DarkScope> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){setTab("home");}} /> : null}
         {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){setTab("home");}} /> : null}
         {tab=="backtest" ? <Backtesting     setTab={setTab} onBack={function(){setTab("home");}} /> : null}
@@ -552,16 +478,18 @@ function AppInner() {
         {tab=="referral" ? <ReferralSystem setTab={setTab} user={user} onBack={function(){setTab("home");}} /> : null}
         {tab=="datahub"  ? <DataHub setTab={setTab} onBack={function(){setTab("home");}} /> : null}
         {tab=="marketclose" ? <MarketCloseSummary setTab={setTab} onBack={function(){setTab("home");}} /> : null}
-        {tab=="search"      ? <SearchScreen onBack={function(){setTab("home");}} onSelect={function(s){setSelectedStock(s);setTab("stockprofile");}} /> : null}
+        {tab=="search"      ? <SearchScreen onBack={function(){setTab("home");}} onSelect={function(s){setSelectedStock(s);open360(s);}} /> : null}
+        {tab=="stock360"    ? <DarkScope><StockIntel360 stock={stock360} onBack={function(){setTab(stock360Back || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/></DarkScope> : null}
+        {tab=="smartwatch"  ? <DarkScope><SmartWatchlist isPrem={isPrem || isAdmin} status={botStatus} setTab={setTab} onStock={open360} onBack={function(){setTab("more");}}/></DarkScope> : null}
         {tab=="stockprofile"? <StockProfile stock={selectedStock} onBack={function(){setTab("search");}} setTab={setTab}/> : null}
-        {tab=="signals"     ? <SignalsPage setTab={setTab} onBack={function(){setTab("home");}} onStock={function(s){setSelectedStock(s);setTab("stockprofile");}}/> : null}
+        {tab=="signals"     ? <SignalsPage setTab={setTab} onBack={function(){setTab("home");}} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
         {tab=="optsell"     ? <OptSellAcademy setTab={setTab} onBack={function(){setTab("learn");}}/> : null}
         {tab=="optsellhub"  ? <OptSellHub setTab={setTab} onBack={function(){setTab("home");}}/> : null}
         {tab=="guardian"    ? <Guardian setTab={setTab} onBack={function(){setTab("home");}}/> : null}
         {tab=="expiryalerts"? <ExpiryAlerts setTab={setTab} onBack={function(){setTab("home");}}/> : null}
         {tab=="alerthistory"? <AlertHistoryScreen onBack={function(){setTab("home");}}/> : null}
         {tab=="ipo"         ? <IPOCenterPro onBack={function(){setTab("home");}} /> : null}
-        {tab=="scanner"  ? <ScanScreen setTab={setTab} onStock={function(s){setSelectedStock(s);setTab("stockprofile");}}/> : null}
+        {tab=="scanner"  ? <ScanScreen setTab={setTab} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
         {tab=="learn"    ? <LearnScreen/> : null}
         {tab=="ai"       ? <AIScreen/> : null}
         {tab=="briefing" ? <AIBriefing/> : null}
@@ -571,7 +499,7 @@ function AppInner() {
         {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){setTab("more");}}/> : null}
         {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);setTab("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
         {tab=="aimentor"  ? <AIMentor onBack={function(){setTab("more");}} onOpenModule={function(){setTab("academy");}} onOpenLibrary={function(){setTab("academy");}} onOpenPractice={function(){setTab("academy");}}/> : null}
-        {tab=="optionsintelpro" ? <OptionsIntelPro onBack={function(){setTab("more");}}/> : null}
+        {tab=="optionsintelpro" ? <DarkScope><OptionsIntelPro onBack={function(){setTab("more");}}/></DarkScope> : null}
         {tab=="stockresearchpro" ? <StockResearchPro onBack={function(){setTab("more");}}/> : null}
         {tab=="marketreplay" ? <MarketReplaySimulator onBack={function(){setTab("more");}}/> : null}
         {tab=="econcalendar" ? <EconomicCalendarPro onBack={function(){setTab("more");}}/> : null}
@@ -592,7 +520,7 @@ function AppInner() {
         {tab=="detector" ? <CandleDetector setTab={setTab}/> : null}
         {tab=="analysis" ? <MarketAnalysis/> : null}
         {tab=="scalper"  ? <ScalperMode setTab={setTab} symbol={scalpSym} onSymbol={setScalpSym}/> : null}
-        {tab=="more"     ? <MoreScreen setTab={setTab}/> : null}
+        {tab=="more"     ? <DarkScope><MoreScreen setTab={setTab}/></DarkScope> : null}
         {tab=="quiz"       ? <QuizScreen setTab={setTab}/> : null}
         {tab=="global"     ? <GlobalScreen/> : null}
         {tab=="heatmap"    ? <HeatmapScreen/> : null}
@@ -614,7 +542,7 @@ function AppInner() {
 
   if(splash) return <SplashScreen onDone={function(){setSplash(false);}}/>;
 
-  if(!user) return <AuthScreen onLogin={login}/>;
+  if(!user) return <LoginScreen onLogin={login}/>;
 
   var tutorialOverlay = showTutorial ? <FirstRunTutorial onClose={function(){setShowTutorial(false);}}/> : null;
 

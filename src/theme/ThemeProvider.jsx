@@ -46,3 +46,14 @@ export function useTheme(){
   if(!ctx) return { mode:"light", setTheme:function(){}, c:resolveTheme("light"), winW:430, device:"mobile" };
   return ctx;
 }
+
+// DarkScope: renders its children with the Pitch Dark palette (#090d16) whatever the app-wide
+// mode is. Used by the pro terminal screens (Scanner, Options, More and the 360 stock view) so
+// they always show in the unified dark theme. Same context shape as ThemeProvider.
+export function DarkScope(props){
+  var outer = useTheme();
+  var value = { mode:"dark", setTheme:outer.setTheme, c:resolveTheme("dark"), winW:outer.winW, device:outer.device };
+  return <ThemeContext.Provider value={value}>
+    <div style={{ background:value.c.bg, color:value.c.text1, minHeight:"100%" }}>{props.children}</div>
+  </ThemeContext.Provider>;
+}

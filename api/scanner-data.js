@@ -68,7 +68,7 @@ function istDate(sec){
 async function fetchCandles(yahooSym){
   try{
     var r = await fetch(
-      "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSym) + "?range=3mo&interval=1d",
+      "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSym) + "?range=1y&interval=1d",
       { headers:{ "User-Agent":"Mozilla/5.0" }, signal: AbortSignal.timeout(7000) }
     );
     if(!r.ok) return null;
@@ -77,12 +77,12 @@ async function fetchCandles(yahooSym){
     if(!result) return null;
     var timestamps = result.timestamp || [];
     var quote = (result.indicators && result.indicators.quote && result.indicators.quote[0]) || {};
-    var highs = quote.high || [], lows = quote.low || [];
+    var highs = quote.high || [], lows = quote.low || [], opens = quote.open || [];
     var closes = quote.close || [], volumes = quote.volume || [];
     var candles = [];
     for(var i=0;i<timestamps.length;i++){
       if(closes[i]==null || highs[i]==null || lows[i]==null) continue;
-      candles.push({ date:istDate(timestamps[i]), high:highs[i], low:lows[i], close:closes[i], volume:volumes[i]||0 });
+      candles.push({ date:istDate(timestamps[i]), open:opens[i]!=null ? opens[i] : null, high:highs[i], low:lows[i], close:closes[i], volume:volumes[i]||0 });
     }
     return candles.length ? candles : null;
   }catch(e){ return null; }
@@ -154,6 +154,22 @@ function ema(closes, n){
   return [r2(e), r2(prev)];
 }
 
+// Wilder RSI(14) of closes; null without enough candles.
+function rsi(closes, n){
+  n = n || 14;
+  if(closes.length < n + 1) return null;
+  var g = 0, l = 0;
+  for(var i=1;i<=n;i++){ var d = closes[i]-closes[i-1]; if(d > 0) g += d; else l -= d; }
+  g = g / n; l = l / n;
+  for(var j=n+1;j<closes.length;j++){
+    var dd = closes[j]-closes[j-1];
+    g = (g*(n-1) + (dd > 0 ? dd : 0)) / n;
+    l = (l*(n-1) + (dd < 0 ? -dd : 0)) / n;
+  }
+  if(l == 0) return 100;
+  return r2(100 - 100/(1 + g/l));
+}
+
 // One row per stock with real candles. Nothing here is estimated.
 function mover(sym, candles){
   if(!candles || candles.length < 6) return null;
@@ -167,6 +183,10 @@ function mover(sym, candles){
   var chg5d = back5 && back5.close ? ((today.close - back5.close) / back5.close) * 100 : null;
   var closes = candles.map(function(c){ return c.close; });
   var e20 = ema(closes, 20), e50 = ema(closes, 50);
+  var yr = candles.slice(-250);
+  var hi52 = Math.max.apply(null, yr.map(function(c){ return c.high; }));
+  var lo52 = Math.min.apply(null, yr.map(function(c){ return c.low; }));
+  var gapPct = today.open!=null && prev.close ? ((today.open - prev.close) / prev.close) * 100 : null;
   return {
     sym: sym,
     fno: FNO_STOCKS.indexOf(sym) >= 0,
@@ -179,7 +199,12 @@ function mover(sym, candles){
     prevLow: r2(prev.low),
     ema20: e20[0], ema20Prev: e20[1],
     ema50: e50[0], ema50Prev: e50[1],
-    chg5d: chg5d!=null ? r2(chg5d) : null
+    chg5d: chg5d!=null ? r2(chg5d) : null,
+    open: today.open!=null ? r2(today.open) : null,
+    gapPct: gapPct!=null ? r2(gapPct) : null,
+    rsi14: rsi(closes, 14),
+    high52: r2(hi52), low52: r2(lo52),
+    days: yr.length
   };
 }
 

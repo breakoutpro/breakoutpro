@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { getMarketStatus } from "../utils/marketStatus";
+import LangSwitch from "./LangSwitch";
 
 
 export default function TopBar(props){
@@ -12,7 +13,6 @@ export default function TopBar(props){
   var onMenu=props.onMenu||function(){};
   var setTab=props.setTab||function(){};
 
-  var [langOpen, setLangOpen] = useState(false);
   var [mkt, setMkt] = useState(function(){ return getMarketStatus(); });
   useEffect(function(){
     var id = setInterval(function(){ setMkt(getMarketStatus()); }, 30000);
@@ -46,15 +46,7 @@ export default function TopBar(props){
         <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0,position:"relative"}}>
           <button onClick={function(){setTab("scalper");}} aria-label="Scalper" style={{background:BLUE,border:"none",borderRadius:6,padding:"4px 9px",cursor:"pointer",fontSize:11,fontWeight:800,color:"#FFFFFF",whiteSpace:"nowrap"}}>Scalper &#9889;</button>
           <button onClick={function(){theme.setTheme(isDark?"light":"dark");}} aria-label="Toggle theme" style={{background:"none",border:"1px solid "+BD,borderRadius:6,width:26,height:26,padding:0,cursor:"pointer",color:T1,fontSize:13}}>{isDark?"\u2600":"\u263E"}</button>
-          <button onClick={function(){setLangOpen(!langOpen);}} aria-label="Language" style={{background:"none",border:"1px solid "+BD,borderRadius:6,height:26,padding:"0 6px",cursor:"pointer",color:T1,fontSize:11,fontWeight:800}}>EN &#9662;</button>
-          {langOpen ? (
-            <div style={{position:"absolute",top:"130%",right:0,zIndex:50,background:theme.c.card,border:"1px solid "+BD,borderRadius:8,padding:4,minWidth:140}}>
-              {[["EN","English"],["TE","Telugu"],["HI","Hindi"],["TA","Tamil"],["KN","Kannada"]].map(function(l){
-                var on = l[0]=="EN";
-                return <div key={l[0]} onClick={function(){setLangOpen(false);}} style={{display:"flex",justifyContent:"space-between",padding:"6px 8px",fontSize:12,color:on?T1:T3,fontWeight:on?800:500,cursor:"pointer"}}><span>{l[0]} &middot; {l[1]}</span><span style={{fontSize:9}}>{on?"Active":"Soon"}</span></div>;
-              })}
-            </div>
-          ) : null}
+          <LangSwitch height={26} fontSize={11}/>
           <button onClick={function(){setTab("alerts");}} style={{background:"none",border:"none",padding:4,cursor:"pointer",position:"relative"}}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2" strokeLinecap="round">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>

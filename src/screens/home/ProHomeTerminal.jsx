@@ -8,15 +8,19 @@ import { Section, Chip, num, pct, istStatus, SENT_YELLOW, TNUM } from "./HomeUi"
 import HomeCprCard from "./HomeCprCard";
 import { MoodStrip, AudioBrief } from "./HomeMoodBrief";
 import { OiPulseBanner, SebiRaBanner } from "./HomeCompactBanners";
+import HomeBreadthBar from "./HomeBreadthBar";
+import HomeModePills from "./HomeModePills";
+import HomeMoversCard from "./HomeMoversCard";
 
 // BreakoutPro - ProHomeTerminal.jsx
 // ONE shared Pro-terminal Home for Tablet / Laptop / Desktop (the three
 // EquityHome* wrappers pass variant="tablet" | "laptop" | "desktop").
 // Mobile keeps its own stacked layout with the same shared sections.
 //
-// Layout (laptop/desktop): top strip (4 indices + market/radar/scalper) +
-// AI Market Mood, then 65% / 35% columns:
-//   left  - Today's Breakout Setups + Volume Shockers + 20D Crossers
+// Layout (laptop/desktop): top strip (4 indices + market/radar/scalper),
+// NSE breadth bar, 5 trader-mode pills + panel, AI Market Mood, then
+// 65% / 35% columns:
+//   left  - Today's Breakout Setups + Top Gainers / Losers / Volume Shockers
 //   right - OI Pulse (compact) + CPR Narrow Watchlist + Audio Brief +
 //           SEBI RA Insights (compact)
 // Tablet stacks the same blocks in one column and shows the language
@@ -24,8 +28,10 @@ import { OiPulseBanner, SebiRaBanner } from "./HomeCompactBanners";
 //
 // DATA RULES (nothing invented):
 //  - Indices / mood: useHomeData().mm.
-//  - Setups / shockers / crossers / CPR: /api/scanner-data (daily candles;
-//    CPR from PRIOR-DAY high / low / close).
+//  - Setups / CPR: /api/scanner-data (daily candles; CPR from PRIOR-DAY
+//    high / low / close).
+//  - Breadth, movers, mode panels: /api/scanner-data movers / breadth /
+//    sectors (top 20 NIFTY 50 stocks, labelled as such) + useHomePcr.
 //  - OI Pulse / SEBI RA: no source yet -> compact banners, no numbers.
 //  - Scalp passes the tapped symbol to Scalper Mode (props.onScalp).
 // Rules: no backtick, no triple-equals, ASCII only, theme via useTheme().
@@ -67,34 +73,10 @@ export default function ProHomeTerminal(props){
   var setups = scan.rows.filter(function(r){
     return volMin<=0 || (r.volRatio!=null && r.volRatio>=volMin);
   }).sort(byVol).slice(0, stacked ? 6 : 8);
-  var shockers = scan.rows.filter(function(r){ return hasTag(r,"volspike"); }).sort(byVol).slice(0,5);
-  var ups = scan.rows.filter(function(r){ return hasTag(r,"breakout"); }).slice(0,5);
-  var downs = scan.rows.filter(function(r){ return hasTag(r,"breakdown"); }).slice(0,5);
-
   function tagOf(r){
     if(hasTag(r,"breakout")) return {label:"1D Breakout", col:GREEN};
     if(hasTag(r,"breakdown")) return {label:"1D Breakdown", col:RED};
     return {label:"Volume Spike", col:WARN};
-  }
-
-  function MiniList(p){
-    return (
-      <div style={{minWidth:0}}>
-        <div style={{fontSize:10,fontWeight:800,color:p.color,marginBottom:3}}>{p.title}</div>
-        {p.rows.length==0 ? <div style={{fontSize:10,color:T3}}>{scan.state=="ok" ? "None today" : "Unavailable"}</div> : null}
-        {p.rows.map(function(r){
-          var ch = pct(r.chgPct);
-          return (
-            <div key={r.sym} style={{display:"flex",justifyContent:"space-between",gap:6,padding:"2px 0",fontSize:11,...TNUM}}>
-              <span style={{fontWeight:700,color:T1}}>{r.sym}</span>
-              <span style={{color:p.vol ? (r.volRatio!=null&&r.volRatio>=2?WARN:T2) : (ch==null?T2:(ch>=0?GREEN:RED)),fontWeight:700}}>
-                {p.vol ? (r.volRatio!=null ? num(r.volRatio,1)+"x" : "--") : (ch==null ? "--" : (ch>=0?"+":"")+ch.toFixed(2)+"%")}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    );
   }
 
   var rowCols = "1.1fr 1.2fr 1fr 0.8fr 0.7fr auto";
@@ -140,6 +122,9 @@ export default function ProHomeTerminal(props){
           {stacked ? <LangSwitch/> : null}
         </div>
       </div>
+
+      <HomeBreadthBar scan={scan} radius={6}/>
+      <HomeModePills scan={scan} onScalp={onScalp} setTab={setTab} wide={!stacked} radius={6}/>
 
       <MoodStrip mm={mm} setTab={setTab} wide={true} radius={6}/>
 
@@ -190,14 +175,7 @@ export default function ProHomeTerminal(props){
             </div>
           </Section>
 
-          <Section title="Volume Shockers &amp; High / Low Crossers" right={<Chip text="DAILY - 20D" color={T2}/>} radius={6} mb={0}>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12}}>
-              <MiniList title="VOLUME SHOCKERS" rows={shockers} color={WARN} vol={true}/>
-              <MiniList title="20D HIGH CROSSERS" rows={ups} color={GREEN} vol={false}/>
-              <MiniList title="20D LOW CROSSERS" rows={downs} color={RED} vol={false}/>
-            </div>
-            <div style={{fontSize:9,color:T3,marginTop:5}}>Daily data: volume vs 20-day average and close vs prior 20-day high/low.</div>
-          </Section>
+          <HomeMoversCard scan={scan} onScalp={onScalp} radius={6} mb={0}/>
         </div>
 
         {/* RIGHT 35% */}

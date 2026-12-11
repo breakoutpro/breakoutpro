@@ -12,11 +12,39 @@ export const config = { runtime: "edge" };
 //            returned real candles, used by Home's CPR Narrow Watchlist.
 //            "Prior day" = the last completed session before today (IST).
 //            A symbol with no real data is left out, never filled in.
+//  movers  - every scanned stock that returned real candles: latest close,
+//            % change vs the session before, volume vs the prior 15-session
+//            average, prior-session high / low, EMA 20 / 50 (today and the
+//            session before) and 5-session % change. Used by Home's Top
+//            Gainers / Losers / Volume Shockers card and the trader modes.
+//            fno is true only for symbols in FNO_STOCKS (NSE F&O segment).
+//  breadth - advancing / declining / unchanged count over "movers" (the
+//            scanned NIFTY 50 stocks, NOT the whole exchange).
+//  sectors - latest-session % change of NSE sector indices that returned
+//            real candles; any index Yahoo does not answer is left out.
 // Rules: no backtick, no triple-equals, ASCII only.
 var WATCHLIST = [
   "RELIANCE","TCS","HDFCBANK","ICICIBANK","INFY","HINDUNILVR","ITC","SBIN",
   "BHARTIARTL","BAJFINANCE","KOTAKBANK","LT","HCLTECH","AXISBANK","ASIANPAINT",
   "MARUTI","SUNPHARMA","TITAN","ULTRACEMCO","WIPRO"
+];
+
+// NSE F&O segment stocks among the scanned names. Every name in WATCHLIST
+// is an F&O stock today; keep this list in step with NSE if the watchlist
+// grows to include non-F&O names.
+var FNO_STOCKS = WATCHLIST.slice();
+
+// NSE sector indices for Home's Sector Performance (Long-Term mode).
+var SECTORS = [
+  { sym:"IT", yahoo:"^CNXIT" },
+  { sym:"BANK", yahoo:"^NSEBANK" },
+  { sym:"AUTO", yahoo:"^CNXAUTO" },
+  { sym:"PHARMA", yahoo:"^CNXPHARMA" },
+  { sym:"FMCG", yahoo:"^CNXFMCG" },
+  { sym:"METAL", yahoo:"^CNXMETAL" },
+  { sym:"REALTY", yahoo:"^CNXREALTY" },
+  { sym:"ENERGY", yahoo:"^CNXENERGY" },
+  { sym:"PSU BANK", yahoo:"^CNXPSUBANK" }
 ];
 
 // Index levels for CPR only (not scanned for breakouts).
@@ -40,7 +68,7 @@ function istDate(sec){
 async function fetchCandles(yahooSym){
   try{
     var r = await fetch(
-      "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSym) + "?range=1mo&interval=1d",
+      "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSym) + "?range=3mo&interval=1d",
       { headers:{ "User-Agent":"Mozilla/5.0" }, signal: AbortSignal.timeout(7000) }
     );
     if(!r.ok) return null;
@@ -113,21 +141,89 @@ function classify(sym, candles){
   };
 }
 
+// Exponential moving average of closes. Returns [emaLatest, emaPrevious]
+// or [null, null] when there are not enough candles to seed it.
+function ema(closes, n){
+  if(closes.length < n + 1) return [null, null];
+  var k = 2 / (n + 1);
+  var e = 0;
+  for(var i=0;i<n;i++) e += closes[i];
+  e = e / n;
+  var prev = e;
+  for(var j=n;j<closes.length;j++){ prev = e; e = closes[j]*k + e*(1-k); }
+  return [r2(e), r2(prev)];
+}
+
+// One row per stock with real candles. Nothing here is estimated.
+function mover(sym, candles){
+  if(!candles || candles.length < 6) return null;
+  var today = candles[candles.length-1];
+  var prev = candles[candles.length-2];
+  var lookback = candles.slice(0, candles.length-1).slice(-LOOKBACK_SESSIONS);
+  var avgVol = lookback.reduce(function(s,c){ return s + c.volume; }, 0) / lookback.length;
+  var volRatio = avgVol > 0 && today.volume > 0 ? today.volume / avgVol : null;
+  var chgPct = prev.close ? ((today.close - prev.close) / prev.close) * 100 : null;
+  var back5 = candles.length > 5 ? candles[candles.length-6] : null;
+  var chg5d = back5 && back5.close ? ((today.close - back5.close) / back5.close) * 100 : null;
+  var closes = candles.map(function(c){ return c.close; });
+  var e20 = ema(closes, 20), e50 = ema(closes, 50);
+  return {
+    sym: sym,
+    fno: FNO_STOCKS.indexOf(sym) >= 0,
+    date: today.date,
+    ltp: r2(today.close),
+    prevClose: r2(prev.close),
+    chgPct: chgPct!=null ? r2(chgPct) : null,
+    volRatio: volRatio!=null ? r2(volRatio) : null,
+    prevHigh: r2(prev.high),
+    prevLow: r2(prev.low),
+    ema20: e20[0], ema20Prev: e20[1],
+    ema50: e50[0], ema50Prev: e50[1],
+    chg5d: chg5d!=null ? r2(chg5d) : null
+  };
+}
+
+function sectorRow(x, candles){
+  if(!candles || candles.length < 2) return null;
+  var last = candles[candles.length-1], prev = candles[candles.length-2];
+  if(!prev.close) return null;
+  return { sym:x.sym, date:last.date, ltp:r2(last.close), chgPct:r2(((last.close - prev.close) / prev.close) * 100) };
+}
+
 export default async function handler(req){
   try{
     var stockJobs = WATCHLIST.map(function(s){ return fetchCandles(s + ".NS"); });
     var indexJobs = INDICES.map(function(x){ return fetchCandles(x.yahoo); });
+    var sectorJobs = SECTORS.map(function(x){ return fetchCandles(x.yahoo); });
     var stockData = await Promise.all(stockJobs);
     var indexData = await Promise.all(indexJobs);
+    var sectorData = await Promise.all(sectorJobs);
 
     var results = [];
     var levels = [];
+    var movers = [];
+    var breadth = { adv:0, dec:0, unch:0, total:0 };
+    var sectors = [];
     for(var i=0;i<WATCHLIST.length;i++){
       if(!stockData[i]) continue;
       var c = classify(WATCHLIST[i], stockData[i]);
       if(c) results.push(c);
       var lv = priorDay(WATCHLIST[i], WATCHLIST[i], "stock", stockData[i]);
       if(lv) levels.push(lv);
+      var mv = mover(WATCHLIST[i], stockData[i]);
+      if(mv){
+        movers.push(mv);
+        if(mv.chgPct!=null){
+          breadth.total++;
+          if(mv.chgPct > 0) breadth.adv++;
+          else if(mv.chgPct < 0) breadth.dec++;
+          else breadth.unch++;
+        }
+      }
+    }
+    for(var k=0;k<SECTORS.length;k++){
+      var sr = sectorRow(SECTORS[k], sectorData[k]);
+      if(sr) sectors.push(sr);
     }
     for(var j=0;j<INDICES.length;j++){
       var li = priorDay(INDICES[j].sym, INDICES[j].name, "index", indexData[j]);
@@ -140,7 +236,10 @@ export default async function handler(req){
       scanned: WATCHLIST.length,
       matched: results.length,
       results: results,
-      levels: levels
+      levels: levels,
+      movers: movers,
+      breadth: breadth.total > 0 ? breadth : null,
+      sectors: sectors
     }), {
       status:200,
       headers:{
@@ -150,7 +249,7 @@ export default async function handler(req){
       }
     });
   }catch(e){
-    return new Response(JSON.stringify({ ok:false, reason:"scanner_error", results:[], levels:[] }), {
+    return new Response(JSON.stringify({ ok:false, reason:"scanner_error", results:[], levels:[], movers:[], breadth:null, sectors:[] }), {
       status:200,
       headers:{ "Content-Type":"application/json", "Access-Control-Allow-Origin":"*" }
     });

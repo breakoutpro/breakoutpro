@@ -10,18 +10,24 @@ import HomeMobileSetups from "./HomeMobileSetups";
 import HomeCprCard from "./HomeCprCard";
 import { MoodStrip, AudioBrief } from "./HomeMoodBrief";
 import { OiPulseBanner, SebiRaBanner } from "./HomeCompactBanners";
+import HomeBreadthBar from "./HomeBreadthBar";
+import HomeModePills from "./HomeModePills";
+import HomeMoversCard from "./HomeMoversCard";
 
 // BreakoutPro - EquityHomeMobile.jsx
-// Mobile Home (360-430px). Order: header, 4-index ticker, market/radar
-// status, AI Market Mood, Today's Breakout Setups, OI Pulse (compact),
-// CPR Narrow Watchlist, Audio Brief, SEBI RA Insights (compact), Quick
-// Tools, single disclaimer. Sections are shared with the Pro terminal
+// Mobile Home (360-430px). Order: header, 4-index ticker, NSE breadth
+// bar, market/radar status, 5 trader-mode pills + panel, AI Market Mood,
+// Today's Breakout Setups, Top Gainers / Losers / Volume Shockers, OI
+// Pulse (compact), CPR Narrow Watchlist, Audio Brief, SEBI RA Insights
+// (compact), Quick Tools, single disclaimer. Sections are shared with the Pro terminal
 // (Tablet/Laptop/Desktop) so every device shows the same features.
 //
 // DATA RULES (real data only):
 //  - Ticker / mood: useHomeData().mm. GIFT NIFTY has no feed -> "--".
 //  - Setups + CPR: /api/scanner-data (daily candles; CPR from PRIOR-DAY
 //    high / low / close).
+//  - Breadth, movers, mode panels: /api/scanner-data movers / breadth /
+//    sectors (top 20 NIFTY 50 stocks, labelled as such) + useHomePcr.
 //  - OI Pulse / SEBI RA: no source yet -> compact banners, no numbers.
 //  - Scalp passes the tapped symbol to Scalper Mode (props.onScalp).
 // Rules: no backtick, no triple-equals, ASCII only, inline styles.
@@ -127,6 +133,9 @@ export default function EquityHomeMobile(props){
 
       <div style={{padding:"8px 10px 0",boxSizing:"border-box"}}>
 
+        {/* 1c. NSE ADVANCE / DECLINE BREADTH */}
+        <HomeBreadthBar scan={scan}/>
+
         {/* 2. MARKET + RADAR STATUS BAR */}
         <div style={{display:"flex",alignItems:"center",gap:6,background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"6px 8px",marginBottom:8,boxSizing:"border-box"}}>
           <div style={{display:"flex",alignItems:"center",gap:5,minWidth:0,flex:1}}>
@@ -145,8 +154,12 @@ export default function EquityHomeMobile(props){
           <button onClick={function(){onScalp("NIFTY");}} style={{background:BLUE,border:"none",borderRadius:6,padding:"6px 8px",cursor:"pointer",fontSize:10,fontWeight:800,color:"#FFFFFF",whiteSpace:"nowrap",flexShrink:0}}>Scalper &#9889;</button>
         </div>
 
+        {/* 2b. TRADER MODES */}
+        <HomeModePills scan={scan} onScalp={onScalp} setTab={setTab}/>
+
         <MoodStrip mm={mm} setTab={setTab}/>
         <HomeMobileSetups scan={scan} onScalp={onScalp} setTab={setTab}/>
+        <HomeMoversCard scan={scan} onScalp={onScalp}/>
         <OiPulseBanner/>
         <HomeCprCard scan={scan} layout="list"/>
         <AudioBrief mm={mm}/>

@@ -5,19 +5,42 @@ export const config = { runtime: "edge" };
 // Limited to the first 20 (roughly the highest-weight names in that file)
 // to keep total fetch time reasonable; this is a real subset of a real
 // index, not an invented watchlist.
+//
+// Response:
+//  results - breakout / breakdown / volume-spike matches (unchanged).
+//  levels  - PRIOR-DAY high / low / close for every symbol and index that
+//            returned real candles, used by Home's CPR Narrow Watchlist.
+//            "Prior day" = the last completed session before today (IST).
+//            A symbol with no real data is left out, never filled in.
+// Rules: no backtick, no triple-equals, ASCII only.
 var WATCHLIST = [
   "RELIANCE","TCS","HDFCBANK","ICICIBANK","INFY","HINDUNILVR","ITC","SBIN",
   "BHARTIARTL","BAJFINANCE","KOTAKBANK","LT","HCLTECH","AXISBANK","ASIANPAINT",
   "MARUTI","SUNPHARMA","TITAN","ULTRACEMCO","WIPRO"
 ];
 
+// Index levels for CPR only (not scanned for breakouts).
+var INDICES = [
+  { sym:"NIFTY", name:"NIFTY 50", yahoo:"^NSEI" },
+  { sym:"BANKNIFTY", name:"BANK NIFTY", yahoo:"^NSEBANK" }
+];
+
 var LOOKBACK_SESSIONS = 15;
 var VOLUME_SPIKE_RATIO = 1.5;
 
-async function fetchCandles(sym){
+function r2(v){ return Math.round(v*100)/100; }
+
+// YYYY-MM-DD of a unix-seconds timestamp in IST (UTC+05:30).
+function istDate(sec){
+  var d = new Date(sec*1000 + 330*60000);
+  var m = d.getUTCMonth()+1, dd = d.getUTCDate();
+  return d.getUTCFullYear() + "-" + (m<10?"0":"") + m + "-" + (dd<10?"0":"") + dd;
+}
+
+async function fetchCandles(yahooSym){
   try{
     var r = await fetch(
-      "https://query1.finance.yahoo.com/v8/finance/chart/" + sym + ".NS?range=1mo&interval=1d",
+      "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSym) + "?range=1mo&interval=1d",
       { headers:{ "User-Agent":"Mozilla/5.0" }, signal: AbortSignal.timeout(7000) }
     );
     if(!r.ok) return null;
@@ -26,15 +49,33 @@ async function fetchCandles(sym){
     if(!result) return null;
     var timestamps = result.timestamp || [];
     var quote = (result.indicators && result.indicators.quote && result.indicators.quote[0]) || {};
-    var opens = quote.open || [], highs = quote.high || [], lows = quote.low || [];
+    var highs = quote.high || [], lows = quote.low || [];
     var closes = quote.close || [], volumes = quote.volume || [];
     var candles = [];
     for(var i=0;i<timestamps.length;i++){
       if(closes[i]==null || highs[i]==null || lows[i]==null) continue;
-      candles.push({ high:highs[i], low:lows[i], close:closes[i], volume:volumes[i]||0 });
+      candles.push({ date:istDate(timestamps[i]), high:highs[i], low:lows[i], close:closes[i], volume:volumes[i]||0 });
     }
-    return candles.length ? { sym:sym, candles:candles } : null;
+    return candles.length ? candles : null;
   }catch(e){ return null; }
+}
+
+// Prior completed session. If the newest candle is today's (IST), today's
+// session is still forming (or just closed), so the prior day is the one
+// before it. Otherwise (pre-open, weekend, holiday) the newest candle IS
+// the last completed session.
+function priorDay(sym, name, type, candles){
+  if(!candles || candles.length < 2) return null;
+  var todayIst = istDate(Date.now()/1000);
+  var last = candles[candles.length-1];
+  var prev = last.date==todayIst ? candles[candles.length-2] : last;
+  if(!prev || !(prev.high > prev.low)) return null;
+  return {
+    sym: sym, name: name, type: type,
+    prevDate: prev.date,
+    prevHigh: r2(prev.high), prevLow: r2(prev.low), prevClose: r2(prev.close),
+    ltp: r2(last.close)
+  };
 }
 
 // Deterministic classification from real, already-fetched candle data only.
@@ -61,32 +102,45 @@ function classify(sym, candles){
 
   return {
     sym: sym,
-    ltp: Math.round(today.close*100)/100,
-    chgPct: chgPct!=null ? Math.round(chgPct*100)/100 : null,
-    priorHigh: Math.round(priorHigh*100)/100,
-    priorLow: Math.round(priorLow*100)/100,
+    ltp: r2(today.close),
+    chgPct: chgPct!=null ? r2(chgPct) : null,
+    priorHigh: r2(priorHigh),
+    priorLow: r2(priorLow),
     volume: today.volume,
     avgVolume: Math.round(avgVol),
-    volRatio: volRatio!=null ? Math.round(volRatio*100)/100 : null,
+    volRatio: volRatio!=null ? r2(volRatio) : null,
     tags: tags
   };
 }
 
 export default async function handler(req){
   try{
-    var settled = await Promise.all(WATCHLIST.map(fetchCandles));
+    var stockJobs = WATCHLIST.map(function(s){ return fetchCandles(s + ".NS"); });
+    var indexJobs = INDICES.map(function(x){ return fetchCandles(x.yahoo); });
+    var stockData = await Promise.all(stockJobs);
+    var indexData = await Promise.all(indexJobs);
+
     var results = [];
-    for(var i=0;i<settled.length;i++){
-      if(!settled[i]) continue;
-      var c = classify(settled[i].sym, settled[i].candles);
+    var levels = [];
+    for(var i=0;i<WATCHLIST.length;i++){
+      if(!stockData[i]) continue;
+      var c = classify(WATCHLIST[i], stockData[i]);
       if(c) results.push(c);
+      var lv = priorDay(WATCHLIST[i], WATCHLIST[i], "stock", stockData[i]);
+      if(lv) levels.push(lv);
     }
+    for(var j=0;j<INDICES.length;j++){
+      var li = priorDay(INDICES[j].sym, INDICES[j].name, "index", indexData[j]);
+      if(li) levels.push(li);
+    }
+
     return new Response(JSON.stringify({
       ok:true,
       generatedAt: Date.now(),
       scanned: WATCHLIST.length,
       matched: results.length,
-      results: results
+      results: results,
+      levels: levels
     }), {
       status:200,
       headers:{
@@ -96,7 +150,7 @@ export default async function handler(req){
       }
     });
   }catch(e){
-    return new Response(JSON.stringify({ ok:false, reason:"scanner_error", results:[] }), {
+    return new Response(JSON.stringify({ ok:false, reason:"scanner_error", results:[], levels:[] }), {
       status:200,
       headers:{ "Content-Type":"application/json", "Access-Control-Allow-Origin":"*" }
     });

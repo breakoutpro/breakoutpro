@@ -18,6 +18,7 @@ import DisclaimerTicker from "./components/DisclaimerTicker";
 // does not resolve on the deploying branch (Vercel build error). Component
 // had zero other consumers (confirmed), safe to remove.
 import TopBar from "./components/TopBar";
+import LangSwitch from "./components/LangSwitch";
 import TabBar from "./components/TabBar";
 import { FirstRunTutorial, shouldShowTutorial, OfflineBanner, AlertHistory as AlertHistoryScreen } from "./components/LaunchKit";
 import AlertBanner from "./components/AlertBanner";
@@ -417,6 +418,9 @@ function AppInner() {
   var [showTutorial,setShowTutorial] = useState(function(){ try{ return shouldShowTutorial(); }catch(e){ return false; } });
   var [user,setUser] = useState(saved);
   var [tab,setTab] = useState("home");
+  // Symbol for Scalper Mode, set by a Home "Scalp" button (null = NIFTY).
+  var [scalpSym,setScalpSym] = useState(null);
+  function openScalper(sym){ setScalpSym(sym || null); setTab("scalper"); }
   var [notifAsked,setNotifAsked] = useState(false);
   var [selectedStock,setSelectedStock] = useState(null);
   var [academyDeepLink,setAcademyDeepLink] = useState(null);
@@ -537,7 +541,7 @@ function AppInner() {
       <ErrorBoundary key={tab}>
       <Suspense fallback={<Loader/>}>
         <AlertBanner/>
-        {tab=="home"     ? <HomeScreen mm={mm} nifty={hp.nifty} sensex={hp.sensex} bankNifty={hp.bankNifty} midcap={hp.midcap} stocks={hp.stocks} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
+        {tab=="home"     ? <HomeScreen mm={mm} nifty={hp.nifty} sensex={hp.sensex} bankNifty={hp.bankNifty} midcap={hp.midcap} stocks={hp.stocks} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
         {tab=="markets"  ? <MarketsScreen stocks={STOCKS}/> : null}
         {tab=="scan"     ? <ScannerScreen stocks={STOCKS}/> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){setTab("home");}} /> : null}
@@ -587,7 +591,7 @@ function AppInner() {
         {tab=="chart"    ? <ChartEngine/> : null}
         {tab=="detector" ? <CandleDetector setTab={setTab}/> : null}
         {tab=="analysis" ? <MarketAnalysis/> : null}
-        {tab=="scalper"  ? <ScalperMode setTab={setTab}/> : null}
+        {tab=="scalper"  ? <ScalperMode setTab={setTab} symbol={scalpSym} onSymbol={setScalpSym}/> : null}
         {tab=="more"     ? <MoreScreen setTab={setTab}/> : null}
         {tab=="quiz"       ? <QuizScreen setTab={setTab}/> : null}
         {tab=="global"     ? <GlobalScreen/> : null}
@@ -739,7 +743,6 @@ function GlobalHeader(props){
   var [open,setOpen] = useState(false);
   var [profileOpen,setProfileOpen] = useState(false);
   var [moreOpen,setMoreOpen] = useState(false);
-  var [langOpen,setLangOpen] = useState(false);
   var isDarkTheme = theme.c.text1=="#FFFFFF";
   var results = query.length>0 ? DEMO_STOCKS.filter(function(s){
     return s.sym.toLowerCase().indexOf(query.toLowerCase())>=0 || s.name.toLowerCase().indexOf(query.toLowerCase())>=0;
@@ -814,18 +817,7 @@ function GlobalHeader(props){
       </div>
       <div style={{flex:1}}></div>
       <button onClick={function(){theme.setTheme(isDarkTheme?"light":"dark");}} title={isDarkTheme?"Switch to Light":"Switch to Dark"} style={{background:"none",border:"1px solid "+BD,borderRadius:8,width:30,height:30,cursor:"pointer",color:T1,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center"}}>{isDarkTheme?"\u2600":"\u263E"}</button>
-      <div style={{position:"relative"}}>
-        <button onClick={function(){setLangOpen(function(p){return !p;});}} onBlur={function(){setTimeout(function(){setLangOpen(false);},150);}} title="Language" style={{background:"none",border:"1px solid "+BD,borderRadius:8,height:30,padding:"0 9px",cursor:"pointer",color:T1,fontSize:12,fontWeight:800,fontFamily:"inherit"}}>EN &#9662;</button>
-        {langOpen ? (
-          <div style={{position:"absolute",top:"130%",right:0,minWidth:160,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)",padding:"4px 0"}}>
-            {[["EN","English"],["TE","Telugu"],["HI","Hindi"],["TA","Tamil"],["KN","Kannada"]].map(function(l){
-              var on = l[0]=="EN";
-              return <div key={l[0]} style={{display:"flex",justifyContent:"space-between",padding:"7px 14px",fontSize:12,color:on?T1:T3,fontWeight:on?800:500}}><span>{l[0]} &middot; {l[1]}</span><span style={{fontSize:10,color:on?theme.c.up:T3}}>{on?"Active":"Soon"}</span></div>;
-            })}
-            <div style={{fontSize:10,color:T3,padding:"4px 14px 6px"}}>Private beta is English-only.</div>
-          </div>
-        ) : null}
-      </div>
+      <LangSwitch height={30} fontSize={12}/>
       <button onClick={function(){props.setTab("alerts");}} title="Alerts" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128276;</button>
       <div style={{position:"relative"}}>
         <button

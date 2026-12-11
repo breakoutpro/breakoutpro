@@ -88,6 +88,33 @@ export function systemPrefersDark(){
 export function resolveTheme(mode){
   var m=mode||loadThemeMode();
   if(m=="system") m=systemPrefersDark()?"dark":"light";
-  return THEMES[m] || LIGHT;
+  return THEMES[m] || DARK;
 }
 
+
+// Paints the page chrome (html/body background, browser UI colour, native
+// form/scrollbar scheme) so there is no white flash behind the app in Dark
+// mode. Accepts "dark" | "light" | "system". Safe to call on the server/in
+// tests (every DOM access is guarded).
+export function applyThemeToDocument(mode){
+  try{
+    var m = mode || loadThemeMode();
+    if(m=="system") m = systemPrefersDark() ? "dark" : "light";
+    var pal = THEMES[m] || DARK;
+    var root = document.documentElement;
+    root.setAttribute("data-theme", m);
+    root.style.colorScheme = m;
+    root.style.backgroundColor = pal.bg;
+    if(document.body){
+      document.body.style.backgroundColor = pal.bg;
+      document.body.style.color = pal.text1;
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if(!meta){
+      meta = document.createElement("meta");
+      meta.setAttribute("name","theme-color");
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute("content", pal.bg);
+  }catch(e){}
+}

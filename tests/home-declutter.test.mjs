@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { heatBucket, heatColor, pctLabel, sectorTiles, topMovers, QUICK_CHIPS, HOME_SECTORS } from "../src/screens/home/heatColor.js";
+import { heatBucket, heatColor, pctLabel, sectorTiles, topMovers, HOME_SECTORS } from "../src/screens/home/heatColor.js";
 import { THEMES } from "../src/theme/tokens.js";
 
 function read(f){ return fs.readFileSync(f, "utf8"); }
@@ -35,7 +35,6 @@ test("top movers: five biggest absolute moves", function(){
   var m = [{ sym:"A", chgPct:1 }, { sym:"B", chgPct:-3 }, { sym:"C", chgPct:2 }, { sym:"D", chgPct:null },
     { sym:"E", chgPct:0.2 }, { sym:"F", chgPct:-0.5 }, { sym:"G", chgPct:4 }];
   assert.deepEqual(topMovers(m, 5).map(function(r){ return r.sym; }), ["G", "B", "C", "A", "F"]);
-  assert.deepEqual(QUICK_CHIPS, ["RELIANCE", "HDFCBANK", "TCS", "ICICIBANK", "INFY"]);
 });
 
 test("theme palettes: crisp light and pitch dark", function(){
@@ -63,18 +62,24 @@ test("one Scalper button: navigation only, none on Home or the mobile top bar", 
     assert.ok(!/Launch Scalper|Scalper &#9889;|HomeModePills|onScalp\(/.test(s), f);
   });
   assert.ok(read("src/components/TabBar.jsx").indexOf("Scalper &#9889;") >= 0);
-  assert.ok(read("src/App.jsx").indexOf("{label:\"Scalper \\u26A1\",id:\"scalper\"") >= 0);
+  var app = read("src/App.jsx");
+  assert.ok(app.indexOf("{label:\"Scalper\",id:\"scalper\",match:[\"scalper\"]}") >= 0, "Scalper is a plain nav tab");
+  assert.ok(app.indexOf("background:BLUE,border:\"1px solid \"+BLUE,boxShadow") < 0, "no oversized Scalper pill");
 });
 
-test("Home: hero search, two heatmaps, top movers, news ticker, no own disclaimer", function(){
+test("Home: clean layout - no hero search, no heatmaps, slim strip, sector strip, 3 columns", function(){
   ["src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx"].forEach(function(f){
     var s = read(f);
-    ["HomeHeroSearch", "HomeNiftyHeatmap", "HomeSectorHeatmap", "HomeTopMovers", "MarketNewsTicker", "IndexStrip"].forEach(function(n){
+    ["HomeSectorStrip", "HomeSetupsTable", "HomeGainLose", "HomeCprCard", "HomeOptionsMini", "MarketNewsTicker", "HomeBreadthBar"].forEach(function(n){
       assert.ok(s.indexOf("<" + n) >= 0, f + " needs " + n);
     });
+    assert.ok(s.indexOf("<IndexStrip mm={mm} slim={true}") >= 0, f + " uses the slim strip");
+    assert.ok(!/HomeHeroSearch|HomeNiftyHeatmap|HomeSectorHeatmap|HomeTopMovers|QUICK_CHIPS/.test(s), f + " still has the hero search or heatmaps");
     assert.ok(s.indexOf("SEBI-registered") < 0, f + " repeats the disclaimer");
-    assert.ok(!/HomeOptionsPro|HomeCprCard|HomeSetupsCard|AudioBrief|SebiRaBanner/.test(s), f + " still has heavy tables");
   });
+  assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("repeat(3, minmax(0, 1fr))") >= 0);
+  assert.ok(read("src/screens/MarketHeatmapLive.jsx").indexOf("<HomeNiftyHeatmap") >= 0, "heatmap moved to More");
+  assert.ok(read("src/App.jsx").indexOf("<MarketHeatmapLive onStock={open360}/>") >= 0);
   assert.ok(read("src/screens/Guardian.jsx").indexOf("not SEBI-registered investment advice") < 0);
 });
 
@@ -88,8 +93,10 @@ test("routing: every rendered tab is known, so no screen mounts twice", function
 });
 
 test("new Home files follow the repo rules", function(){
-  ["src/components/BrandLogo.jsx", "src/screens/home/heatColor.js", "src/screens/home/HeatLegend.jsx", "src/screens/home/HomeHeroSearch.jsx",
-   "src/screens/home/HomeNiftyHeatmap.jsx", "src/screens/home/HomeSectorHeatmap.jsx", "src/screens/home/HomeTopMovers.jsx",
+  ["src/components/BrandLogo.jsx", "src/screens/home/heatColor.js", "src/screens/home/HeatLegend.jsx",
+   "src/screens/home/HomeNiftyHeatmap.jsx", "src/screens/home/HomeSectorStrip.jsx", "src/screens/home/HomeSetupsTable.jsx",
+   "src/screens/home/HomeGainLose.jsx", "src/screens/home/HomeOptionsMini.jsx", "src/screens/home/homeCleanModel.js",
+   "src/screens/MarketHeatmapLive.jsx", "src/components/IndexStrip.jsx", "src/screens/home/HomeCprCard.jsx",
    "src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx"].forEach(function(f){
     var s = read(f);
     assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii");

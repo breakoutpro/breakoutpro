@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
-import { useResponsive } from "../../hooks/useResponsive";
 import { useSharedMood } from "../../state/sharedMood";
 import { useMarketMood } from "../../hooks/useMarketMood";
 import { useScannerData } from "./hooks/useScannerData";
@@ -10,35 +9,38 @@ import IndexStrip from "../../components/IndexStrip";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
 import { istStatus, SENT_YELLOW } from "./HomeUi";
 import HomeBreadthBar from "./HomeBreadthBar";
-import HomeHeroSearch from "./HomeHeroSearch";
-import HomeNiftyHeatmap from "./HomeNiftyHeatmap";
-import HomeSectorHeatmap from "./HomeSectorHeatmap";
-import HomeTopMovers from "./HomeTopMovers";
+import HomeSectorStrip from "./HomeSectorStrip";
+import HomeSetupsTable from "./HomeSetupsTable";
+import HomeGainLose from "./HomeGainLose";
+import HomeCprCard from "./HomeCprCard";
+import HomeOptionsMini from "./HomeOptionsMini";
 
 // BreakoutPro - ProHomeTerminal.jsx
 // ONE shared Home for Tablet / Laptop / Desktop (the EquityHome* wrappers
 // pass variant="tablet" | "laptop" | "desktop"). Mobile uses the same
 // sections in EquityHomeMobile.jsx.
 //
-// Clean, above-the-fold layout (ScanX-style clarity):
-//   1 index strip  - NIFTY 50 | BANK NIFTY | SENSEX | INDIA VIX | GIFT NIFTY |
-//                    CRUDE OIL + market status + Alert Radar toggle
-//   2 hero search  - search any stock + quick chips (RELIANCE, HDFCBANK, TCS,
-//                    ICICIBANK, INFY) -> 360 view in one click
-//   3 news ticker  - Indian share-market breaking news
-//   4 breadth bar  - advance / decline (tap = split view)
-//   5 grid         - desktop (xl+): Nifty 50 Heatmap | Sector Heatmap |
-//                    Top 5 Breakout Movers; laptop (lg): heatmap | sector +
-//                    movers; tablet: heatmap, then sector | movers.
-// No Scalper button here: the ONE Scalper button is in the main navigation.
-// Heavy tables (setups, CPR, options tiles, mode panels) live on the Scanner
-// and Options tabs. No disclaimer here: the app shell shows the single one.
+// Clean, compact layout that fits at 100% browser zoom (Dec 2026 clean-up):
+//   1 slim index ticker (one line, max 44px): NIFTY 50 | BANK NIFTY |
+//     SENSEX | INDIA VIX | GIFT NIFTY | CRUDE OIL - name, LTP, points and %
+//     only, plus market status + Alert Radar toggle
+//   2 breaking news line
+//   3 breadth bar (tap = split view)
+//   4 1-row sector strip (BANK IT AUTO PHARMA ENERGY METAL FMCG)
+//   5 3-column workspace (laptop + desktop):
+//       Today's Breakout Setups | Top Gainers / Losers |
+//       CPR Narrow Watchlist + Options Intelligence Pro summary
+//     Tablet: setups | gainers, then CPR | options.
+// The ONE search box is in the top navigation bar. The 50-stock heatmap
+// lives in More -> Market Heatmap. No disclaimer here: the app shell shows
+// the single one. Analysis only: no order buttons.
 //
 // DATA RULES (nothing invented):
 //  - Indices: the ONE app-wide market feed (MoodProvider). Outside the app
 //    shell (no provider) it starts its own useMarketMood.
-//  - Heatmaps, movers, breadth, chip % changes: the shared live scanner
-//    store (/api/scanner-data). Missing data -> "Data unavailable".
+//  - Setups, movers, breadth, sectors, CPR: the shared live scanner store
+//    (/api/scanner-data). Options: the real option chain. Missing data ->
+//    "Data unavailable".
 // Rules: no backtick, no triple-equals, ASCII only, theme via useTheme().
 
 export default function ProHomeTerminal(props){
@@ -64,16 +66,13 @@ export function StatusBox(props){
   }, []);
   var statusColor = status.key=="OPEN" ? GREEN : (status.key=="PRE" ? SENT_YELLOW : RED);
   return (
-    <div style={{display:"flex",alignItems:"center",gap:8,background:c.card,border:"1px solid "+c.border,borderRadius:props.radius != null ? props.radius : 8,padding:props.slim ? "5px 8px" : "6px 10px",flexShrink:0,boxSizing:"border-box"}}>
+    <div style={{display:"flex",alignItems:"center",gap:8,background:c.card,border:"1px solid "+c.border,borderRadius:props.radius != null ? props.radius : 8,padding:props.slim ? "5px 8px" : "0 10px",height:props.slim ? undefined : 40,flexShrink:0,boxSizing:"border-box"}}>
       <div style={{display:"flex",alignItems:"center",gap:6,minWidth:0,flex:props.slim ? 1 : "none"}}>
         <span style={{width:8,height:8,borderRadius:"50%",background:statusColor,flexShrink:0}}></span>
-        <div style={{minWidth:0}}>
-          <div style={{fontSize:11,fontWeight:800,color:statusColor,whiteSpace:"nowrap"}}>{status.label}</div>
-          <div style={{fontSize:9,color:c.text3,whiteSpace:"nowrap"}}>{status.sub}</div>
-        </div>
+        <span style={{fontSize:11,fontWeight:800,color:statusColor,whiteSpace:"nowrap"}}>{status.label}</span>
       </div>
       {radar ? (
-        <button onClick={radar.toggle} aria-pressed={radar.enabled} style={{display:"flex",alignItems:"center",gap:5,background:"none",border:"1px solid "+(radar.enabled?GREEN:c.border),borderRadius:14,padding:"4px 9px",cursor:"pointer",flexShrink:0}}>
+        <button onClick={radar.toggle} aria-pressed={radar.enabled} style={{display:"flex",alignItems:"center",gap:5,background:"none",border:"1px solid "+(radar.enabled?GREEN:c.border),borderRadius:14,padding:"3px 9px",cursor:"pointer",flexShrink:0}}>
           <span style={{width:22,height:12,borderRadius:8,background:radar.enabled?GREEN:c.text3,position:"relative",display:"inline-block"}}>
             <span style={{position:"absolute",top:1,left:radar.enabled?11:1,width:10,height:10,borderRadius:"50%",background:"#FFFFFF"}}></span>
           </span>
@@ -87,51 +86,44 @@ export function StatusBox(props){
 
 function Terminal(props){
   var c = useTheme().c;
-  var bp = useResponsive().breakpoint;
   var tablet = props.variant=="tablet";
-  var three = !tablet && bp!="lg";
   var setTab = props.setTab || function(){};
   var onStock = function(sym){ if(props.onStock) props.onStock({sym:sym}); };
   var mm = props.mm;
   var radar = useSmartAlerts();
   var scan = useScannerData();
 
-  var heat = <HomeNiftyHeatmap scan={scan} onStock={onStock} cols={10} tileH={three ? 52 : 48} showLtp={three}/>;
-  var sector = <HomeSectorHeatmap scan={scan} setTab={setTab} cols={2} tileH={three ? 56 : 50}/>;
-  var movers = <HomeTopMovers scan={scan} onStock={onStock} setTab={setTab}/>;
+  var setups = <HomeSetupsTable scan={scan} onStock={onStock} setTab={setTab} rows={8}/>;
+  var movers = <HomeGainLose scan={scan} onStock={onStock} rows={8}/>;
+  var cpr = <HomeCprCard scan={scan} layout="table" radius={6} mb={0} max={5}/>;
+  var opts = <HomeOptionsMini onOptions={props.onOptions}/>;
 
   var grid;
-  if(three){
+  if(!tablet){
     grid = (
-      <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.6fr) minmax(0,0.85fr) minmax(0,0.95fr)",gap:8,alignItems:"start"}}>
-        {heat}{sector}{movers}
-      </div>
-    );
-  } else if(!tablet){
-    grid = (
-      <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.45fr) minmax(0,1fr)",gap:8,alignItems:"start"}}>
-        {heat}
-        <div style={{display:"flex",flexDirection:"column",gap:8,minWidth:0}}>{sector}{movers}</div>
+      <div data-testid="home-3col" style={{display:"grid",gridTemplateColumns:"repeat(3, minmax(0, 1fr))",gap:8,alignItems:"start"}}>
+        {setups}
+        {movers}
+        <div style={{display:"flex",flexDirection:"column",gap:8,minWidth:0}}>{cpr}{opts}</div>
       </div>
     );
   } else {
     grid = (
-      <div style={{display:"flex",flexDirection:"column",gap:8}}>
-        {heat}
-        <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:8,alignItems:"start"}}>{sector}{movers}</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",gap:8,alignItems:"start"}}>
+        {setups}{movers}{cpr}{opts}
       </div>
     );
   }
 
   return (
     <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:"8px 12px 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
-      <div style={{display:"flex",gap:8,marginBottom:4,flexWrap:tablet?"wrap":"nowrap",alignItems:"stretch"}}>
-        <div style={{flex:1,minWidth:0}}><IndexStrip mm={mm} wide={true} setTab={setTab}/></div>
+      <div style={{display:"flex",gap:8,marginBottom:6,alignItems:"stretch",minWidth:0}}>
+        <IndexStrip mm={mm} slim={true} setTab={setTab}/>
         <StatusBox radar={radar} radius={6} extra={tablet ? <LangSwitch/> : null}/>
       </div>
-      <HomeHeroSearch scan={scan} onStock={onStock} size={tablet ? "sm" : "lg"}/>
-      <MarketNewsTicker radius={6} mb={8}/>
-      <HomeBreadthBar scan={scan} radius={6} onStock={onStock}/>
+      <MarketNewsTicker radius={6} mb={6}/>
+      <HomeBreadthBar scan={scan} radius={6} mb={6} onStock={onStock}/>
+      <HomeSectorStrip scan={scan} setTab={setTab} mb={8}/>
       {grid}
     </div>
   );

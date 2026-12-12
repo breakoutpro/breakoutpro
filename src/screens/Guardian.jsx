@@ -163,7 +163,7 @@ function GuardianView(props){
       </div>
 
       <div style={{ fontSize:9.5, color:c.text3, textAlign:"center", marginTop:12, lineHeight:1.5 }}>
-        Zones are standard pivot / CPR levels from the prior session, not predictions. Breakout Pro is for education and information only and is not SEBI-registered investment advice.
+        Zones are standard pivot / CPR levels from the prior session, not predictions.
       </div>
     </div>
   );

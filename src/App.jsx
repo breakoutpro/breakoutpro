@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { G, DISCLAIMER } from "./utils/helpers";
 import { STOCKS } from "./data/stocks";
 import { NEWS } from "./data/news";
@@ -10,7 +10,8 @@ import { useWatchlist } from "./hooks/useWatchlist";
 import { useMarketBackgroundRun } from "./hooks/useMarketBackgroundRun";
 import { DEMO_STOCKS } from "./data/marketsStocks";
 import ProvenanceBadge from "./components/ProvenanceBadge";
-import { ThemeProvider, useTheme, DarkScope } from "./theme/ThemeProvider";
+import { ThemeProvider, useTheme } from "./theme/ThemeProvider";
+import BrandLogo from "./components/BrandLogo";
 import DisclaimerTicker from "./components/DisclaimerTicker";
 // SAFETY PATCH: useWatchlistAlerts import removed - fabricated candle-based
 // pattern detection was firing real OS notifications on simulated data.
@@ -387,7 +388,7 @@ function AppInner() {
     if (!document.getElementById("bp-global-css")) {
       var el = document.createElement("style");
       el.id = "bp-global-css";
-      el.textContent = "@keyframes slideDown{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:translateY(0)}} @keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}} @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}} body{background:#07111F!important;} * {-webkit-tap-highlight-color:transparent;} input,select,textarea{background:rgba(16,27,46,0.9)!important;color:#fff!important;border-color:#1E3A5F!important;} ::-webkit-scrollbar{width:2px;height:2px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:#1E3A5F;border-radius:10px}";
+      el.textContent = "@keyframes slideDown{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:translateY(0)}} @keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}} @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}} body{background:var(--bp-bg,#090d16);color:var(--bp-text,#FFFFFF);} * {-webkit-tap-highlight-color:transparent;} input,select,textarea{color:var(--bp-text,#FFFFFF);border-color:var(--bp-border,#1e293b);} ::-webkit-scrollbar{width:2px;height:2px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:var(--bp-border,#1e293b);border-radius:10px}";
       document.head.appendChild(el);
     }
     return function(){clearTimeout(t);};
@@ -412,13 +413,24 @@ function AppInner() {
     if(!document.getElementById("bp-css")){
       var el=document.createElement("style");
       el.id="bp-css";
-      el.textContent="::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:#ddd;border-radius:3px}"+
+      el.textContent="::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:var(--bp-border,#1e293b);border-radius:3px}"+
         "body{-webkit-user-select:none;user-select:none;}"+
         "input,textarea,[contenteditable=\"true\"],[contenteditable=\"\"]{-webkit-user-select:text;user-select:text;}"+
         "@keyframes bp-pulse{0%,100%{opacity:1}50%{opacity:0.3}}";
       document.head.appendChild(el);
     }
   },[]);
+
+  // Clean tab switching: every screen is rendered by renderScreen() with
+  // tab-gated conditionals inside ErrorBoundary key={tab}, so the previous
+  // view fully unmounts. The scroll containers are reset as well, so a new
+  // tab never opens half-way down because the last one was scrolled.
+  var colScrollRef = useRef(null);
+  var shellScrollRef = useRef(null);
+  useEffect(function(){
+    try{ if(colScrollRef.current) colScrollRef.current.scrollTop = 0; }catch(e){}
+    try{ if(shellScrollRef.current) shellScrollRef.current.scrollTop = 0; }catch(e){}
+  },[tab]);
 
   function goTo(newTab){
     if(newTab != tab){
@@ -464,7 +476,7 @@ function AppInner() {
     stocks:STOCKS,news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch"];
+  var KNOWN_TABS = ["home","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones"];
 
   function renderScreen(){
     // One shared market feed (mm) for every screen via MoodProvider, so
@@ -476,7 +488,7 @@ function AppInner() {
         <AlertBanner/>
         {tab=="home"     ? <HomeScreen mm={mm} nifty={hp.nifty} sensex={hp.sensex} bankNifty={hp.bankNifty} midcap={hp.midcap} stocks={hp.stocks} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
         {tab=="markets"  ? <MarketsScreen stocks={STOCKS}/> : null}
-        {tab=="scan"     ? <DarkScope><ScannerScreen stocks={STOCKS} onStock={open360}/></DarkScope> : null}
+        {tab=="scan"     ? <ScannerScreen stocks={STOCKS} onStock={open360}/> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){setTab("home");}} /> : null}
         {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){setTab("home");}} /> : null}
         {tab=="backtest" ? <Backtesting     setTab={setTab} onBack={function(){setTab("home");}} /> : null}
@@ -486,8 +498,8 @@ function AppInner() {
         {tab=="datahub"  ? <DataHub setTab={setTab} onBack={function(){setTab("home");}} /> : null}
         {tab=="marketclose" ? <MarketCloseSummary setTab={setTab} onBack={function(){setTab("home");}} /> : null}
         {tab=="search"      ? <SearchScreen onBack={function(){setTab("home");}} onSelect={function(s){setSelectedStock(s);open360(s);}} /> : null}
-        {tab=="stock360"    ? <DarkScope><StockIntel360 stock={stock360} onBack={function(){setTab(stock360Back || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/></DarkScope> : null}
-        {tab=="smartwatch"  ? <DarkScope><SmartWatchlist isPrem={isPrem || isAdmin} status={botStatus} setTab={setTab} onStock={open360} onBack={function(){setTab("more");}}/></DarkScope> : null}
+        {tab=="stock360"    ? <StockIntel360 stock={stock360} onBack={function(){setTab(stock360Back || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
+        {tab=="smartwatch"  ? <SmartWatchlist isPrem={isPrem || isAdmin} status={botStatus} setTab={setTab} onStock={open360} onBack={function(){setTab("more");}}/> : null}
         {tab=="stockprofile"? <StockProfile stock={selectedStock} onBack={function(){setTab("search");}} setTab={setTab}/> : null}
         {tab=="signals"     ? <SignalsPage setTab={setTab} onBack={function(){setTab("home");}} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
         {tab=="optsell"     ? <OptSellAcademy setTab={setTab} onBack={function(){setTab("learn");}}/> : null}
@@ -506,7 +518,7 @@ function AppInner() {
         {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){setTab("more");}}/> : null}
         {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);setTab("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
         {tab=="aimentor"  ? <AIMentor onBack={function(){setTab("more");}} onOpenModule={function(){setTab("academy");}} onOpenLibrary={function(){setTab("academy");}} onOpenPractice={function(){setTab("academy");}}/> : null}
-        {tab=="optionsintelpro" ? <DarkScope><OptionsIntelPro key={optsSection || "hub"} initialSection={optsSection || undefined} onBack={function(){setOptsSection(null);setTab("more");}}/></DarkScope> : null}
+        {tab=="optionsintelpro" ? <OptionsIntelPro key={optsSection || "hub"} initialSection={optsSection || undefined} onBack={function(){setOptsSection(null);setTab("more");}}/> : null}
         {tab=="stockresearchpro" ? <StockResearchPro onBack={function(){setTab("more");}}/> : null}
         {tab=="marketreplay" ? <MarketReplaySimulator onBack={function(){setTab("more");}}/> : null}
         {tab=="econcalendar" ? <EconomicCalendarPro onBack={function(){setTab("more");}}/> : null}
@@ -527,7 +539,7 @@ function AppInner() {
         {tab=="detector" ? <CandleDetector setTab={setTab}/> : null}
         {tab=="analysis" ? <MarketAnalysis/> : null}
         {tab=="scalper"  ? <ScalperMode setTab={setTab} symbol={scalpSym} onSymbol={setScalpSym}/> : null}
-        {tab=="more"     ? <DarkScope><MoreScreen setTab={setTab}/></DarkScope> : null}
+        {tab=="more"     ? <MoreScreen setTab={setTab}/> : null}
         {tab=="quiz"       ? <QuizScreen setTab={setTab}/> : null}
         {tab=="global"     ? <GlobalScreen/> : null}
         {tab=="heatmap"    ? <HeatmapScreen/> : null}
@@ -584,7 +596,7 @@ function AppInner() {
   // The mobile app column (unchanged on mobile).
   var appColumn = (
     <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
-      <div style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
+      <div ref={colScrollRef} style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
         {!isDesktop && tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
         {/* SAFETY PATCH: PatternAlertBanner removed with its fake data source. */}
         <OfflineBanner/>
@@ -613,13 +625,13 @@ function AppInner() {
       {!isDesktop ? <TabBar tab={tab} setTab={goTo}/> : null}
       {sidebar?(
         <div style={{position:"absolute",top:0,left:0,right:0,bottom:0,zIndex:200,display:"flex"}}>
-          <div style={{width:260,background:"#fff",borderRight:"1px solid #E5E7EB",display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
-            <div style={{padding:"24px 16px",borderBottom:"1px solid #F0F0F0"}}>
+          <div style={{width:260,background:theme.c.card,borderRight:"1px solid "+theme.c.border,display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
+            <div style={{padding:"24px 16px",borderBottom:"1px solid "+theme.c.border2}}>
               <div style={{display:"flex",alignItems:"center",gap:12}}>
                 <div style={{width:40,height:40,borderRadius:"50%",background:"#2563EB",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:900,color:"#fff"}}>{user.name[0].toUpperCase()}</div>
                 <div>
-                  <div style={{fontSize:14,fontWeight:800,color:"#111827"}}>{user.name}</div>
-                  <div style={{fontSize:12,color:"#9CA3AF"}}>{user.phone}</div>
+                  <div style={{fontSize:14,fontWeight:800,color:theme.c.text1}}>{user.name}</div>
+                  <div style={{fontSize:12,color:theme.c.text3}}>{user.phone}</div>
                 </div>
               </div>
             </div>
@@ -627,15 +639,15 @@ function AppInner() {
               {navItems.map(function(item){
                 var act=tab==item.id;
                 return (
-                  <button key={item.id} style={{width:"100%",boxSizing:"border-box",background:act?"#F0FDF4":"none",border:"none",borderLeft:act?"3px solid "+G:"3px solid transparent",padding:"12px 16px",display:"flex",alignItems:"center",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}} onClick={function(){setTab(item.id);setSidebar(false);}}>
-                    <span style={{fontSize:14,fontWeight:act?700:500,color:act?G:"#374151"}}>{item.label}</span>
+                  <button key={item.id} style={{width:"100%",boxSizing:"border-box",background:act?theme.c.blueSoft:"none",border:"none",borderLeft:act?"3px solid "+G:"3px solid transparent",padding:"12px 16px",display:"flex",alignItems:"center",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}} onClick={function(){setTab(item.id);setSidebar(false);}}>
+                    <span style={{fontSize:14,fontWeight:act?700:500,color:act?G:theme.c.text2}}>{item.label}</span>
                   </button>
                 );
               })}
             </div>
-            <div style={{padding:"16px",borderTop:"1px solid #F0F0F0"}}>
-              <div style={{fontSize:12,color:"#9CA3AF",marginBottom:12,lineHeight:1.6}}>! {DISCLAIMER}</div>
-              <button style={{width:"100%",boxSizing:"border-box",background:"#FEF2F2",border:"1px solid #FECACA",borderRadius:10,padding:"12px",color:theme.c.down,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}} onClick={logout}>Logout</button>
+            <div style={{padding:"16px",borderTop:"1px solid "+theme.c.border2}}>
+              <div style={{fontSize:12,color:theme.c.text3,marginBottom:12,lineHeight:1.6}}>! {DISCLAIMER}</div>
+              <button style={{width:"100%",boxSizing:"border-box",background:"rgba(220,38,38,0.08)",border:"1px solid rgba(220,38,38,0.3)",borderRadius:10,padding:"12px",color:theme.c.down,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}} onClick={logout}>Logout</button>
             </div>
           </div>
           <div style={{flex:1,background:"rgba(0,0,0,0.3)"}} onClick={function(){setSidebar(false);}}></div>
@@ -660,7 +672,7 @@ function AppInner() {
     <div style={{width:"100%",height:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif",overflow:"hidden"}}>
       <GlobalHeader setTab={goTo} onSelectStock={onSelectStock} tab={tab} user={user} onLogout={logout}/>
       <div style={{flex:1,width:"100%",maxWidth:noShellCap?"none":shellMax,margin:noShellCap?0:"0 auto",display:"grid",gridTemplateColumns:showRightPanel?"minmax(0, 1fr) "+rightW+"px":"minmax(0, 1fr)",gap:shellGap,padding:(shellPad/2)+"px "+shellPad+"px",boxSizing:"border-box",minHeight:0}}>
-        <div style={{minWidth:0,height:"100%",overflowY:"auto",overflowX:"hidden",background:theme.c.bg}}>
+        <div ref={shellScrollRef} style={{minWidth:0,height:"100%",overflowY:"auto",overflowX:"hidden",background:theme.c.bg}}>
           <div style={{zoom:isTvClass?zoomLevel:undefined,width:"100%"}}>
             {appColumn}
           </div>
@@ -691,9 +703,7 @@ function GlobalHeader(props){
   }
   return (
     <div style={{height:64,flexShrink:0,display:"flex",alignItems:"center",padding:"0 20px",borderBottom:"1px solid "+BD,gap:14,background:BG}}>
-      <div onClick={function(){props.setTab("home");}} style={{fontSize:16,fontWeight:900,letterSpacing:-0.5,flexShrink:0,cursor:"pointer"}}>
-        <span style={{color:T1}}>Breakout</span><span style={{color:theme.c.brand}}>Pro</span>
-      </div>
+      <BrandLogo size={28} fontSize={18} onClick={function(){props.setTab("home");}}/>
       <div style={{position:"relative",flex:1,maxWidth:220}}>
         <input
           value={query}

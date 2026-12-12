@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { getMarketStatus } from "../utils/marketStatus";
 import LangSwitch from "./LangSwitch";
+import BrandLogo from "./BrandLogo";
 
 
 export default function TopBar(props){
@@ -35,16 +36,14 @@ export default function TopBar(props){
               <line x1="3" y1="18" x2="21" y2="18"/>
             </svg>
           </button>
-          <div style={{fontSize:22,fontWeight:900,letterSpacing:-0.5}}>
-            <span style={{color:T1}}>Breakout</span><span style={{color:BLUE}}>Pro</span>
-          </div>
+          <BrandLogo size={26} fontSize={19} onClick={function(){setTab("home");}}/>
           <div title={mkt.countdown} style={{display:"flex",alignItems:"center",gap:5,background:mktBg,borderRadius:20,padding:"4px 10px",flexShrink:0}}>
             <div style={{width:6,height:6,borderRadius:"50%",background:mktColor,flexShrink:0}}/>
             <span style={{fontSize:12,fontWeight:700,color:mktColor,whiteSpace:"nowrap"}}>{mkt.label}</span>
           </div>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0,position:"relative"}}>
-          <button onClick={function(){setTab("scalper");}} aria-label="Scalper" style={{background:BLUE,border:"none",borderRadius:6,padding:"4px 9px",cursor:"pointer",fontSize:11,fontWeight:800,color:"#FFFFFF",whiteSpace:"nowrap"}}>Scalper &#9889;</button>
+          {/* Scalper lives only in the bottom navigation bar (one button app-wide). */}
           <button onClick={function(){theme.setTheme(isDark?"light":"dark");}} aria-label="Toggle theme" style={{background:"none",border:"1px solid "+BD,borderRadius:6,width:26,height:26,padding:0,cursor:"pointer",color:T1,fontSize:13}}>{isDark?"\u2600":"\u263E"}</button>
           <LangSwitch height={26} fontSize={11}/>
           <button onClick={function(){setTab("alerts");}} style={{background:"none",border:"none",padding:4,cursor:"pointer",position:"relative"}}>

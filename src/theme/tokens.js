@@ -5,6 +5,7 @@
 
 // ---- DARK THEME (default, current app palette) ----
 var DARK = {
+  scheme:"dark",
   // backgrounds
   bg:"#090d16", bgAlt:"#0d1220",
   card:"#111827", card2:"#0d1420",
@@ -24,9 +25,11 @@ var DARK = {
 };
 
 // ---- LIGHT THEME (mapped, same semantic roles) ----
+// Crisp Light: #f8fafc page, pure white cards.
 var LIGHT = {
-  bg:"#FFFFFF", bgAlt:"#F8FAFC",
-  card:"#FFFFFF", card2:"#F8FAFC",
+  scheme:"light",
+  bg:"#f8fafc", bgAlt:"#F1F5F9",
+  card:"#ffffff", card2:"#F1F5F9",
   border:"#E5E7EB", border2:"#F1F5F9",
   text1:"#111111", text2:"#3F3F46", text3:"#6B7280",
   up:"#00632F", down:"#DC2626",
@@ -104,6 +107,14 @@ export function applyThemeToDocument(mode){
     var root = document.documentElement;
     root.setAttribute("data-theme", m);
     root.style.colorScheme = m;
+    // CSS variables for the few global style rules (body, inputs,
+    // scrollbars) so they follow the theme instead of a hardcoded dark.
+    root.style.setProperty("--bp-bg", pal.bg);
+    root.style.setProperty("--bp-card", pal.card);
+    root.style.setProperty("--bp-card2", pal.card2);
+    root.style.setProperty("--bp-border", pal.border);
+    root.style.setProperty("--bp-text", pal.text1);
+    root.style.setProperty("--bp-text3", pal.text3);
     root.style.backgroundColor = pal.bg;
     if(document.body){
       document.body.style.backgroundColor = pal.bg;

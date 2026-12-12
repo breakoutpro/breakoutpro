@@ -75,7 +75,7 @@ export default function OptionsIntelPro(props){
     return (
       <div style={{background:theme.c.bg,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:40}}>
         <div style={{background:CARD,padding:D.headPad,borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:12}}>
-          <button onClick={onBack} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:D.back,height:D.back,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>
+          <button onClick={onBack} style={{background:theme.c.card2,border:"none",borderRadius:8,width:D.back,height:D.back,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>
           <div>
             <div style={{fontSize:16,fontWeight:800,color:T1}}>Options Intelligence Pro</div>
             <div style={{fontSize:12,color:T2}}>{onOpenLiveChain ? t("opt.sub_live") : t("opt.sub_off")}</div>
@@ -118,7 +118,7 @@ export default function OptionsIntelPro(props){
   return (
     <div style={{background:theme.c.bg,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:40}}>
       <div style={{background:CARD,padding:D.headPad,borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:12}}>
-        <button onClick={function(){setSection(null);}} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:D.back,height:D.back,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>
+        <button onClick={function(){setSection(null);}} style={{background:theme.c.card2,border:"none",borderRadius:8,width:D.back,height:D.back,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>
         <div style={{fontSize:14,fontWeight:800,color:T1}}>{t("opt.m."+section, SECTIONS.filter(function(s){return s.id==section;})[0].label)}</div>
       </div>
       <div style={{padding:16}}>

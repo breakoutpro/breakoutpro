@@ -1,58 +1,34 @@
-import { useState, useEffect } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useMarketMood } from "../../hooks/useMarketMood";
 import { useSharedMood } from "../../state/sharedMood";
 import IndexStrip from "../../components/IndexStrip";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
-import HomeOptionsPro from "./HomeOptionsPro";
+import BrandLogo from "../../components/BrandLogo";
 import { useScannerData } from "./hooks/useScannerData";
 import { useSmartAlerts } from "../../hooks/useSmartAlerts";
 import { useAlertCenter } from "../../hooks/useAlertCenter";
 import LangSwitch from "../../components/LangSwitch";
-import { istStatus, SENT_YELLOW } from "./HomeUi";
-import HomeMobileSetups from "./HomeMobileSetups";
-import HomeCprCard from "./HomeCprCard";
-import { MoodStrip, AudioBrief } from "./HomeMoodBrief";
-import { SebiRaBanner } from "./HomeCompactBanners";
 import HomeBreadthBar from "./HomeBreadthBar";
-import HomeModePills from "./HomeModePills";
-import HomeMoversCard from "./HomeMoversCard";
+import HomeHeroSearch from "./HomeHeroSearch";
+import HomeNiftyHeatmap from "./HomeNiftyHeatmap";
+import HomeSectorHeatmap from "./HomeSectorHeatmap";
+import HomeTopMovers from "./HomeTopMovers";
+import { StatusBox } from "./ProHomeTerminal";
 
 // BreakoutPro - EquityHomeMobile.jsx
-// Mobile Home (360-430px). Order: header, 6-index strip (NIFTY 50, BANK
-// NIFTY, SENSEX, INDIA VIX, GIFT NIFTY, CRUDE OIL), market breaking-news
-// ticker, NSE breadth bar (tap = advancing / declining split view),
-// market/radar status, 5 trader-mode pills + panel, AI Market Mood,
-// Today's Breakout Setups, Top Gainers / Losers / Volume Shockers, Options
-// Intelligence Pro, CPR Narrow Watchlist, Audio Brief, SEBI RA Insights
-// (compact), Quick Tools, single disclaimer. Sections are shared with the Pro terminal
-// (Tablet/Laptop/Desktop) so every device shows the same features.
-//
+// Mobile Home (360-430px), decluttered to the same sections as the Pro
+// terminal: header (BreakoutPro logo, search, alerts, theme, language),
+// 6-index strip, hero search + quick chips, market news ticker, slim market
+// status / Alert Radar row, breadth bar, Sector Heatmap, Nifty 50 Heatmap
+// and Top 5 Breakout Movers.
+// The ONE Scalper button is the centre tab of the bottom navigation bar, so
+// Home has no Scalper box. Heavy tables live on the Scanner / Options tabs.
+// The single disclaimer line is the app shell's footer (not repeated here).
 // DATA RULES (real data only):
-//  - Indices / mood: the ONE app-wide market feed shared through
-//    MoodProvider (same values as Laptop/Desktop, Scanner and AI). GIFT
-//    NIFTY has no feed -> "No feed".
-//  - News ticker: /api/news?scope=india (Indian share-market news only).
-//  - Options Intelligence Pro: real option chain or "Data unavailable".
-//  - Setups + CPR: /api/scanner-data (daily candles; CPR from PRIOR-DAY
-//    high / low / close).
-//  - Breadth, movers, mode panels: /api/scanner-data movers / breadth /
-//    sectors (all NIFTY 50 stocks, labelled as such) + useHomePcr.
-//  - SEBI RA: no source yet -> compact banner, no numbers.
-//  - Scalp passes the tapped symbol to Scalper Mode (props.onScalp).
+//  - Indices: the ONE app-wide market feed (MoodProvider). GIFT NIFTY has
+//    no feed -> "No feed".
+//  - Heatmaps, movers, breadth, chips: /api/scanner-data (shared store).
 // Rules: no backtick, no triple-equals, ASCII only, inline styles.
-
-var TOOLS = [
-  {label:"Live Breakouts", tab:"breakoutscan", icon:"M13 2L4 14h6l-1 8 9-12h-6l1-8z"},
-  {label:"Options OI", tab:"oi", icon:"M5 20V10M12 20V4M19 20v-7"},
-  {label:"Chart Patterns", tab:"patterns", icon:"M3 17l5-6 4 3 5-8 4 5"},
-  {label:"FII / DII Data", tab:"fiidii", icon:"M4 6h16M4 12h16M4 18h10"},
-  {label:"Replay Simulator", tab:"marketreplay", icon:"M5 4l14 8-14 8V4z"},
-  {label:"AI Mentor", tab:"aimentor", icon:"M12 3a7 7 0 00-4 12.7V19h8v-3.3A7 7 0 0012 3zM9 22h6"},
-  {label:"Paper Trade", tab:"paper", icon:"M6 3h9l4 4v14H6V3zM14 3v5h5"},
-  {label:"Watchlist", tab:"watchlist", icon:"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"}
-];
-
 
 export default function EquityHomeMobile(props){
   var shared = useSharedMood();
@@ -69,46 +45,24 @@ function OwnFeed(props){
 function MobileHome(props){
   var theme = useTheme();
   var c = theme.c;
-  var isDark = c.text1=="#FFFFFF";
-  var BG = c.bg, CARD = c.card, BD = c.border, BLUE = c.blue, GREEN = c.up, RED = c.down;
-  var T1 = c.text1, T2 = c.text2, T3 = c.text3;
+  var isDark = c.scheme!="light";
+  var BG = c.bg, BD = c.border, RED = c.down, T1 = c.text1;
   var setTab = props.setTab || function(){};
-  var onScalp = function(sym){
-    if(props.onScalp) props.onScalp(sym);
-    else setTab("scalper");
-  };
   var mm = props.mm;
   var onStock = function(sym){ if(props.onStock) props.onStock({sym:sym}); };
-  var onOptions = function(id){ if(props.onOptions) props.onOptions(id); else setTab("optionsintelpro"); };
   var scan = useScannerData();
-
   var radar = useSmartAlerts();
   var alertCenter = useAlertCenter();
   var armedRules = 0;
   alertCenter.rules.forEach(function(r){ if(r.enabled) armedRules++; });
-
-  var [status, setStatus] = useState(istStatus());
-
-  // Default to Pitch Dark for first-time users only (nothing saved yet).
-  useEffect(function(){
-    try{ if(!localStorage.getItem("bp_theme")) theme.setTheme("dark"); }catch(e){}
-  }, []);
-  useEffect(function(){
-    var t = setInterval(function(){ setStatus(istStatus()); }, 30000);
-    return function(){ clearInterval(t); };
-  }, []);
-
-  var statusColor = status.key=="OPEN" ? GREEN : (status.key=="PRE" ? SENT_YELLOW : RED);
   var iconBtn = {background:"none",border:"none",width:36,height:36,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",position:"relative"};
 
   return (
-    <div style={{background:BG,minHeight:"100vh",width:"100%",boxSizing:"border-box",overflowX:"hidden",fontFamily:"'Inter',Arial,sans-serif",paddingBottom:88,color:T1}}>
+    <div data-testid="mobile-home" style={{background:BG,minHeight:"100vh",width:"100%",boxSizing:"border-box",overflowX:"hidden",fontFamily:"'Inter',Arial,sans-serif",paddingBottom:24,color:T1}}>
 
-      {/* 1. HEADER */}
+      {/* HEADER */}
       <div style={{background:BG,borderBottom:"1px solid "+BD,padding:"8px 10px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:6,boxSizing:"border-box"}}>
-        <div style={{fontSize:17,fontWeight:900,letterSpacing:-0.5,whiteSpace:"nowrap"}}>
-          <span style={{color:T1}}>Breakout</span><span style={{color:BLUE}}>Pro</span>
-        </div>
+        <BrandLogo size={26} fontSize={17}/>
         <div style={{display:"flex",alignItems:"center",gap:2}}>
           <button onClick={function(){setTab("search");}} aria-label="Search" style={iconBtn}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -117,7 +71,7 @@ function MobileHome(props){
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
             {armedRules>0 ? <span style={{position:"absolute",top:7,right:8,width:7,height:7,borderRadius:"50%",background:RED,border:"1px solid "+BG}}></span> : null}
           </button>
-          <button onClick={function(){ theme.setTheme(isDark ? "light" : "dark"); }} aria-label="Toggle theme" style={iconBtn}>
+          <button onClick={function(){ theme.setTheme(isDark ? "light" : "dark"); }} aria-label={isDark ? "Switch to Light" : "Switch to Dark"} style={iconBtn}>
             {isDark ? (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
             ) : (
@@ -128,63 +82,17 @@ function MobileHome(props){
         </div>
       </div>
 
-      {/* 1b. INDEX STRIP + MARKET BREAKING NEWS */}
+      {/* INDEX STRIP */}
       <IndexStrip mm={mm} setTab={setTab}/>
-      <MarketNewsTicker compact={true} radius={0} mb={0}/>
 
-      <div style={{padding:"8px 10px 0",boxSizing:"border-box"}}>
-
-        {/* 1c. NSE ADVANCE / DECLINE BREADTH */}
-        <HomeBreadthBar scan={scan} onStock={onStock} compact={true}/>
-
-        {/* 2. MARKET + RADAR STATUS BAR */}
-        <div style={{display:"flex",alignItems:"center",gap:6,background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"6px 8px",marginBottom:8,boxSizing:"border-box"}}>
-          <div style={{display:"flex",alignItems:"center",gap:5,minWidth:0,flex:1}}>
-            <span style={{width:8,height:8,borderRadius:"50%",background:statusColor,flexShrink:0}}></span>
-            <div style={{minWidth:0}}>
-              <div style={{fontSize:11,fontWeight:800,color:statusColor,whiteSpace:"nowrap"}}>{status.label}</div>
-              <div style={{fontSize:9,color:T3,whiteSpace:"nowrap"}}>{status.sub}</div>
-            </div>
-          </div>
-          <button onClick={radar.toggle} aria-pressed={radar.enabled} style={{display:"flex",alignItems:"center",gap:5,background:"none",border:"1px solid "+(radar.enabled?GREEN:BD),borderRadius:14,padding:"4px 8px",cursor:"pointer",flexShrink:0}}>
-            <span style={{width:22,height:12,borderRadius:8,background:radar.enabled?GREEN:T3,position:"relative",display:"inline-block"}}>
-              <span style={{position:"absolute",top:1,left:radar.enabled?11:1,width:10,height:10,borderRadius:"50%",background:"#FFFFFF"}}></span>
-            </span>
-            <span style={{fontSize:10,fontWeight:800,color:radar.enabled?GREEN:T2,whiteSpace:"nowrap"}}>Alert Radar {radar.enabled?"ON":"OFF"}</span>
-          </button>
-          <button onClick={function(){onScalp("NIFTY");}} style={{background:BLUE,border:"none",borderRadius:6,padding:"6px 8px",cursor:"pointer",fontSize:10,fontWeight:800,color:"#FFFFFF",whiteSpace:"nowrap",flexShrink:0}}>Scalper &#9889;</button>
-        </div>
-
-        {/* 2b. TRADER MODES */}
-        <HomeModePills scan={scan} onScalp={onScalp} setTab={setTab}/>
-
-        <MoodStrip mm={mm} setTab={setTab}/>
-        <HomeMobileSetups scan={scan} onScalp={onScalp} setTab={setTab}/>
-        <HomeMoversCard scan={scan} onScalp={onScalp}/>
-        <HomeOptionsPro onOptions={onOptions} radius={8}/>
-        <HomeCprCard scan={scan} layout="list"/>
-        <AudioBrief mm={mm}/>
-        <SebiRaBanner/>
-
-        {/* QUICK TOOLS */}
-        <div style={{fontSize:12,fontWeight:800,color:T1,margin:"2px 2px 6px"}}>Quick Tools</div>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(4, 1fr)",gap:6,marginBottom:10}}>
-          {TOOLS.map(function(t){
-            return (
-              <button key={t.label} onClick={function(){setTab(t.tab);}} style={{background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"8px 2px 6px",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:5,minWidth:0}}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={t.icon}/></svg>
-                <span style={{fontSize:9,fontWeight:700,color:T1,textAlign:"center",lineHeight:1.2}}>{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* SINGLE DISCLAIMER */}
-        <div style={{fontSize:9,color:T3,lineHeight:1.45,textAlign:"center",padding:"2px 6px 10px"}}>
-          Breakout Pro is for education and information only and is not SEBI-registered investment advice.<br/>
-          Markets carry risk; please consult a SEBI-registered adviser before trading.
-        </div>
-
+      <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:8}}>
+        <HomeHeroSearch scan={scan} onStock={onStock} size="sm"/>
+        <MarketNewsTicker compact={true} radius={8} mb={0}/>
+        <StatusBox radar={radar} slim={true}/>
+        <HomeBreadthBar scan={scan} onStock={onStock} compact={true} mb={0}/>
+        <HomeSectorHeatmap scan={scan} setTab={setTab} cols={2} tileH={46}/>
+        <HomeNiftyHeatmap scan={scan} onStock={onStock} cols={5} tileH={40}/>
+        <HomeTopMovers scan={scan} onStock={onStock} setTab={setTab}/>
       </div>
     </div>
   );

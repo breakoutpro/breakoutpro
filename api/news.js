@@ -1,28 +1,54 @@
 // BreakoutPro - api/news.js
-// GET /api/news
-// Headlines returned by the news provider (IndianAPI, via the existing
-// api/providers/indianapi.js getNews). Fail-closed: if the key is not set, the
-// provider cannot be reached, or the response holds no readable headline, the
-// answer is an honest "unavailable" with an empty list. This route never
-// returns a stored, example or invented headline and never names a publisher
-// the provider did not name.
+// GET /api/news                     market headlines from free publisher RSS feeds
+//                                   (Economic Times Markets, Moneycontrol Markets, Livemint Markets).
+// GET /api/news?sym=TCS&name=Tata%20Consultancy%20Services
+//                                   headlines about ONE stock only: Google News RSS search for the
+//                                   company, plus the market feeds, kept only when the headline names
+//                                   the stock (symbol or company name).
+// Zero cost: no API key is needed for RSS. If every RSS feed fails, the market feed falls back to
+// the IndianAPI provider when INDIANAPI_KEY is set. Fail-closed: when nothing usable comes back,
+// the answer is an honest "unavailable" with an empty list. Nothing here is stored, sample or
+// invented, and a publisher is named only when its feed or item named it.
 //
 // Response:
-//   ok:true  { ok:true, provider:"IndianAPI", fetchedAt, items:[{title,link,pubDate,source}] }
-//   ok:false { ok:false, reason:"not_configured"|"provider_error"|"no_items", items:[] }
-// pubDate is an ISO string, or "" when the provider gave no unambiguous time.
-//
-// Server env var used (name only; set it in Vercel -> Settings -> Environment
-// Variables): INDIANAPI_KEY
+//   ok:true  { ok:true, provider, sources:[...], fetchedAt, items:[{title,link,pubDate,source}] }
+//   ok:false { ok:false, reason:"no_items"|"provider_error"|"bad_symbol", items:[] }
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import * as indian from "./_lib/providers/indianapi.js";
+import { MARKET_FEEDS, stockSearchUrl, fetchFeed, mergeItems, stockKeywords, mentionsStock } from "./_lib/rss.js";
 
-var TIMEOUT_MS = 8000;
+var TIMEOUT_MS = 7000;
+var CACHE = { market:null, marketAt:0, stock:{} };
+var MARKET_TTL = 60000, STOCK_TTL = 180000;
 
 function fail(res, reason){
   res.setHeader("Cache-Control", "no-store");
   return res.status(200).json({ ok:false, reason:reason, items:[] });
+}
+
+async function marketRss(){
+  var now = Date.now();
+  if(CACHE.market && now - CACHE.marketAt < MARKET_TTL) return CACHE.market;
+  var got = await Promise.all(MARKET_FEEDS.map(function(f){ return fetchFeed(f.url, f.source, { timeoutMs:TIMEOUT_MS, limit:30 }); }));
+  var ok = got.filter(function(g){ return g.ok; });
+  var out = { items:mergeItems(ok.map(function(g){ return g.items; }), 40), sources:ok.map(function(g){ return g.source; }) };
+  if(out.items.length){ CACHE.market = out; CACHE.marketAt = now; }
+  return out;
+}
+
+async function indianFallback(){
+  if(!process.env.INDIANAPI_KEY) return [];
+  var timer = null;
+  try{
+    var raw = await Promise.race([
+      indian.getNews(),
+      new Promise(function(resolve){ timer = setTimeout(function(){ resolve(null); }, TIMEOUT_MS); })
+    ]);
+    if(raw == null) return [];
+    return indian.normalizeNews(raw, 30);
+  }catch(e){ return []; }
+  finally{ if(timer) clearTimeout(timer); }
 }
 
 export default async function handler(req, res){
@@ -30,22 +56,47 @@ export default async function handler(req, res){
     res.setHeader("Allow", "GET");
     return res.status(405).json({ ok:false, reason:"method", items:[] });
   }
-  if(!process.env.INDIANAPI_KEY) return fail(res, "not_configured");
+  var q = req.query || {};
+  var sym = typeof q.sym == "string" ? q.sym.trim().toUpperCase() : "";
+  var name = typeof q.name == "string" ? q.name.trim().slice(0, 80) : "";
 
-  var timer = null;
   try{
-    var raw = await Promise.race([
-      indian.getNews(),
-      new Promise(function(resolve){ timer = setTimeout(function(){ resolve(null); }, TIMEOUT_MS); })
-    ]);
-    if(timer) clearTimeout(timer);
-    if(raw == null) return fail(res, "provider_error");
-    var items = indian.normalizeNews(raw, 30);
-    if(!items.length) return fail(res, "no_items");
-    res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
-    return res.status(200).json({ ok:true, provider:"IndianAPI", fetchedAt:new Date().toISOString(), items:items });
+    if(sym){
+      if(!/^[A-Z0-9][A-Z0-9&-]{0,19}$/.test(sym)) return fail(res, "bad_symbol");
+      var ck = sym + "|" + name.toLowerCase();
+      var hit = CACHE.stock[ck];
+      if(hit && Date.now() - hit.at < STOCK_TTL){
+        res.setHeader("Cache-Control", "s-maxage=120, stale-while-revalidate=300");
+        return res.status(200).json(hit.body);
+      }
+      var keys = stockKeywords(sym, name);
+      var query = (name ? "\"" + name.replace(/"/g, "") + "\"" : sym) + " share";
+      var results = await Promise.all([
+        fetchFeed(stockSearchUrl(query), "", { timeoutMs:TIMEOUT_MS, limit:40 }),
+        marketRss()
+      ]);
+      var fromSearch = results[0].items.filter(function(it){ return mentionsStock(it.title, keys); });
+      var fromMarket = results[1].items.filter(function(it){ return mentionsStock(it.title, keys); });
+      var items = mergeItems([fromSearch, fromMarket], 20);
+      if(!items.length) return fail(res, "no_items");
+      var body = { ok:true, provider:"RSS", sym:sym, sources:["Google News search"].concat(results[1].sources), fetchedAt:new Date().toISOString(), items:items };
+      CACHE.stock[ck] = { at:Date.now(), body:body };
+      res.setHeader("Cache-Control", "s-maxage=120, stale-while-revalidate=300");
+      return res.status(200).json(body);
+    }
+
+    var m = await marketRss();
+    if(m.items.length){
+      res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
+      return res.status(200).json({ ok:true, provider:"RSS", sources:m.sources, fetchedAt:new Date().toISOString(), items:m.items });
+    }
+    var fb = await indianFallback();
+    if(fb.length){
+      res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
+      return res.status(200).json({ ok:true, provider:"IndianAPI", sources:["IndianAPI"], fetchedAt:new Date().toISOString(), items:fb });
+    }
+    return fail(res, "no_items");
   }catch(e){
-    if(timer) clearTimeout(timer);
     return fail(res, "provider_error");
   }
 }

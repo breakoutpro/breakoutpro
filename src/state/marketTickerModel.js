@@ -4,7 +4,9 @@
 // Every state label is derived from the server freshness block plus the client clock,
 // so cached or old data can never be shown as live.
 // States: live, delayed, lastconfirmed, closed, unavailable, loading.
-// GIFT NIFTY has no verified provider in this project, so it is always unavailable.
+// GIFT NIFTY has no verified free provider in this project, so it is always unavailable; the
+// strip still lists it with "N/A" (never a number) until a Dhan / NSE IX feed is added.
+// CRUDE OIL is WTI crude futures (Yahoo CL=F) from the payload's "global" group, in US dollars.
 // Rules: no backtick, no triple-equals, ASCII only.
 
 export var TICKER_ITEMS = [
@@ -12,6 +14,7 @@ export var TICKER_ITEMS = [
   { key:"BANKNIFTY", label:"BANK NIFTY", route:"markets",    kind:"index" },
   { key:"SENSEX",    label:"SENSEX",     route:"markets",    kind:"index" },
   { key:"GIFT",      label:"GIFT NIFTY", route:null,         kind:"none"  },
+  { key:"CRUDE",     label:"CRUDE OIL",  route:"marketmood", kind:"global" },
   { key:"VIX",       label:"INDIA VIX",  route:"marketmood", kind:"vix"   }
 ];
 
@@ -59,6 +62,7 @@ export function buildTickerItems(data, opts){
                 value:null, chgPct:null, chgAbs:null, dir:"neutral", asOf:null };
     if(def.key == "GIFT") return out;           // no verified provider: honest unavailable
     if(loading){ out.state = "loading"; return out; }
+    if(def.kind == "global") return globalItem(out, def, data, now);
     var q = indices[def.key];
     if(!q || !isNum(q.ltp)) return out;         // provider returned nothing for this symbol
     var fr = q.freshness || {};
@@ -81,6 +85,22 @@ export function buildTickerItems(data, opts){
   });
 }
 
+// One item from the payload's global group (crude oil). Yahoo marks these DELAYED or STALE.
+var GLOBAL_NAMES = { CRUDE:"Crude Oil (WTI)" };
+function globalItem(out, def, data, now){
+  var items = data && data.global && Array.isArray(data.global.items) ? data.global.items : [];
+  var q = null;
+  for(var i = 0; i < items.length; i++){ if(items[i] && items[i].name == GLOBAL_NAMES[def.key]) q = items[i]; }
+  if(!q || !isNum(q.ltp)) return out;
+  out.value = q.ltp;
+  out.currency = "$";
+  out.asOf = istStamp(isNum(q.ts) ? q.ts : null, now);
+  out.state = q.freshness == "DELAYED" || q.freshness == "LIVE" ? "delayed" : "lastconfirmed";
+  out.route = def.route;
+  if(isNum(q.chgPct)){ out.chgPct = q.chgPct; out.dir = q.chgPct > 0 ? "up" : (q.chgPct < 0 ? "down" : "neutral"); }
+  return out;
+}
+
 export function stateLabel(state){
   if(state == "live") return "LIVE";
   if(state == "delayed") return "DELAYED";
@@ -92,7 +112,8 @@ export function stateLabel(state){
 
 // ---- Slim marquee helpers (pure) ---------------------------------------------------------
 // The ticker strip shows only name, value and signed percent. Items without a valid value
-// (loading, unavailable, GIFT NIFTY with no verified provider) are left out, never faked.
+// (loading, unavailable) are left out, never faked. GIFT NIFTY is the one exception: it is
+// listed with the text "N/A" so the trader sees it is not available, never a number.
 
 export function pctDir(pct){
   if(!isNum(pct)) return "neutral";
@@ -115,9 +136,14 @@ export function formatTickerPct(pct){
 // Items the strip may show, in configured order, each with ready display text.
 export function visibleTickerItems(items){
   var out = [];
+  var anyValue = (items || []).some(function(it){ return it && isNum(it.value) && it.state != "unavailable" && it.state != "loading"; });
   (items || []).forEach(function(it){
+    if(it && it.key == "GIFT" && anyValue){
+      out.push({ key:it.key, label:it.label, route:null, value:"N/A", pct:null, dir:"neutral", chgAbs:null });
+      return;
+    }
     if(!it || it.state == "unavailable" || it.state == "loading" || !isNum(it.value)) return;
-    out.push({ key:it.key, label:it.label, route:it.route, value:formatTickerValue(it.value),
+    out.push({ key:it.key, label:it.label, route:it.route, value:(it.currency || "") + formatTickerValue(it.value),
                pct:formatTickerPct(it.chgPct), dir:pctDir(it.chgPct), chgAbs:it.chgAbs });
   });
   return out;

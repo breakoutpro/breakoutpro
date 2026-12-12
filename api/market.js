@@ -16,6 +16,7 @@ import * as feed from "./_lib/marketFeed.js";
 import { sessionAt } from "../src/alerts/alertEngine.js";
 import { toYahooSymbol, fromYahooSymbol } from "../src/market/marketData.js";
 import { analyzeSymbol } from "../src/market/intradayRadar.js";
+import { buildProfile } from "./_lib/stockProfile.js";
 
 export default async function handler(req, res){
   res.setHeader("Cache-Control", "s-maxage=15, stale-while-revalidate=60");
@@ -31,6 +32,19 @@ export default async function handler(req, res){
   if(action == "snapshot" || action == "candles" || action == "yahoo" || action == "history" || action == "radar"){
     try{
       return await unifiedAction(action, q, res);
+    }catch(e){
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ ok:false, reason:"error" });
+    }
+  }
+
+  // 360 Stock Intelligence: market cap, cap badge, first trade date, ATH/ATL, 52W, support /
+  // rejection zones for ONE NSE stock (api/_lib/stockProfile.js). Missing fields come back null.
+  if(action == "profile"){
+    try{
+      var prof = await buildProfile(String(q.symbol || ""));
+      res.setHeader("Cache-Control", prof.ok ? "public, s-maxage=120, stale-while-revalidate=600" : "no-store");
+      return res.status(200).json(prof);
     }catch(e){
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({ ok:false, reason:"error" });

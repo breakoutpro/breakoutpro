@@ -142,6 +142,26 @@ self.addEventListener("push", function(e) {
   );
 });
 
+// v4: AI Candle and Voice Alert Bot. The open app (src/hooks/useMarketBackgroundRun.js) finds a
+// new candle pattern on real candles and asks the service worker to show it, so the alert shows
+// in the phone's notification shade even while another app (a broker app) is in front.
+// The service worker itself never polls the market: browsers stop idle service workers.
+self.addEventListener("message", function(e) {
+  var d = e.data || {};
+  if(d.type != "bp-bot-alert" || !d.title) return;
+  e.waitUntil(
+    self.registration.showNotification(String(d.title).slice(0, 120), {
+      body: String(d.body || "").slice(0, 300),
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: String(d.tag || "bp-bot").slice(0, 60),
+      renotify: true,
+      vibrate: [120, 60, 120],
+      data: { url: safeUrl(d.url), symbol: d.symbol || null, id: null }
+    })
+  );
+});
+
 // Click: focus an open Breakout Pro window and ask it to open the alert, else open a new one.
 self.addEventListener("notificationclick", function(e) {
   e.notification.close();

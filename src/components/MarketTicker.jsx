@@ -133,7 +133,7 @@ export default function MarketTicker(props){
     var aria = name + " " + it.value + (it.pct ? ", " + (it.dir == "up" ? "up " : (it.dir == "down" ? "down " : "")) + it.pct.replace(/^[+-]/, "") : "");
     var body = [
       <span key="n" style={{fontSize:11,fontWeight:700,color:c.text2,letterSpacing:0.3}}>{name}</span>,
-      <span key="v" style={{fontSize:12,fontWeight:800,color:c.text1,fontVariantNumeric:"tabular-nums"}}>{it.value}</span>,
+      <span key="v" style={{fontSize:12,fontWeight:800,color:it.value == "N/A" ? c.text3 : c.text1,fontVariantNumeric:"tabular-nums"}}>{it.value}</span>,
       it.pct ? <span key="p" style={{fontSize:12,fontWeight:700,color:col,fontVariantNumeric:"tabular-nums"}}>{it.pct}</span> : null
     ];
     var st1 = {display:"inline-flex",alignItems:"center",gap:7,height:H,padding:"0 12px",boxSizing:"border-box",whiteSpace:"nowrap",flex:"0 0 auto",lineHeight:H + "px"};

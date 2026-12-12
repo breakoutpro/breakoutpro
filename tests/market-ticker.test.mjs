@@ -107,12 +107,12 @@ test("one set of quotes on Home: one slim HomeTicker on every tier, no big index
   var hub = fs.readFileSync("src/screens/home/HomeHub.jsx", "utf8");
   assert.ok(hub.indexOf("<HomeTicker") >= 0 && hub.indexOf("HomeMarketTiles") < 0 && hub.indexOf("HomeCalculator") < 0 && hub.indexOf("<HomeSetups") >= 0);
 });
-test("slim ticker uses the ticker model: GIFT NIFTY unavailable and not shown, no invented value", function(){
+test("slim ticker uses the ticker model: GIFT NIFTY unavailable, no invented value", function(){
   var tiles = fs.readFileSync("src/screens/home/HomeTicker.jsx", "utf8");
   assert.ok(tiles.indexOf("buildTickerItems") >= 0 && tiles.indexOf("fetch(") < 0);
   assert.ok(tiles.indexOf('t("c.unavailable")') >= 0);
   var items = buildTickerItems(null, { loadFailed:true });
-  assert.deepEqual(items.map(function(i){ return i.label; }), ["NIFTY 50", "BANK NIFTY", "SENSEX", "GIFT NIFTY", "INDIA VIX"]);
+  assert.deepEqual(items.map(function(i){ return i.label; }), ["NIFTY 50", "BANK NIFTY", "SENSEX", "GIFT NIFTY", "CRUDE OIL", "INDIA VIX"]);
   items.forEach(function(i){ assert.equal(i.value, null); });
 });
 test("strip shows only name, value and signed percent: no status words or timestamps", function(){
@@ -121,17 +121,29 @@ test("strip shows only name, value and signed percent: no status words or timest
   var v = visibleTickerItems(buildTickerItems(payload("OPEN", 20), { now:NOW, networkStatus:"LIVE" }));
   v.forEach(function(i){ assert.deepEqual(Object.keys(i).sort(), ["chgAbs", "dir", "key", "label", "pct", "route", "value"]); });
 });
-test("items without a valid value are omitted (GIFT NIFTY, missing symbol, loading)", function(){
+test("items without a valid value are omitted (missing symbol, loading); GIFT NIFTY shows N/A, never a number", function(){
   var keys = function(a){ return a.map(function(i){ return i.key; }); };
-  assert.deepEqual(keys(visibleTickerItems(buildTickerItems(payload("OPEN", 20), { now:NOW }))), ["NIFTY", "BANKNIFTY", "SENSEX", "VIX"]);
+  var v0 = visibleTickerItems(buildTickerItems(payload("OPEN", 20), { now:NOW }));
+  assert.deepEqual(keys(v0), ["NIFTY", "BANKNIFTY", "SENSEX", "GIFT", "VIX"]);
+  var g = v0.filter(function(i){ return i.key == "GIFT"; })[0];
+  assert.equal(g.value, "N/A"); assert.equal(g.pct, null); assert.equal(g.route, null);
   var p = payload("OPEN", 20); delete p.indices.SENSEX;
-  assert.deepEqual(keys(visibleTickerItems(buildTickerItems(p, { now:NOW }))), ["NIFTY", "BANKNIFTY", "VIX"]);
+  assert.deepEqual(keys(visibleTickerItems(buildTickerItems(p, { now:NOW }))), ["NIFTY", "BANKNIFTY", "GIFT", "VIX"]);
   assert.equal(visibleTickerItems(buildTickerItems(null, { now:NOW })).length, 0);
   assert.equal(visibleTickerItems(buildTickerItems(null, { now:NOW, loadFailed:true })).length, 0);
 });
 test("old closed-session values stay visible with no status text", function(){
   var v = visibleTickerItems(buildTickerItems(payload("CLOSED", 7200), { now:NOW }));
-  assert.equal(v.length, 4);
+  assert.equal(v.length, 5);
+});
+test("crude oil comes from the payload's global group in dollars, and is left out when missing", function(){
+  var p = payload("OPEN", 20);
+  p.global = { status:"DELAYED", items:[{ name:"Crude Oil (WTI)", ltp:76.95, chgPct:-6.06, up:false, freshness:"DELAYED", ts:NOW - 60000 }] };
+  var v = visibleTickerItems(buildTickerItems(p, { now:NOW }));
+  var cr = v.filter(function(i){ return i.key == "CRUDE"; })[0];
+  assert.equal(cr.value, "$76.95"); assert.equal(cr.pct, "-6.06%"); assert.equal(cr.dir, "down");
+  p.global.items = [];
+  assert.equal(visibleTickerItems(buildTickerItems(p, { now:NOW })).filter(function(i){ return i.key == "CRUDE"; }).length, 0);
 });
 test("sign decides colour: positive up, negative down, zero and missing neutral (VIX included)", function(){
   assert.equal(pctDir(0.5), "up"); assert.equal(pctDir(-0.4), "down");

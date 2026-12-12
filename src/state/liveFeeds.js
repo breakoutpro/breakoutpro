@@ -1,0 +1,106 @@
+import { useState, useEffect } from "react";
+
+// BreakoutPro - src/state/liveFeeds.js
+// ONE shared copy of each live feed for the whole app, so Home (mobile and
+// laptop), the Scanner matrix, the breadth split view and AI Market Guardian
+// all show the exact same prices, % changes and timestamp.
+//   useLiveScanner() - /api/scanner-data (all NIFTY 50 stocks, daily Yahoo
+//                      candles; CDN-cached 60s on the server)
+//   useMarketNews()  - /api/news?scope=india (Indian share-market headlines)
+// How it works: a module-level store per feed. The first screen that needs a
+// feed starts one fetch; every other screen subscribes to the same result.
+// It refreshes every 60s while the NSE session is open (IST) and every 10
+// minutes otherwise, and only while at least one screen is subscribed.
+// On failure the last real snapshot is kept and marked failed; with no
+// snapshot at all the state is "error". Nothing is ever invented.
+// Rules: no backtick, no triple-equals, ASCII only.
+
+export function nseSessionOpen(now){
+  var d = new Date((now != null ? Number(now) : Date.now()) + 19800000);
+  var day = d.getUTCDay();
+  if(day == 0 || day == 6) return false;
+  var mins = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return mins >= 540 && mins <= 940; // 09:00 to 15:40 IST
+}
+
+function createStore(url, parse, openMs, closedMs){
+  var st = { state:"loading", data:null, fetchedAt:null, failed:false };
+  var subs = [];
+  var timer = null, inflight = false;
+
+  function emit(){ subs.slice().forEach(function(fn){ fn(st); }); }
+  function schedule(){
+    if(timer) clearTimeout(timer);
+    if(!subs.length){ timer = null; return; }
+    timer = setTimeout(load, nseSessionOpen() ? openMs : closedMs);
+  }
+  function load(){
+    if(inflight) return;
+    inflight = true;
+    fetch(url).then(function(r){ return r.json(); }).then(function(j){
+      var d = parse(j);
+      if(d) st = { state:"ok", data:d, fetchedAt:Date.now(), failed:false };
+      else st = st.data ? Object.assign({}, st, { failed:true }) : { state:"error", data:null, fetchedAt:null, failed:true };
+    }).catch(function(){
+      st = st.data ? Object.assign({}, st, { failed:true }) : { state:"error", data:null, fetchedAt:null, failed:true };
+    }).then(function(){ inflight = false; emit(); schedule(); });
+  }
+  function subscribe(fn){
+    subs.push(fn);
+    if(subs.length == 1){
+      var stale = !st.fetchedAt || Date.now() - st.fetchedAt > (nseSessionOpen() ? openMs : closedMs);
+      if(stale) load(); else schedule();
+    }
+    return function(){
+      subs = subs.filter(function(f){ return f != fn; });
+      if(!subs.length && timer){ clearTimeout(timer); timer = null; }
+    };
+  }
+  return { get:function(){ return st; }, subscribe:subscribe, refresh:load };
+}
+
+function useStore(store){
+  var pair = useState(store.get());
+  var setV = pair[1];
+  useEffect(function(){
+    setV(store.get());
+    return store.subscribe(function(v){ setV(v); });
+  }, []);
+  return pair[0];
+}
+
+// ---- Scanner feed ---------------------------------------------------------
+function parseScanner(j){
+  if(!j || j.ok == false || !Array.isArray(j.results)) return null;
+  return {
+    rows:j.results, levels:j.levels || [], movers:j.movers || [], breadth:j.breadth || null,
+    sectors:j.sectors || [], scanned:j.scanned != null ? j.scanned : (j.movers || []).length,
+    universe:j.universe || null, generatedAt:j.generatedAt || null
+  };
+}
+var scannerStore = createStore("/api/scanner-data", parseScanner, 60000, 600000);
+
+// Same shape the Home hook always returned, plus scanned / generatedAt / refresh.
+export function useLiveScanner(){
+  var s = useStore(scannerStore);
+  var d = s.data;
+  return {
+    state:s.state, failed:s.failed, fetchedAt:s.fetchedAt,
+    rows:d ? d.rows : [], levels:d ? d.levels : [], movers:d ? d.movers : [],
+    breadth:d ? d.breadth : null, sectors:d ? d.sectors : [],
+    scanned:d ? d.scanned : null, universe:d ? d.universe : null,
+    generatedAt:d ? d.generatedAt : null, refresh:scannerStore.refresh
+  };
+}
+
+// ---- Market-only news -------------------------------------------------------
+function parseNews(j){
+  if(!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return null;
+  return { items:j.items, sources:j.sources || [], fetchedAt:j.fetchedAt || null };
+}
+var newsStore = createStore("/api/news?scope=india", parseNews, 180000, 600000);
+
+export function useMarketNews(){
+  var s = useStore(newsStore);
+  return { state:s.state, items:s.data ? s.data.items : [], sources:s.data ? s.data.sources : [], fetchedAt:s.fetchedAt };
+}

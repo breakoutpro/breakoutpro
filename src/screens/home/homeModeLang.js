@@ -10,7 +10,7 @@ import { HI } from "./homeModeLangHi";
 
 var EN = {
   breadthTitle:"NSE Market Breadth",
-  breadthSub:"Advance vs Decline - top 20 NIFTY 50 stocks, latest session",
+  breadthSub:"Advance vs Decline - all NIFTY 50 stocks, latest session",
   adv:"Advancing",
   dec:"Declining",
   unch:"Unchanged",
@@ -31,7 +31,7 @@ var EN = {
   moversTitle:"Market Movers",
   narrowest:"narrowest shown",
   fnoOnly:"F&O Only",
-  moversNote:"Top 20 NIFTY 50 stocks, daily candles. Volume vs 15-day average.",
+  moversNote:"All NIFTY 50 stocks, daily candles. Volume vs 15-day average.",
   noneGain:"No gainers in today's scan.",
   noneLose:"No losers in today's scan.",
   noneVol:"No stock above 1.5x volume today.",

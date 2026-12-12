@@ -1,10 +1,8 @@
 export const config = { runtime: "edge" };
 
-// Reuses the exact same real NIFTY 50 constituent symbols already used
-// elsewhere in the app (src/data/indexConstituents.js) - not a new list.
-// Limited to the first 20 (roughly the highest-weight names in that file)
-// to keep total fetch time reasonable; this is a real subset of a real
-// index, not an invented watchlist.
+// Scans all 50 NIFTY 50 stocks (daily Yahoo candles, fetched in parallel).
+// The response is CDN-cached for 60 seconds so every screen and every
+// visitor shares the same snapshot (same prices, same timestamp).
 //
 // Response:
 //  results - breakout / breakdown / volume-spike matches (unchanged).
@@ -19,19 +17,24 @@ export const config = { runtime: "edge" };
 //            Gainers / Losers / Volume Shockers card and the trader modes.
 //            fno is true only for symbols in FNO_STOCKS (NSE F&O segment).
 //  breadth - advancing / declining / unchanged count over "movers" (the
-//            scanned NIFTY 50 stocks, NOT the whole exchange).
+//            scanned NIFTY 50 stocks, NOT the whole exchange). The stock
+//            lists behind it are in "movers" (sorted by the client).
 //  sectors - latest-session % change of NSE sector indices that returned
 //            real candles; any index Yahoo does not answer is left out.
 // Rules: no backtick, no triple-equals, ASCII only.
+// NIFTY 50 constituents (NSE list as of late 2025; re-check against NSE after
+// each semi-annual rebalance). A symbol Yahoo does not answer is skipped, so
+// "scanned" always reports how many stocks really returned candles.
 var WATCHLIST = [
-  "RELIANCE","TCS","HDFCBANK","ICICIBANK","INFY","HINDUNILVR","ITC","SBIN",
-  "BHARTIARTL","BAJFINANCE","KOTAKBANK","LT","HCLTECH","AXISBANK","ASIANPAINT",
-  "MARUTI","SUNPHARMA","TITAN","ULTRACEMCO","WIPRO"
+  "RELIANCE","HDFCBANK","BHARTIARTL","TCS","ICICIBANK","SBIN","INFY","BAJFINANCE",
+  "HINDUNILVR","LT","ITC","MARUTI","M&M","HCLTECH","SUNPHARMA","KOTAKBANK",
+  "AXISBANK","ULTRACEMCO","TITAN","NTPC","BAJAJFINSV","ADANIPORTS","ETERNAL","ONGC",
+  "BEL","ADANIENT","POWERGRID","JSWSTEEL","WIPRO","TATASTEEL","BAJAJ-AUTO","COALINDIA",
+  "NESTLEIND","ASIANPAINT","JIOFIN","TRENT","SBILIFE","HINDALCO","GRASIM","EICHERMOT",
+  "HDFCLIFE","TECHM","SHRIRAMFIN","CIPLA","TATACONSUM","APOLLOHOSP","DRREDDY","INDIGO",
+  "MAXHEALTH","TMPV"
 ];
 
-// NSE F&O segment stocks among the scanned names. Every name in WATCHLIST
-// is an F&O stock today; keep this list in step with NSE if the watchlist
-// grows to include non-F&O names.
 var FNO_STOCKS = WATCHLIST.slice();
 
 // NSE sector indices for Home's Sector Performance (Long-Term mode).
@@ -258,7 +261,8 @@ export default async function handler(req){
     return new Response(JSON.stringify({
       ok:true,
       generatedAt: Date.now(),
-      scanned: WATCHLIST.length,
+      universe: WATCHLIST.length,
+      scanned: movers.length,
       matched: results.length,
       results: results,
       levels: levels,
@@ -270,7 +274,7 @@ export default async function handler(req){
       headers:{
         "Content-Type":"application/json",
         "Access-Control-Allow-Origin":"*",
-        "Cache-Control":"public, max-age=60"
+        "Cache-Control":"public, max-age=30, s-maxage=60, stale-while-revalidate=120"
       }
     });
   }catch(e){

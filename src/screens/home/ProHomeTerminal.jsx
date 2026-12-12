@@ -1,109 +1,101 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
-import { useHomeData } from "./hooks/useHomeData";
+import { useResponsive } from "../../hooks/useResponsive";
+import { useSharedMood } from "../../state/sharedMood";
+import { useMarketMood } from "../../hooks/useMarketMood";
 import { useScannerData } from "./hooks/useScannerData";
 import { useSmartAlerts } from "../../hooks/useSmartAlerts";
 import LangSwitch from "../../components/LangSwitch";
-import { Section, Chip, num, pct, istStatus, SENT_YELLOW, TNUM } from "./HomeUi";
+import IndexStrip from "../../components/IndexStrip";
+import MarketNewsTicker from "../../components/MarketNewsTicker";
+import { istStatus, SENT_YELLOW } from "./HomeUi";
 import HomeCprCard from "./HomeCprCard";
 import { MoodStrip, AudioBrief } from "./HomeMoodBrief";
-import { OiPulseBanner, SebiRaBanner } from "./HomeCompactBanners";
+import { SebiRaBanner } from "./HomeCompactBanners";
 import HomeBreadthBar from "./HomeBreadthBar";
 import HomeModePills from "./HomeModePills";
 import HomeMoversCard from "./HomeMoversCard";
+import HomeSetupsCard from "./HomeSetupsCard";
+import HomeOptionsPro from "./HomeOptionsPro";
 
 // BreakoutPro - ProHomeTerminal.jsx
 // ONE shared Pro-terminal Home for Tablet / Laptop / Desktop (the three
 // EquityHome* wrappers pass variant="tablet" | "laptop" | "desktop").
 // Mobile keeps its own stacked layout with the same shared sections.
 //
-// Layout (laptop/desktop): top strip (4 indices + market/radar/scalper),
-// NSE breadth bar, 5 trader-mode pills + panel, AI Market Mood, then
-// 65% / 35% columns:
-//   left  - Today's Breakout Setups + Top Gainers / Losers / Volume Shockers
-//   right - OI Pulse (compact) + CPR Narrow Watchlist + Audio Brief +
-//           SEBI RA Insights (compact)
-// Tablet stacks the same blocks in one column and shows the language
-// switcher in its top strip (tablet Home has no app header).
+// Layout, full browser width (no max-width cap):
+//   top strip  - NIFTY 50 | BANK NIFTY | SENSEX | INDIA VIX | GIFT NIFTY |
+//                CRUDE OIL + market status / Alert Radar / Launch Scalper
+//   ticker     - share-market-only breaking news (/api/news?scope=india)
+//   breadth    - NSE Market Breadth bar; click opens the advancing (green)
+//                / declining (red) split view
+//   mode pills + AI Market Mood
+//   grid       - desktop (xl and up): 3 dense columns
+//                  1) Breakout Setups + Gainers / Losers / Volume Shockers
+//                  2) Options Intelligence Pro + CPR Narrow Watchlist
+//                  3) Audio Brief + SEBI RA Insights
+//                laptop (lg): 2 columns (column 3 stacks under column 2)
+//                tablet: 1 column
 //
 // DATA RULES (nothing invented):
-//  - Indices / mood: useHomeData().mm.
-//  - Setups / CPR: /api/scanner-data (daily candles; CPR from PRIOR-DAY
-//    high / low / close).
-//  - Breadth, movers, mode panels: /api/scanner-data movers / breadth /
-//    sectors (top 20 NIFTY 50 stocks, labelled as such) + useHomePcr.
-//  - OI Pulse / SEBI RA: no source yet -> compact banners, no numbers.
-//  - Scalp passes the tapped symbol to Scalper Mode (props.onScalp).
+//  - Indices / mood: the ONE app-wide market feed (App.jsx useMarketMood,
+//    shared through MoodProvider) so Home, Scanner, Options and AI show
+//    the same prices, % change and timestamps. Only when rendered outside
+//    the app shell (no provider) does it start its own useMarketMood.
+//  - Setups, breadth, movers, CPR, mode panels: the shared live scanner
+//    store (/api/scanner-data, all NIFTY 50 stocks, daily candles).
+//  - Options widget: real option chain or "Data unavailable".
 // Rules: no backtick, no triple-equals, ASCII only, theme via useTheme().
 
-var TICKER = [["NIFTY 50","NIFTY",false],["BANK NIFTY","BANKNIFTY",false],["SENSEX","SENSEX",false],["INDIA VIX","VIX",true]];
-
 export default function ProHomeTerminal(props){
+  var shared = useSharedMood();
+  if(shared) return <Terminal {...props} mm={shared}/>;
+  return <OwnFeed {...props}/>;
+}
+
+function OwnFeed(props){
+  var mm = useMarketMood();
+  return <Terminal {...props} mm={mm}/>;
+}
+
+function Terminal(props){
   var c = useTheme().c;
-  var CARD = c.card, BD = c.border, BLUE = c.blue, GREEN = c.up, RED = c.down, WARN = c.warn;
-  var T1 = c.text1, T2 = c.text2, T3 = c.text3;
+  var CARD = c.card, BD = c.border, BLUE = c.blue, GREEN = c.up, RED = c.down;
+  var T2 = c.text2, T3 = c.text3;
+  var bp = useResponsive().breakpoint;
   var stacked = props.variant=="tablet";
+  var three = !stacked && bp!="lg";
   var setTab = props.setTab || function(){};
   var onScalp = function(sym){
     if(props.onScalp) props.onScalp(sym);
     else setTab("scalper");
   };
-  var mm = useHomeData().mm;
-  var idx = mm && mm.data && mm.data.indices ? mm.data.indices : null;
+  var onStock = function(sym){ if(props.onStock) props.onStock({sym:sym}); };
+  var onOptions = function(id){ if(props.onOptions) props.onOptions(id); else setTab("optionsintelpro"); };
+  var mm = props.mm;
   var radar = useSmartAlerts();
   var scan = useScannerData();
 
   var [status, setStatus] = useState(istStatus());
-  var [tfNote, setTfNote] = useState(false);
-  var [volMin, setVolMin] = useState(0);
-
   useEffect(function(){
     var t = setInterval(function(){ setStatus(istStatus()); }, 30000);
     return function(){ clearInterval(t); };
   }, []);
-
   var statusColor = status.key=="OPEN" ? GREEN : (status.key=="PRE" ? SENT_YELLOW : RED);
 
-  function byVol(a,b){
-    var av = a.volRatio==null ? -1 : a.volRatio;
-    var bv = b.volRatio==null ? -1 : b.volRatio;
-    return bv - av;
-  }
-  function hasTag(r,t){ return (r.tags||[]).indexOf(t)>=0; }
-  var setups = scan.rows.filter(function(r){
-    return volMin<=0 || (r.volRatio!=null && r.volRatio>=volMin);
-  }).sort(byVol).slice(0, stacked ? 6 : 8);
-  function tagOf(r){
-    if(hasTag(r,"breakout")) return {label:"1D Breakout", col:GREEN};
-    if(hasTag(r,"breakdown")) return {label:"1D Breakdown", col:RED};
-    return {label:"Volume Spike", col:WARN};
-  }
-
-  var rowCols = "1.1fr 1.2fr 1fr 0.8fr 0.7fr auto";
+  var cols = stacked ? "minmax(0,1fr)" : (three ? "minmax(0,1.3fr) minmax(0,1fr) minmax(0,0.78fr)" : "minmax(0,1.25fr) minmax(0,1fr)");
+  var colStyle = {display:"flex",flexDirection:"column",gap:8,minWidth:0};
+  var side = [
+    <AudioBrief key="ab" mm={mm} radius={6}/>,
+    <SebiRaBanner key="sr" radius={6} mb={0}/>
+  ];
 
   return (
-    <div style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:"8px 12px 10px",fontFamily:"'Inter',Arial,sans-serif",color:T1}}>
+    <div style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:"8px 12px 10px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
 
-      {/* TOP STRIP: indices + market/radar/scalper bar */}
-      <div style={{display:"flex",gap:8,marginBottom:8,flexWrap:stacked?"wrap":"nowrap",alignItems:"stretch"}}>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(4, 1fr)",gap:8,flex:1,minWidth:0}}>
-          {TICKER.map(function(t){
-            var d = idx ? idx[t[1]] : null;
-            var has = d && d.ltp!=null;
-            var ch = has ? pct(d.chgPct) : null;
-            var col = ch==null ? T2 : (t[2] ? (ch>=0 ? RED : GREEN) : (ch>=0 ? GREEN : RED));
-            var fr = has && d.freshness && d.freshness.status && d.freshness.status!="LIVE" ? d.freshness.status : null;
-            return (
-              <div key={t[1]} style={{background:CARD,border:"1px solid "+BD,borderRadius:6,padding:"6px 10px",minWidth:0}}>
-                <div style={{fontSize:10,fontWeight:700,color:T3,whiteSpace:"nowrap"}}>{t[0]}{fr ? <span> &middot; {fr}</span> : null}</div>
-                <div style={{display:"flex",alignItems:"baseline",gap:8,flexWrap:"wrap"}}>
-                  <span style={{fontSize:15,fontWeight:800,color:has?T1:T3,...TNUM}}>{has ? num(d.ltp,2) : "--"}</span>
-                  <span style={{fontSize:11,fontWeight:700,color:col,...TNUM}}>{has ? (ch==null ? "--" : (ch>=0?"+":"")+ch.toFixed(2)+"%") : "Unavailable"}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      {/* TOP STRIP: 6 market cards + market/radar/scalper bar */}
+      <div style={{display:"flex",gap:8,marginBottom:6,flexWrap:stacked?"wrap":"nowrap",alignItems:"stretch"}}>
+        <div style={{flex:1,minWidth:0}}><IndexStrip mm={mm} wide={true} setTab={setTab}/></div>
         <div style={{display:"flex",alignItems:"center",gap:8,background:CARD,border:"1px solid "+BD,borderRadius:6,padding:"6px 10px",flexShrink:0}}>
           <div style={{display:"flex",alignItems:"center",gap:6}}>
             <span style={{width:8,height:8,borderRadius:"50%",background:statusColor}}></span>
@@ -123,68 +115,25 @@ export default function ProHomeTerminal(props){
         </div>
       </div>
 
-      <HomeBreadthBar scan={scan} radius={6}/>
+      <MarketNewsTicker radius={6} mb={8}/>
+
+      <HomeBreadthBar scan={scan} radius={6} onStock={onStock}/>
       <HomeModePills scan={scan} onScalp={onScalp} setTab={setTab} wide={!stacked} radius={6}/>
 
       <MoodStrip mm={mm} setTab={setTab} wide={true} radius={6}/>
 
       {/* MAIN GRID */}
-      <div style={{display:"grid",gridTemplateColumns:stacked?"1fr":"65fr 35fr",gap:8,alignItems:"start",marginBottom:8}}>
-
-        {/* LEFT 65% */}
-        <div style={{display:"flex",flexDirection:"column",gap:8,minWidth:0}}>
-          <Section title="Today's Breakout Setups" right={<Chip text="DAILY SCAN" color={T2}/>} radius={6} mb={0}>
-            <div style={{display:"flex",gap:8,alignItems:"center",marginBottom:6,flexWrap:"wrap"}}>
-              <div style={{display:"flex",gap:6}}>
-                <button onClick={function(){setTfNote(true);}} style={{background:"none",border:"1px dashed "+BD,borderRadius:6,padding:"4px 10px",fontSize:11,fontWeight:700,color:T3,cursor:"pointer"}}>15m Intraday</button>
-                <button style={{background:BLUE,border:"1px solid "+BLUE,borderRadius:6,padding:"4px 10px",fontSize:11,fontWeight:800,color:"#FFFFFF",cursor:"default"}}>1D Positional</button>
-              </div>
-              <div style={{display:"flex",gap:5,marginLeft:"auto"}}>
-                {[[0,"All"],[2,"2x"],[3,"3x"],[5,"5x"]].map(function(v){
-                  var on = volMin==v[0];
-                  return <button key={v[1]} onClick={function(){setVolMin(v[0]);}} style={{background:on?BLUE:"none",border:"1px solid "+(on?BLUE:BD),borderRadius:14,padding:"3px 10px",fontSize:10,fontWeight:800,color:on?"#FFFFFF":T2,cursor:"pointer"}}>{v[1]=="All" ? "All" : "Vol "+v[1]}</button>;
-                })}
-              </div>
-            </div>
-            {tfNote ? <div style={{fontSize:10,color:T2,marginBottom:6,lineHeight:1.4}}>15m setups need an intraday data feed, which is not connected. Showing verified daily scans only.</div> : null}
-            {scan.state=="loading" ? <div style={{fontSize:11,color:T2,padding:"6px 0"}}>Scanning...</div> : null}
-            {scan.state=="error" ? <div style={{fontSize:11,color:T2,padding:"6px 0"}}>Data unavailable right now.</div> : null}
-            {scan.state=="ok" && setups.length==0 ? <div style={{fontSize:11,color:T2,padding:"6px 0"}}>{volMin>0 ? "No stocks with "+volMin+"x+ volume today." : "No breakout setups in today's scan."}</div> : null}
-            {setups.length>0 ? (
-              <div style={{display:"grid",gridTemplateColumns:rowCols,gap:8,fontSize:9,fontWeight:800,color:T3,padding:"0 0 3px"}}>
-                <span>SYMBOL</span><span>SETUP</span><span style={{textAlign:"right"}}>LTP</span><span style={{textAlign:"right"}}>CHG</span><span style={{textAlign:"right"}}>VOL</span><span style={{width:62}}></span>
-              </div>
-            ) : null}
-            {setups.map(function(r){
-              var tg = tagOf(r);
-              var ch = pct(r.chgPct);
-              return (
-                <div key={r.sym} style={{display:"grid",gridTemplateColumns:rowCols,gap:8,alignItems:"center",padding:"4px 0",borderTop:"1px solid "+BD,fontSize:12,...TNUM}}>
-                  <span style={{fontWeight:800,color:T1}}>{r.sym}</span>
-                  <span><Chip text={tg.label} color={tg.col}/></span>
-                  <span style={{textAlign:"right",color:T1}}>{num(r.ltp,2)}</span>
-                  <span style={{textAlign:"right",fontWeight:700,color:ch==null?T2:(ch>=0?GREEN:RED)}}>{ch==null?"--":(ch>=0?"+":"")+ch.toFixed(2)+"%"}</span>
-                  <span style={{textAlign:"right",fontWeight:700,color:r.volRatio!=null&&r.volRatio>=2?WARN:T2}}>{r.volRatio!=null ? num(r.volRatio,1)+"x" : "--"}</span>
-                  <button onClick={function(){onScalp(r.sym);}} style={{width:62,background:"none",border:"1px solid "+BLUE,borderRadius:6,padding:"3px 0",fontSize:10,fontWeight:800,color:BLUE,cursor:"pointer"}}>Scalp &#9889;</button>
-                </div>
-              );
-            })}
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:5}}>
-              <span style={{fontSize:9,color:T3}}>Scalp opens Scalper Mode on that stock.</span>
-              <button onClick={function(){setTab("breakoutscan");}} style={{background:"none",border:"none",fontSize:10,fontWeight:800,color:BLUE,cursor:"pointer",padding:0}}>Full scanner &rarr;</button>
-            </div>
-          </Section>
-
+      <div style={{display:"grid",gridTemplateColumns:cols,gap:8,alignItems:"start",marginBottom:8}}>
+        <div style={colStyle}>
+          <HomeSetupsCard scan={scan} onScalp={onScalp} setTab={setTab} rows={stacked ? 6 : 8}/>
           <HomeMoversCard scan={scan} onScalp={onScalp} radius={6} mb={0}/>
         </div>
-
-        {/* RIGHT 35% */}
-        <div style={{display:"flex",flexDirection:"column",minWidth:0}}>
-          <OiPulseBanner radius={6}/>
-          <HomeCprCard scan={scan} layout="table" radius={6}/>
-          <AudioBrief mm={mm} radius={6}/>
-          <SebiRaBanner radius={6} mb={0}/>
+        <div style={colStyle}>
+          <HomeOptionsPro onOptions={onOptions} radius={6} mb={0}/>
+          <HomeCprCard scan={scan} layout="table" radius={6} mb={0}/>
+          {three ? null : side}
         </div>
+        {three ? <div style={colStyle}>{side}</div> : null}
       </div>
 
       {/* SINGLE DISCLAIMER */}

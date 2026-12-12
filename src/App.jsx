@@ -4,6 +4,7 @@ import { STOCKS } from "./data/stocks";
 import { NEWS } from "./data/news";
 import { useLiveNews } from "./hooks/useLiveNews";
 import { useMarketMood } from "./hooks/useMarketMood";
+import { MoodProvider } from "./state/sharedMood";
 import { useResponsive } from "./hooks/useResponsive";
 import { useWatchlist } from "./hooks/useWatchlist";
 import { useMarketBackgroundRun } from "./hooks/useMarketBackgroundRun";
@@ -336,6 +337,9 @@ function AppInner() {
   // Symbol for Scalper Mode, set by a Home "Scalp" button (null = NIFTY).
   var [scalpSym,setScalpSym] = useState(null);
   function openScalper(sym){ setScalpSym(sym || null); setTab("scalper"); }
+  // Section to open in Options Intelligence Pro when a Home tile is tapped.
+  var [optsSection,setOptsSection] = useState(null);
+  function openOptionsPro(section){ setOptsSection(section || null); setTab("optionsintelpro"); }
   var [notifAsked,setNotifAsked] = useState(false);
   var [selectedStock,setSelectedStock] = useState(null);
   var [academyDeepLink,setAcademyDeepLink] = useState(null);
@@ -463,11 +467,14 @@ function AppInner() {
   var KNOWN_TABS = ["home","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch"];
 
   function renderScreen(){
+    // One shared market feed (mm) for every screen via MoodProvider, so
+    // Home, Scanner, Options and AI show the same prices and timestamps.
     return (
+      <MoodProvider value={mm}>
       <ErrorBoundary key={tab}>
       <Suspense fallback={<Loader/>}>
         <AlertBanner/>
-        {tab=="home"     ? <HomeScreen mm={mm} nifty={hp.nifty} sensex={hp.sensex} bankNifty={hp.bankNifty} midcap={hp.midcap} stocks={hp.stocks} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
+        {tab=="home"     ? <HomeScreen mm={mm} nifty={hp.nifty} sensex={hp.sensex} bankNifty={hp.bankNifty} midcap={hp.midcap} stocks={hp.stocks} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
         {tab=="markets"  ? <MarketsScreen stocks={STOCKS}/> : null}
         {tab=="scan"     ? <DarkScope><ScannerScreen stocks={STOCKS} onStock={open360}/></DarkScope> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){setTab("home");}} /> : null}
@@ -485,7 +492,7 @@ function AppInner() {
         {tab=="signals"     ? <SignalsPage setTab={setTab} onBack={function(){setTab("home");}} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
         {tab=="optsell"     ? <OptSellAcademy setTab={setTab} onBack={function(){setTab("learn");}}/> : null}
         {tab=="optsellhub"  ? <OptSellHub setTab={setTab} onBack={function(){setTab("home");}}/> : null}
-        {tab=="guardian"    ? <Guardian setTab={setTab} onBack={function(){setTab("home");}}/> : null}
+        {tab=="guardian"    ? <Guardian setTab={setTab} onStock={open360} onBack={function(){setTab("home");}}/> : null}
         {tab=="expiryalerts"? <ExpiryAlerts setTab={setTab} onBack={function(){setTab("home");}}/> : null}
         {tab=="alerthistory"? <AlertHistoryScreen onBack={function(){setTab("home");}}/> : null}
         {tab=="ipo"         ? <IPOCenterPro onBack={function(){setTab("home");}} /> : null}
@@ -499,7 +506,7 @@ function AppInner() {
         {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){setTab("more");}}/> : null}
         {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);setTab("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
         {tab=="aimentor"  ? <AIMentor onBack={function(){setTab("more");}} onOpenModule={function(){setTab("academy");}} onOpenLibrary={function(){setTab("academy");}} onOpenPractice={function(){setTab("academy");}}/> : null}
-        {tab=="optionsintelpro" ? <DarkScope><OptionsIntelPro onBack={function(){setTab("more");}}/></DarkScope> : null}
+        {tab=="optionsintelpro" ? <DarkScope><OptionsIntelPro key={optsSection || "hub"} initialSection={optsSection || undefined} onBack={function(){setOptsSection(null);setTab("more");}}/></DarkScope> : null}
         {tab=="stockresearchpro" ? <StockResearchPro onBack={function(){setTab("more");}}/> : null}
         {tab=="marketreplay" ? <MarketReplaySimulator onBack={function(){setTab("more");}}/> : null}
         {tab=="econcalendar" ? <EconomicCalendarPro onBack={function(){setTab("more");}}/> : null}
@@ -537,6 +544,7 @@ function AppInner() {
         {KNOWN_TABS.indexOf(tab)==-1 ? <MoreScreen setTab={setTab}/> : null}
       </Suspense>
       </ErrorBoundary>
+      </MoodProvider>
     );
   }
 
@@ -563,7 +571,9 @@ function AppInner() {
   // tv/tv4k = Stage 2D not built yet; preserving their EXACT current
   // zoomed behavior unchanged (flagged here, not silently decided) since
   // removing zoom for lg/xl/xxl must not silently change tv/tv4k too.
-  var showRightPanel = (bp=="xl" || isXxl || isTvClass) && tab!="home";
+  // Pro terminal screens (Home, Scanner, Options Intelligence Pro, AI
+  // Guardian) use the full width, so the right panel is hidden on them.
+  var showRightPanel = (bp=="xl" || isXxl || isTvClass) && tab!="home" && tab!="scan" && tab!="optionsintelpro" && tab!="guardian";
   var rightW = 280;
   var shellMax = isXxl?2200:(isTvClass?2200:1800);
   var shellPad = isXxl?32:(isTvClass?32:24);

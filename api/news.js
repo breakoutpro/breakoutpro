@@ -1,6 +1,9 @@
 // BreakoutPro - api/news.js
 // GET /api/news                     market headlines from free publisher RSS feeds
 //                                   (Economic Times Markets, Moneycontrol Markets, Livemint Markets).
+// GET /api/news?scope=india         the same market feed kept to Indian share-market headlines
+//                                   only (NSE / BSE stocks, results, FII / DII, IPOs, SEBI); used by
+//                                   the Breaking News ticker. See _lib/newsScope.js.
 // GET /api/news?sym=TCS&name=Tata%20Consultancy%20Services
 //                                   headlines about ONE stock only: Google News RSS search for the
 //                                   company, plus the market feeds, kept only when the headline names
@@ -16,6 +19,7 @@
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import * as indian from "./_lib/providers/indianapi.js";
+import { filterIndianMarketNews } from "./_lib/newsScope.js";
 import { MARKET_FEEDS, stockSearchUrl, fetchFeed, mergeItems, stockKeywords, mentionsStock } from "./_lib/rss.js";
 
 var TIMEOUT_MS = 7000;
@@ -85,12 +89,15 @@ export default async function handler(req, res){
       return res.status(200).json(body);
     }
 
+    var india = q.scope == "india";
     var m = await marketRss();
-    if(m.items.length){
+    var mItems = india ? filterIndianMarketNews(m.items) : m.items;
+    if(mItems.length){
       res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
-      return res.status(200).json({ ok:true, provider:"RSS", sources:m.sources, fetchedAt:new Date().toISOString(), items:m.items });
+      return res.status(200).json({ ok:true, provider:"RSS", scope:india ? "india" : "all", sources:m.sources, fetchedAt:new Date().toISOString(), items:mItems });
     }
     var fb = await indianFallback();
+    if(india) fb = filterIndianMarketNews(fb);
     if(fb.length){
       res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
       return res.status(200).json({ ok:true, provider:"IndianAPI", sources:["IndianAPI"], fetchedAt:new Date().toISOString(), items:fb });

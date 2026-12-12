@@ -1,34 +1,44 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
-import { useHomeData } from "./hooks/useHomeData";
+import { useMarketMood } from "../../hooks/useMarketMood";
+import { useSharedMood } from "../../state/sharedMood";
+import IndexStrip from "../../components/IndexStrip";
+import MarketNewsTicker from "../../components/MarketNewsTicker";
+import HomeOptionsPro from "./HomeOptionsPro";
 import { useScannerData } from "./hooks/useScannerData";
 import { useSmartAlerts } from "../../hooks/useSmartAlerts";
 import { useAlertCenter } from "../../hooks/useAlertCenter";
 import LangSwitch from "../../components/LangSwitch";
-import { num, pct, istStatus, SENT_YELLOW, TNUM } from "./HomeUi";
+import { istStatus, SENT_YELLOW } from "./HomeUi";
 import HomeMobileSetups from "./HomeMobileSetups";
 import HomeCprCard from "./HomeCprCard";
 import { MoodStrip, AudioBrief } from "./HomeMoodBrief";
-import { OiPulseBanner, SebiRaBanner } from "./HomeCompactBanners";
+import { SebiRaBanner } from "./HomeCompactBanners";
 import HomeBreadthBar from "./HomeBreadthBar";
 import HomeModePills from "./HomeModePills";
 import HomeMoversCard from "./HomeMoversCard";
 
 // BreakoutPro - EquityHomeMobile.jsx
-// Mobile Home (360-430px). Order: header, 4-index ticker, NSE breadth
-// bar, market/radar status, 5 trader-mode pills + panel, AI Market Mood,
-// Today's Breakout Setups, Top Gainers / Losers / Volume Shockers, OI
-// Pulse (compact), CPR Narrow Watchlist, Audio Brief, SEBI RA Insights
+// Mobile Home (360-430px). Order: header, 6-index strip (NIFTY 50, BANK
+// NIFTY, SENSEX, INDIA VIX, GIFT NIFTY, CRUDE OIL), market breaking-news
+// ticker, NSE breadth bar (tap = advancing / declining split view),
+// market/radar status, 5 trader-mode pills + panel, AI Market Mood,
+// Today's Breakout Setups, Top Gainers / Losers / Volume Shockers, Options
+// Intelligence Pro, CPR Narrow Watchlist, Audio Brief, SEBI RA Insights
 // (compact), Quick Tools, single disclaimer. Sections are shared with the Pro terminal
 // (Tablet/Laptop/Desktop) so every device shows the same features.
 //
 // DATA RULES (real data only):
-//  - Ticker / mood: useHomeData().mm. GIFT NIFTY has no feed -> "--".
+//  - Indices / mood: the ONE app-wide market feed shared through
+//    MoodProvider (same values as Laptop/Desktop, Scanner and AI). GIFT
+//    NIFTY has no feed -> "No feed".
+//  - News ticker: /api/news?scope=india (Indian share-market news only).
+//  - Options Intelligence Pro: real option chain or "Data unavailable".
 //  - Setups + CPR: /api/scanner-data (daily candles; CPR from PRIOR-DAY
 //    high / low / close).
 //  - Breadth, movers, mode panels: /api/scanner-data movers / breadth /
-//    sectors (top 20 NIFTY 50 stocks, labelled as such) + useHomePcr.
-//  - OI Pulse / SEBI RA: no source yet -> compact banners, no numbers.
+//    sectors (all NIFTY 50 stocks, labelled as such) + useHomePcr.
+//  - SEBI RA: no source yet -> compact banner, no numbers.
 //  - Scalp passes the tapped symbol to Scalper Mode (props.onScalp).
 // Rules: no backtick, no triple-equals, ASCII only, inline styles.
 
@@ -43,14 +53,20 @@ var TOOLS = [
   {label:"Watchlist", tab:"watchlist", icon:"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"}
 ];
 
-var TICKER = [
-  {label:"NIFTY 50", key:"NIFTY"},
-  {label:"BANK NIFTY", key:"BANKNIFTY"},
-  {label:"INDIA VIX", key:"VIX", vix:true},
-  {label:"GIFT NIFTY", key:null}
-];
 
 export default function EquityHomeMobile(props){
+  var shared = useSharedMood();
+  if(shared) return <MobileHome {...props} mm={shared}/>;
+  return <OwnFeed {...props}/>;
+}
+
+// Outside the app shell (no MoodProvider) Home starts its own feed.
+function OwnFeed(props){
+  var mm = useMarketMood();
+  return <MobileHome {...props} mm={mm}/>;
+}
+
+function MobileHome(props){
   var theme = useTheme();
   var c = theme.c;
   var isDark = c.text1=="#FFFFFF";
@@ -61,8 +77,9 @@ export default function EquityHomeMobile(props){
     if(props.onScalp) props.onScalp(sym);
     else setTab("scalper");
   };
-  var mm = useHomeData().mm;
-  var idx = mm && mm.data && mm.data.indices ? mm.data.indices : null;
+  var mm = props.mm;
+  var onStock = function(sym){ if(props.onStock) props.onStock({sym:sym}); };
+  var onOptions = function(id){ if(props.onOptions) props.onOptions(id); else setTab("optionsintelpro"); };
   var scan = useScannerData();
 
   var radar = useSmartAlerts();
@@ -111,30 +128,14 @@ export default function EquityHomeMobile(props){
         </div>
       </div>
 
-      {/* 1b. 4-INDEX TICKER */}
-      <div style={{display:"flex",overflowX:"auto",background:BG,borderBottom:"1px solid "+BD,WebkitOverflowScrolling:"touch"}}>
-        {TICKER.map(function(t){
-          var d = t.key && idx ? idx[t.key] : null;
-          var has = d && d.ltp!=null;
-          var ch = has ? pct(d.chgPct) : null;
-          var col = ch==null ? T2 : (t.vix ? (ch>=0 ? RED : GREEN) : (ch>=0 ? GREEN : RED));
-          var fr = has && d.freshness && d.freshness.status && d.freshness.status!="LIVE" ? d.freshness.status : null;
-          return (
-            <div key={t.label} style={{flex:"1 0 96px",padding:"6px 10px",borderRight:"1px solid "+BD,boxSizing:"border-box"}}>
-              <div style={{fontSize:9,fontWeight:700,color:T3,whiteSpace:"nowrap"}}>{t.label}{fr ? <span> &middot; {fr}</span> : null}</div>
-              <div style={{fontSize:13,fontWeight:800,color:has?T1:T3,whiteSpace:"nowrap",...TNUM}}>{has ? num(d.ltp,2) : "--"}</div>
-              <div style={{fontSize:10,fontWeight:700,color:col,whiteSpace:"nowrap",...TNUM}}>
-                {has ? (ch==null ? "--" : (ch>=0?"+":"")+ch.toFixed(2)+"%") : (t.key ? "Unavailable" : "No feed")}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {/* 1b. INDEX STRIP + MARKET BREAKING NEWS */}
+      <IndexStrip mm={mm} setTab={setTab}/>
+      <MarketNewsTicker compact={true} radius={0} mb={0}/>
 
       <div style={{padding:"8px 10px 0",boxSizing:"border-box"}}>
 
         {/* 1c. NSE ADVANCE / DECLINE BREADTH */}
-        <HomeBreadthBar scan={scan}/>
+        <HomeBreadthBar scan={scan} onStock={onStock} compact={true}/>
 
         {/* 2. MARKET + RADAR STATUS BAR */}
         <div style={{display:"flex",alignItems:"center",gap:6,background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"6px 8px",marginBottom:8,boxSizing:"border-box"}}>
@@ -160,7 +161,7 @@ export default function EquityHomeMobile(props){
         <MoodStrip mm={mm} setTab={setTab}/>
         <HomeMobileSetups scan={scan} onScalp={onScalp} setTab={setTab}/>
         <HomeMoversCard scan={scan} onScalp={onScalp}/>
-        <OiPulseBanner/>
+        <HomeOptionsPro onOptions={onOptions} radius={8}/>
         <HomeCprCard scan={scan} layout="list"/>
         <AudioBrief mm={mm}/>
         <SebiRaBanner/>

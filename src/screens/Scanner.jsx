@@ -1,89 +1,132 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { t, useLang } from "../i18n/translations";
-import { useDensity } from "../theme/density";
-import { SCANS, runScan } from "./scannerModel";
+import { useResponsive } from "../hooks/useResponsive";
+import { useLiveScanner } from "../state/liveFeeds";
+import { MATRIX_CHIPS, matrixRows, filterMatrix, chipCounts } from "./scannerModel";
 
 // BreakoutPro - Scanner.jsx
-// Pro Scanner on the REAL scanner feed (/api/scanner-data: daily Yahoo candles for the top 20
-// NIFTY 50 stocks). No demo stocks and no simulated indicators. Tapping a stock opens the
-// 360 Stock Intelligence view (props.onStock). Rules: no backtick, no triple-equals, ASCII only.
+// ONE-SCREEN "Live Signal Matrix": every scanned NIFTY 50 stock in one
+// table with colour-coded signal badges (15D BREAKOUT, VOL 3.2x, 20 EMA
+// CROSS, RSI > 60, NEAR 52W HIGH ...) and multi-select filter chips for
+// the 11 scans that used to be separate tabs (Breakout, Breakdown,
+// Volume, Gap Up, Gap Down, EMA Cross, RSI, 52W High, 52W Low, Momentum,
+// Uptrend). "Any" keeps stocks with at least one selected signal, "All"
+// only stocks with every selected signal.
+// DATA: the shared live scanner store (/api/scanner-data, daily Yahoo
+// candles, delayed) - the same fetch Home uses, so prices and % change
+// match Home exactly. No demo stocks, no simulated indicators.
+// Tapping a stock opens the 360 view (props.onStock). Full width on
+// laptop/desktop, cards on phones. Analysis only, no order buttons.
+// Rules: no backtick, no triple-equals, ASCII only.
+
+function fmt(v, d){ return typeof v == "number" && isFinite(v) ? v.toLocaleString("en-IN", { minimumFractionDigits:d, maximumFractionDigits:d }) : "--"; }
+function clock(ms){
+  if(!ms) return "";
+  try{ return new Date(ms).toLocaleTimeString("en-IN", { hour:"2-digit", minute:"2-digit", timeZone:"Asia/Kolkata" }) + " IST"; }catch(e){ return ""; }
+}
+
+function Badge(p){
+  var c = useTheme().c;
+  var col = p.tone == "up" ? c.up : (p.tone == "down" ? c.down : c.warn);
+  return <span style={{ fontSize:9.5, fontWeight:800, color:col, border:"1px solid " + col, borderRadius:4, padding:"1px 5px", whiteSpace:"nowrap", letterSpacing:0.2 }}>{p.label}</span>;
+}
 
 export default function ScannerScreen(props){
-  var D = useDensity();
   useLang();
   var c = useTheme().c;
-  var [active, setActive] = useState("breakout");
-  var [feed, setFeed] = useState({ loading:true, data:null, error:false });
+  var mobile = useResponsive().isMobile;
+  var scan = useLiveScanner();
+  var [sel, setSel] = useState([]);
+  var [mode, setMode] = useState("any");
 
-  function load(){
-    setFeed(function(f){ return { loading:true, data:f.data, error:false }; });
-    fetch("/api/scanner-data")
-      .then(function(r){ return r.json(); })
-      .then(function(d){ setFeed({ loading:false, data:d && d.ok ? d : null, error:!(d && d.ok) }); })
-      .catch(function(){ setFeed({ loading:false, data:null, error:true }); });
-  }
-  useEffect(load, []);
-
-  var data = feed.data;
-  var rows = data ? runScan(active, data) : [];
-  var scan = SCANS.find(function(s){ return s.id == active; }) || SCANS[0];
-  var asOf = data && data.movers && data.movers[0] ? data.movers[0].date : null;
+  var all = matrixRows(scan);
+  var rows = filterMatrix(all, sel, mode);
+  var counts = chipCounts(all);
+  var asOf = scan.movers && scan.movers[0] ? scan.movers[0].date : null;
+  var has = scan.state == "ok";
+  function toggle(id){ setSel(sel.indexOf(id) >= 0 ? sel.filter(function(x){ return x != id; }) : sel.concat([id])); }
+  function open(sym){ if(props.onStock) props.onStock({ sym:sym }); }
+  var cols = "minmax(96px,1fr) 92px 78px 64px 56px minmax(0,3.2fr)";
+  var pill = function(on){ return { background:on ? c.blue : "none", border:"1px solid " + (on ? c.blue : c.border), borderRadius:16, padding:"5px 11px", color:on ? "#FFFFFF" : c.text2, fontSize:11.5, fontWeight:on ? 800 : 600, cursor:"pointer", fontFamily:"inherit", flexShrink:0, whiteSpace:"nowrap" }; };
 
   return (
-    <div style={{ background:c.bg, minHeight:"100%", paddingBottom:80, fontFamily:"Inter,Arial,sans-serif", color:c.text1 }}>
-      <div style={{ display:"flex", gap:8, overflowX:"auto", padding:D.on ? "8px 16px" : "12px 16px", background:c.card, borderBottom:"1px solid " + c.border }}>
-        {SCANS.map(function(sc){
-          var act = active == sc.id;
-          return <button key={sc.id} onClick={function(){ setActive(sc.id); }}
-            style={{ background:act ? c.blue : "rgba(255,255,255,0.04)", border:"1px solid " + (act ? c.blue : c.border), borderRadius:20, padding:D.on ? "6px 14px" : "8px 16px",
-              color:act ? "#FFFFFF" : c.text2, fontSize:12, fontWeight:act ? 800 : 600, cursor:"pointer", fontFamily:"inherit", flexShrink:0 }}>{sc.label}</button>;
+    <div style={{ background:c.bg, minHeight:"100%", paddingBottom:80, fontFamily:"Inter,Arial,sans-serif", color:c.text1, width:"100%", boxSizing:"border-box" }}>
+      <div style={{ padding:mobile ? "10px 12px 6px" : "12px 16px 8px", display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+        <span style={{ fontSize:mobile ? 16 : 18, fontWeight:900 }}>Live Signal Matrix</span>
+        <span style={{ fontSize:10, fontWeight:900, color:c.up, border:"1px solid " + c.up, padding:"2px 7px", borderRadius:5, letterSpacing:0.5 }}>REAL DATA</span>
+        <span style={{ fontSize:11, color:c.text3 }}>{has ? (scan.scanned || all.length) + " NIFTY 50 stocks" : "NIFTY 50"} &bull; daily candles &bull; Yahoo Finance, delayed{asOf ? " \u2022 session " + asOf : ""}{scan.fetchedAt ? " \u2022 updated " + clock(scan.fetchedAt) : ""}{scan.failed && has ? " \u2022 last good data" : ""}</span>
+        <button onClick={scan.refresh} style={{ marginLeft:"auto", background:"none", border:"1px solid " + c.border, borderRadius:8, padding:"4px 10px", color:c.text2, fontSize:11, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>{scan.state == "loading" ? "Loading..." : "Refresh"}</button>
+      </div>
+
+      <div style={{ display:"flex", gap:6, overflowX:mobile ? "auto" : "visible", flexWrap:mobile ? "nowrap" : "wrap", padding:mobile ? "0 12px 8px" : "0 16px 8px", WebkitOverflowScrolling:"touch" }}>
+        <button onClick={function(){ setSel([]); }} style={pill(sel.length == 0)}>All stocks</button>
+        {MATRIX_CHIPS.map(function(ch){
+          var on = sel.indexOf(ch.id) >= 0;
+          return <button key={ch.id} aria-pressed={on} onClick={function(){ toggle(ch.id); }} style={pill(on)}>{ch.label}{has ? " (" + counts[ch.id] + ")" : ""}</button>;
         })}
+        {sel.length > 1 ? (
+          <span style={{ display:"inline-flex", border:"1px solid " + c.border, borderRadius:16, overflow:"hidden", flexShrink:0 }}>
+            {["any", "all"].map(function(k){
+              return <button key={k} onClick={function(){ setMode(k); }} style={{ background:mode == k ? c.card2 || c.card : "none", border:"none", padding:"5px 10px", fontSize:11, fontWeight:800, color:mode == k ? c.text1 : c.text3, cursor:"pointer", fontFamily:"inherit" }}>{k == "any" ? "Match any" : "Match all"}</button>;
+            })}
+          </span>
+        ) : null}
       </div>
 
-      <div style={{ background:"rgba(59,130,246,0.06)", borderBottom:"1px solid " + c.border, padding:"8px 16px", display:"flex", justifyContent:"space-between", alignItems:"center", gap:8 }}>
-        <span style={{ fontSize:12, color:c.text2 }}>{scan.desc}</span>
-        <span style={{ fontSize:12, fontWeight:800, color:c.blue, whiteSpace:"nowrap" }}>{data ? rows.length + " " + t("sc.found", "found") : ""}</span>
-      </div>
+      <div style={{ padding:mobile ? "0 12px" : "0 16px" }}>
+        <div style={{ fontSize:11, color:c.text2, marginBottom:6 }}>{has ? rows.length + " " + t("sc.found", "found") + (sel.length ? " for " + sel.length + " filter" + (sel.length > 1 ? "s" : "") : "") : ""}</div>
 
-      <div style={{ padding:D.on ? "8px 16px" : "12px 16px" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12, flexWrap:"wrap" }}>
-          <span style={{ fontSize:11, fontWeight:900, color:c.up, background:"rgba(0,230,118,0.10)", border:"1px solid rgba(0,230,118,0.35)", padding:"3px 8px", borderRadius:5, letterSpacing:0.5 }}>REAL DATA</span>
-          <span style={{ fontSize:11, color:c.text3 }}>Top {data ? data.scanned : 20} NIFTY 50 stocks &bull; daily candles &bull; Yahoo Finance, delayed{asOf ? " \u2022 session " + asOf : ""}</span>
-          <button onClick={load} style={{ marginLeft:"auto", background:"none", border:"1px solid " + c.border, borderRadius:8, padding:"4px 10px", color:c.text2, fontSize:11, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>{feed.loading ? "Loading..." : "Refresh"}</button>
-        </div>
-
-        {feed.loading && !data ? <div style={{ textAlign:"center", padding:"40px 0", fontSize:13, color:c.text2 }}>Scanning real market data...</div> : null}
-        {!feed.loading && !data ? <div style={{ textAlign:"center", padding:"40px 0" }}>
+        {scan.state == "loading" && !all.length ? <div style={{ textAlign:"center", padding:"40px 0", fontSize:13, color:c.text2 }}>Scanning real market data...</div> : null}
+        {scan.state == "error" ? <div style={{ textAlign:"center", padding:"40px 0" }}>
           <div style={{ fontSize:14, color:c.text2, marginBottom:6 }}>Data unavailable</div>
           <div style={{ fontSize:12, color:c.text3 }}>The scanner feed did not answer. Tap Refresh to try again.</div>
         </div> : null}
-        {data && !rows.length ? <div style={{ textAlign:"center", padding:"40px 0" }}>
+        {has && !rows.length ? <div style={{ textAlign:"center", padding:"40px 0" }}>
           <div style={{ fontSize:14, color:c.text2, marginBottom:6 }}>{t("sc.none", "No stocks match this scan right now")}</div>
-          <div style={{ fontSize:12, color:c.text3 }}>{t("sc.try_other", "Try another scan")}</div>
+          <div style={{ fontSize:12, color:c.text3 }}>{sel.length > 1 && mode == "all" ? "Try Match any, or fewer filters" : t("sc.try_other", "Try another scan")}</div>
         </div> : null}
 
-        {rows.length ? <div style={D.on ? { display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(min(100%, 420px), 1fr))", gap:8 } : { background:c.card, borderRadius:16, border:"1px solid " + c.border, overflow:"hidden" }}>
-          {rows.map(function(s){
-            var up = typeof s.chgPct == "number" ? s.chgPct >= 0 : true;
-            return <div key={s.sym} onClick={function(){ if(props.onStock) props.onStock({ sym:s.sym }); }}
-              style={D.on ? { display:"flex", alignItems:"center", gap:12, padding:"8px 12px", background:c.card, border:"1px solid " + c.border, borderRadius:12, cursor:"pointer", minWidth:0 }
-                : { display:"flex", alignItems:"center", gap:12, padding:"12px 16px", borderBottom:"1px solid " + c.border, cursor:"pointer" }}>
-              <div style={{ width:38, height:38, borderRadius:10, background:"rgba(59,130,246,0.1)", border:"1px solid rgba(59,130,246,0.25)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                <span style={{ fontSize:11, fontWeight:900, color:c.blue }}>{s.sym.slice(0, 3)}</span>
-              </div>
-              <div style={{ flex:1, minWidth:0 }}>
-                <div style={{ fontSize:13, fontWeight:800, color:c.text1 }}>{s.sym}</div>
-                <div style={{ fontSize:11, color:c.text2, marginTop:3, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{s.note}</div>
-              </div>
-              <div style={{ textAlign:"right", minWidth:78 }}>
-                <div style={{ fontFamily:"monospace", fontSize:12, fontWeight:800, color:c.text1 }}>Rs {typeof s.ltp == "number" ? s.ltp.toFixed(2) : "-"}</div>
-                {typeof s.chgPct == "number" ? <div style={{ background:up ? "rgba(0,230,118,0.12)" : "rgba(255,82,82,0.12)", borderRadius:5, padding:"3px 6px", fontSize:11, fontWeight:800, color:up ? c.up : c.down, marginTop:4 }}>{up ? "+" : ""}{s.chgPct.toFixed(2)}%</div> : null}
-              </div>
-              <span style={{ color:c.text3, fontSize:14 }}>&#8250;</span>
-            </div>;
-          })}
-        </div> : null}
+        {rows.length && !mobile ? (
+          <div style={{ background:c.card, border:"1px solid " + c.border, borderRadius:8, overflow:"hidden" }}>
+            <div style={{ display:"grid", gridTemplateColumns:cols, gap:10, padding:"7px 12px", fontSize:10, fontWeight:800, color:c.text3, borderBottom:"1px solid " + c.border, position:"sticky", top:0, background:c.card }}>
+              <span>SYMBOL</span><span style={{ textAlign:"right" }}>LTP</span><span style={{ textAlign:"right" }}>% CHG</span><span style={{ textAlign:"right" }}>VOL x</span><span style={{ textAlign:"right" }}>RSI</span><span>SIGNALS</span>
+            </div>
+            {rows.map(function(r){
+              var up = typeof r.chgPct == "number" && r.chgPct >= 0;
+              return (
+                <div key={r.sym} role="button" tabIndex={0} onClick={function(){ open(r.sym); }} onKeyDown={function(e){ if(e.key == "Enter") open(r.sym); }}
+                  style={{ display:"grid", gridTemplateColumns:cols, gap:10, alignItems:"center", padding:"6px 12px", borderBottom:"1px solid " + c.border, cursor:"pointer", fontSize:12, fontVariantNumeric:"tabular-nums" }}>
+                  <span style={{ fontWeight:800 }}>{r.sym}</span>
+                  <span style={{ textAlign:"right" }}>{fmt(r.ltp, 2)}</span>
+                  <span style={{ textAlign:"right", fontWeight:800, color:typeof r.chgPct == "number" ? (up ? c.up : c.down) : c.text3 }}>{typeof r.chgPct == "number" ? (up ? "+" : "") + r.chgPct.toFixed(2) + "%" : "--"}</span>
+                  <span style={{ textAlign:"right", color:r.volRatio >= 1.5 ? c.warn : c.text2 }}>{fmt(r.volRatio, 1)}</span>
+                  <span style={{ textAlign:"right", color:c.text2 }}>{fmt(r.rsi14, 0)}</span>
+                  <span style={{ display:"flex", gap:4, flexWrap:"wrap", minWidth:0 }}>{r.signals.length ? r.signals.map(function(s, i){ return <Badge key={i} label={s.label} tone={s.tone}/>; }) : <span style={{ fontSize:10, color:c.text3 }}>No signal</span>}</span>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {rows.length && mobile ? (
+          <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+            {rows.map(function(r){
+              var up = typeof r.chgPct == "number" && r.chgPct >= 0;
+              return (
+                <div key={r.sym} onClick={function(){ open(r.sym); }} style={{ background:c.card, border:"1px solid " + c.border, borderRadius:8, padding:"8px 10px", cursor:"pointer" }}>
+                  <div style={{ display:"flex", alignItems:"baseline", gap:8, fontVariantNumeric:"tabular-nums" }}>
+                    <span style={{ fontSize:13, fontWeight:800, flex:1 }}>{r.sym}</span>
+                    <span style={{ fontSize:12, fontWeight:700 }}>{fmt(r.ltp, 2)}</span>
+                    <span style={{ fontSize:12, fontWeight:800, color:typeof r.chgPct == "number" ? (up ? c.up : c.down) : c.text3, minWidth:58, textAlign:"right" }}>{typeof r.chgPct == "number" ? (up ? "+" : "") + r.chgPct.toFixed(2) + "%" : "--"}</span>
+                  </div>
+                  <div style={{ fontSize:10, color:c.text3, margin:"2px 0 4px" }}>Vol {fmt(r.volRatio, 1)}x &bull; RSI {fmt(r.rsi14, 0)}</div>
+                  <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>{r.signals.length ? r.signals.map(function(s, i){ return <Badge key={i} label={s.label} tone={s.tone}/>; }) : <span style={{ fontSize:10, color:c.text3 }}>No signal</span>}</div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
 
         <div style={{ fontSize:10, color:c.text3, textAlign:"center", marginTop:14 }}>Tap any stock for the 360&deg; view. Educational only, not a trade signal.</div>
       </div>

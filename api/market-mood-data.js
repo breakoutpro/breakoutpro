@@ -197,7 +197,8 @@ function buildGroup(symMap, quoteMap){
       var fresh = classifyGeneric(ts);
       if(SEVERITY[fresh] > SEVERITY[worst]) worst = fresh;
       var chg = raw.regularMarketChangePercent!=null ? Math.round(raw.regularMarketChangePercent*100)/100 : null;
-      items.push({ name:name, ltp:Math.round(raw.regularMarketPrice*100)/100, chgPct:chg, up: chg!=null ? chg>=0 : null, freshness:fresh, ts:ts });
+      var chgAbs = raw.regularMarketChange!=null ? Math.round(raw.regularMarketChange*100)/100 : null;
+      items.push({ name:name, ltp:Math.round(raw.regularMarketPrice*100)/100, chg:chgAbs, chgPct:chg, up: chg!=null ? chg>=0 : null, freshness:fresh, ts:ts });
     }
   }
   var status;

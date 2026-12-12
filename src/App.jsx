@@ -36,6 +36,7 @@ import MarketsScreen from "./screens/Markets";
 import ScannerScreen from "./screens/Scanner";
 var ScanScreen = lazy(function(){ return import("./screens/ScanScreen"); });
 var StockIntel360 = lazy(function(){ return import("./screens/StockIntel360"); });
+var MarketHeatmapLive = lazy(function(){ return import("./screens/MarketHeatmapLive"); });
 var SmartWatchlist = lazy(function(){ return import("./screens/SmartWatchlist"); });
 import AIScreen     from "./screens/AI";
 import LearnScreen  from "./screens/Learn";
@@ -137,12 +138,6 @@ var GLOBAL_MKT_DATA = [
   {name:"SGX Nifty",val:22510,chg:0.19,up:true},
 ];
 
-var HEAT_STOCKS = [
-  {sym:"RELIANCE",chg:1.71},{sym:"TCS",chg:-0.97},{sym:"HDFCBANK",chg:1.90},{sym:"ICICIBANK",chg:2.33},
-  {sym:"INFY",chg:-1.40},{sym:"WIPRO",chg:2.99},{sym:"TATAMOTORS",chg:2.23},{sym:"SBIN",chg:2.18},
-  {sym:"AXISBANK",chg:1.47},{sym:"BAJFINANCE",chg:1.90},{sym:"MARUTI",chg:1.07},{sym:"SUNPHARMA",chg:-0.98},
-  {sym:"LT",chg:-0.95},{sym:"NTPC",chg:1.72},{sym:"ONGC",chg:2.24},{sym:"ADANIENT",chg:3.24},
-];
 
 function GlobalScreen() {
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
@@ -162,21 +157,6 @@ function GlobalScreen() {
           </div>
         );
       })}
-    </div>
-  );
-}
-
-function HeatmapScreen() {
-  var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-
-  var DB=theme.c.bg,G2=theme.c.up,R=theme.c.down,T1=theme.c.text1;
-  function col(chg){if(chg>=3)return{bg:theme.c.brand,tx:"#fff"};if(chg>=1.5)return{bg:"#4CAF50",tx:"#fff"};if(chg>=0)return{bg:"rgba(0,153,68,0.12)",tx:G2};if(chg>=-1.5)return{bg:"rgba(220,38,38,0.12)",tx:R};return{bg:R,tx:"#fff"};}
-  return (
-    <div style={{background:DB,minHeight:"100%",paddingBottom:80,fontFamily:"Inter,Arial,sans-serif"}}>
-      <div style={{padding:"16px 16px 8px",fontSize:16,fontWeight:900,color:T1}}>NIFTY 50 <span style={{color:theme.c.brand}}>Heatmap</span></div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:4,padding:"0 14px 14px"}}>
-        {HEAT_STOCKS.map(function(s){var c2=col(s.chg);return(<div key={s.sym} style={{background:c2.bg,borderRadius:8,padding:"12px 4px",textAlign:"center"}}><div style={{fontSize:12,fontWeight:700,color:c2.tx}}>{s.sym}</div><div style={{fontSize:12,fontWeight:800,color:c2.tx,marginTop:4}}>{s.chg>0?"+":""}{s.chg.toFixed(1)}%</div></div>);})}
-      </div>
     </div>
   );
 }
@@ -542,7 +522,7 @@ function AppInner() {
         {tab=="more"     ? <MoreScreen setTab={setTab}/> : null}
         {tab=="quiz"       ? <QuizScreen setTab={setTab}/> : null}
         {tab=="global"     ? <GlobalScreen/> : null}
-        {tab=="heatmap"    ? <HeatmapScreen/> : null}
+        {tab=="heatmap"    ? <MarketHeatmapLive onStock={open360}/> : null}
         {tab=="fiidii"     ? <FiiScreen/> : null}
         {tab=="journal"    ? <TradingJournalHome onBack={function(){setTab("more");}}/> : null}
         {tab=="challenges" ? <ChallengesScreen/> : null}
@@ -729,15 +709,12 @@ function GlobalHeader(props){
       <div style={{display:"flex",alignItems:"center",gap:2}}>
         {[
           {label:"Home",id:"home",match:["home"]},
-          {label:"Scalper \u26A1",id:"scalper",match:["scalper"],action:true},
+          {label:"Scalper",id:"scalper",match:["scalper"]},
           {label:"Scanner",id:"scan",match:["scan","scanner","breakoutscan"]},
           {label:"Options",id:"optionsintelpro",match:["optionsintelpro","oi"]},
           {label:"AI",id:"guardian",match:["guardian"]}
         ].map(function(n){
           var act = n.match.indexOf(props.tab)>=0;
-          if(n.action){
-            return <button key={n.id} onClick={function(){props.setTab(n.id);}} style={{background:BLUE,border:"1px solid "+BLUE,boxShadow:act?"0 0 0 2px "+BLUE+"55":"none",borderRadius:8,padding:"6px 12px",cursor:"pointer",color:"#FFFFFF",fontSize:13,fontWeight:800,fontFamily:"inherit",whiteSpace:"nowrap"}}>{n.label}</button>;
-          }
           return <button key={n.id} onClick={function(){props.setTab(n.id);}} style={{background:act?theme.c.blueSoft:"none",border:"none",borderRadius:8,padding:"7px 10px",cursor:"pointer",color:act?BLUE:T2,fontSize:13,fontWeight:act?800:600,fontFamily:"inherit",whiteSpace:"nowrap"}}>{n.label}</button>;
         })}
         <div style={{position:"relative"}}>

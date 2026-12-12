@@ -66,7 +66,6 @@ export function istClock(ms){
 // ---- Home model helpers (pure, no React; unit-tested) ----------------------
 
 // Quick chips under the Home hero search.
-export var QUICK_CHIPS = ["RELIANCE", "HDFCBANK", "TCS", "ICICIBANK", "INFY"];
 
 // Sector Heatmap tiles, in this order, keyed to /api/scanner-data sectors.
 export var HOME_SECTORS = [

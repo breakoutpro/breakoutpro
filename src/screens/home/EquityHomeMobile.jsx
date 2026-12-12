@@ -9,25 +9,28 @@ import { useSmartAlerts } from "../../hooks/useSmartAlerts";
 import { useAlertCenter } from "../../hooks/useAlertCenter";
 import LangSwitch from "../../components/LangSwitch";
 import HomeBreadthBar from "./HomeBreadthBar";
-import HomeHeroSearch from "./HomeHeroSearch";
-import HomeNiftyHeatmap from "./HomeNiftyHeatmap";
-import HomeSectorHeatmap from "./HomeSectorHeatmap";
-import HomeTopMovers from "./HomeTopMovers";
+import HomeSectorStrip from "./HomeSectorStrip";
+import HomeSetupsTable from "./HomeSetupsTable";
+import HomeGainLose from "./HomeGainLose";
+import HomeCprCard from "./HomeCprCard";
+import HomeOptionsMini from "./HomeOptionsMini";
 import { StatusBox } from "./ProHomeTerminal";
 
 // BreakoutPro - EquityHomeMobile.jsx
-// Mobile Home (360-430px), decluttered to the same sections as the Pro
-// terminal: header (BreakoutPro logo, search, alerts, theme, language),
-// 6-index strip, hero search + quick chips, market news ticker, slim market
-// status / Alert Radar row, breadth bar, Sector Heatmap, Nifty 50 Heatmap
-// and Top 5 Breakout Movers.
-// The ONE Scalper button is the centre tab of the bottom navigation bar, so
-// Home has no Scalper box. Heavy tables live on the Scanner / Options tabs.
+// Mobile Home (360-430px), same clean sections as the Pro terminal
+// (Dec 2026 clean-up): header (BreakoutPro logo, search icon = the ONE
+// search, alerts, theme, language), slim one-line index ticker (name, LTP,
+// points, % only), breaking news line, slim market status / Alert Radar
+// row, breadth bar, 1-row sector strip, then Today's Breakout Setups,
+// Top Gainers / Losers, CPR Narrow Watchlist and Options Intelligence Pro
+// summary stacked. The 50-stock heatmap lives in More -> Market Heatmap.
+// The ONE Scalper button is the centre tab of the bottom navigation bar.
 // The single disclaimer line is the app shell's footer (not repeated here).
 // DATA RULES (real data only):
 //  - Indices: the ONE app-wide market feed (MoodProvider). GIFT NIFTY has
 //    no feed -> "No feed".
-//  - Heatmaps, movers, breadth, chips: /api/scanner-data (shared store).
+//  - Setups, movers, breadth, sectors, CPR: /api/scanner-data (shared
+//    store). Options: the real option chain. Missing -> "Data unavailable".
 // Rules: no backtick, no triple-equals, ASCII only, inline styles.
 
 export default function EquityHomeMobile(props){
@@ -83,16 +86,16 @@ function MobileHome(props){
       </div>
 
       {/* INDEX STRIP */}
-      <IndexStrip mm={mm} setTab={setTab}/>
-
       <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:8}}>
-        <HomeHeroSearch scan={scan} onStock={onStock} size="sm"/>
+        <IndexStrip mm={mm} slim={true} setTab={setTab}/>
         <MarketNewsTicker compact={true} radius={8} mb={0}/>
         <StatusBox radar={radar} slim={true}/>
         <HomeBreadthBar scan={scan} onStock={onStock} compact={true} mb={0}/>
-        <HomeSectorHeatmap scan={scan} setTab={setTab} cols={2} tileH={46}/>
-        <HomeNiftyHeatmap scan={scan} onStock={onStock} cols={5} tileH={40}/>
-        <HomeTopMovers scan={scan} onStock={onStock} setTab={setTab}/>
+        <HomeSectorStrip scan={scan} setTab={setTab} mb={0}/>
+        <HomeSetupsTable scan={scan} onStock={onStock} setTab={setTab} rows={6}/>
+        <HomeGainLose scan={scan} onStock={onStock} rows={6}/>
+        <HomeCprCard scan={scan} layout="table" radius={6} mb={0} max={5}/>
+        <HomeOptionsMini onOptions={props.onOptions}/>
       </div>
     </div>
   );

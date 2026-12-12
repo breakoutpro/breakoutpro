@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { buildTickerItems, formatTickerValue, formatTickerPct, stateLabel } from "../state/marketTickerModel";
+import { signedNum } from "../screens/home/homeCleanModel";
 
 // BreakoutPro - components/IndexStrip.jsx
 // Top index bar for Home on every device: NIFTY 50 | BANK NIFTY | SENSEX |
@@ -10,7 +11,10 @@ import { buildTickerItems, formatTickerValue, formatTickerPct, stateLabel } from
 // same price, % change and "as of" time.
 // GIFT NIFTY has no verified free feed: it always shows "No feed", never a number.
 // INDIA VIX colours are inverted (VIX up = red). Crude is WTI in US dollars.
-// props: mm, wide (true = grid of 6 on laptop/desktop), setTab
+// props: mm, wide (true = grid of 6 on laptop/desktop), setTab,
+//        slim (true = ONE compact ticker line, max 44px high: name, LTP,
+//        points change and % change only - no date / state subtitles; used
+//        by Home on every device)
 // Rules: no backtick, no triple-equals, ASCII only.
 
 var ORDER = ["NIFTY", "BANKNIFTY", "SENSEX", "VIX", "GIFT", "CRUDE"];
@@ -34,6 +38,7 @@ export default function IndexStrip(props){
   var items = orderedIndexItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed });
   var wide = !!props.wide;
   var go = props.setTab || function(){};
+  if(props.slim) return <SlimStrip items={items} go={go}/>;
 
   return (
     <div data-testid="index-strip" style={wide
@@ -58,6 +63,35 @@ export default function IndexStrip(props){
               {p ? <span style={{fontSize:10.5,fontWeight:700,color:col,whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{p}</span> : null}
             </div>
             <div style={{fontSize:8.5,fontWeight:700,color:it.state == "live" ? c.up : c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{sub}</div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// One slim horizontal line: NIFTY 50  25,921.80  -41.50 (-0.16%) | ...
+// Scrolls sideways on a narrow phone. GIFT NIFTY says "No feed".
+function SlimStrip(props){
+  var c = useTheme().c;
+  var go = props.go;
+  return (
+    <div data-testid="index-strip" data-slim="true" style={{display:"flex",alignItems:"stretch",height:40,maxHeight:44,overflowX:"auto",overflowY:"hidden",WebkitOverflowScrolling:"touch",background:c.card,border:"1px solid "+c.border,borderRadius:6,boxSizing:"border-box",minWidth:0,flex:1,scrollbarWidth:"none"}}>
+      {props.items.map(function(it, i){
+        var has = it.value != null && it.state != "unavailable" && it.state != "loading";
+        var up = it.dir == "up", down = it.dir == "down";
+        if(it.key == "VIX"){ var tmp = up; up = down; down = tmp; }
+        var col = up ? c.up : (down ? c.down : c.text2);
+        var val = has ? (it.currency ? it.currency + " " : "") + formatTickerValue(it.value) : (it.key == "GIFT" ? "No feed" : (it.state == "loading" ? "--" : "Unavailable"));
+        var p = has ? formatTickerPct(it.chgPct) : null;
+        var pts = has ? signedNum(it.chgAbs, 2) : null;
+        var chg = p ? (pts ? pts + " (" + p + ")" : p) : null;
+        return (
+          <button key={it.key} type="button" onClick={function(){ if(it.route) go(it.route); }} title={it.label + (has ? "" : " - data unavailable")}
+            style={{display:"flex",alignItems:"center",gap:7,flex:"1 0 auto",padding:"0 12px",background:"none",border:"none",borderLeft:i ? "1px solid "+c.border : "none",cursor:it.route ? "pointer" : "default",fontFamily:"inherit",whiteSpace:"nowrap",color:c.text1,fontVariantNumeric:"tabular-nums"}}>
+            <span style={{fontSize:11,fontWeight:800,color:c.text2}}>{it.label}</span>
+            <span style={{fontSize:12.5,fontWeight:800,color:has ? c.text1 : c.text3}}>{val}</span>
+            {chg ? <span style={{fontSize:11,fontWeight:700,color:col}}>{chg}</span> : null}
           </button>
         );
       })}

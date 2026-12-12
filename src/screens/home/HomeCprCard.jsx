@@ -8,7 +8,8 @@ import { Section, Chip, num, SENT_YELLOW, TNUM } from "./HomeUi";
 // (see utils/cprLevels.js). Shows only stocks / indices with width under
 // 0.20%, narrowest first. If none are narrow today it shows the 4 narrowest
 // NIFTY 50 stocks and says so. No data -> honest unavailable line.
-// props: scan (from useScannerData), layout "list" | "table", radius, mb
+// props: scan (from useScannerData), layout "list" | "table", radius, mb,
+//        max (show at most this many rows; the footer says how many more)
 // Rules: no backtick, no triple-equals, ASCII only.
 
 var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -24,8 +25,9 @@ export default function HomeCprCard(props){
   var scan = props.scan || {state:"loading", levels:[]};
   var table = props.layout=="table";
   var wl = buildCprWatchlist(scan.levels);
-  var rows = wl.rows;
-  var src = shortDate(cprSourceDate(rows));
+  var rows = props.max ? wl.rows.slice(0, props.max) : wl.rows;
+  var more = wl.rows.length - rows.length;
+  var src = shortDate(cprSourceDate(wl.rows));
   var chip = wl.mode=="fallback" ? <Chip text="NONE NARROW TODAY" color={c.text2}/> : <Chip text="PRIOR-DAY CPR" color={c.blue}/>;
   var cols = "1.3fr 1fr 1fr 1fr 0.9fr";
 
@@ -78,7 +80,7 @@ export default function HomeCprCard(props){
     <Section title="CPR Narrow Watchlist" right={chip} radius={props.radius} mb={props.mb}>
       {body}
       <div style={{fontSize:9,color:c.text3,marginTop:4}}>
-        {"From prior-day high / low / close" + (src ? " (" + src + ")" : "") + ". Narrow = width under " + CPR_NARROW_PCT.toFixed(2) + "%."}
+        {(more > 0 ? "+" + more + " more narrow. " : "") + "From prior-day high / low / close" + (src ? " (" + src + ")" : "") + ". Narrow = width under " + CPR_NARROW_PCT.toFixed(2) + "%."}
       </div>
     </Section>
   );

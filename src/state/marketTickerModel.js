@@ -98,6 +98,7 @@ function globalItem(out, def, data, now){
   out.state = q.freshness == "DELAYED" || q.freshness == "LIVE" ? "delayed" : "lastconfirmed";
   out.route = def.route;
   if(isNum(q.chgPct)){ out.chgPct = q.chgPct; out.dir = q.chgPct > 0 ? "up" : (q.chgPct < 0 ? "down" : "neutral"); }
+  if(isNum(q.chg)) out.chgAbs = q.chg;
   return out;
 }
 

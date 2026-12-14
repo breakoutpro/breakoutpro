@@ -2,6 +2,7 @@ import React from "react";
 
 import { useTheme } from "../theme/ThemeProvider";
 import RiskTargetCalc from "./RiskTargetCalc";
+import { serverPayReady, payWithServer } from "../alerts/payClient";
 var DB = "#0A0E1A";
 var CB = "#0F1629";
 var BD = "#1E2D4A";
@@ -346,6 +347,36 @@ export function SubScreen(props) {
         setPaying(null);
         return;
       }
+      serverPayReady().then(function(ready){
+        if(ready) return serverPayment(plan);
+        legacyPayment(plan);
+      });
+    });
+  }
+
+  // Server-checked payment: Pro is granted only after the server verifies Razorpay's signature.
+  function serverPayment(plan){
+    function openCheckout(opts){
+      try{ new window.Razorpay(opts).open(); }
+      catch(e){ opts.modal.ondismiss(); setPayStatus("Could not open payment window. Try again."); }
+    }
+    payWithServer(plan.id, plan.color, openCheckout).then(function(r){
+      setPaying(null);
+      if(r.ok){
+        setPayStatus("Payment successful! Transaction ID: "+r.paymentId);
+        props.onUpgrade&&props.onUpgrade(plan);
+      } else if(r.reason=="login_needed"){
+        setPayStatus("Please log in again, then choose your plan.");
+      } else if(r.paymentId){
+        setPayStatus("Payment received (ID "+r.paymentId+") but could not be confirmed yet. Please contact support with this ID.");
+      } else if(r.reason!="dismissed"){
+        setPayStatus("Could not start the payment. Try again in a minute.");
+      }
+    });
+  }
+
+  function legacyPayment(plan){
+    (function(){
       var keyId=typeof __VITE_RAZORPAY_KEY__!=="undefined"?__VITE_RAZORPAY_KEY__:(window.__env&&window.__env.VITE_RAZORPAY_KEY);
       if(!keyId){
         setPayStatus("Razorpay key not configured. Add VITE_RAZORPAY_KEY in Vercel environment variables to enable payments.");
@@ -378,7 +409,7 @@ export function SubScreen(props) {
         setPayStatus("Could not open payment window. Try again.");
         setPaying(null);
       }
-    });
+    })();
   }
 
   return (

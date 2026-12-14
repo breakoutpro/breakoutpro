@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { searchStocks } from "../utils/searchStocks";
-import { useSmartWatch, addSmart, removeSmart, activeSmart, FREE_LIMIT } from "../hooks/useSmartWatch";
+import { useSmartWatch, addSmart, removeSmart, activeSmart, FREE_LIMIT, loadTfMap, tfOf, setSmartTf } from "../hooks/useSmartWatch";
 import { loadBotSettings, saveBotSettings, useBotLog, requestBotNotifications } from "../hooks/useMarketBackgroundRun";
 import { BOT_TIMEFRAMES } from "../alerts/candleBot";
 import UpgradeModal from "../components/UpgradeModal";
+import BotServerCard from "./smartwatch/BotServerCard";
+import { useBotServer } from "../alerts/botClient";
+import { BOT_TFS } from "../alerts/botPlan";
 
 // BreakoutPro - SmartWatchlist.jsx
 // Smart Watchlist Bot: stocks the AI Candle and Voice Alert Bot monitors in market hours.
@@ -40,7 +43,11 @@ export default function SmartWatchlist(props){
   var [settings, setSettings] = useState(loadBotSettings);
   var [modal, setModal] = useState(null);
   var [perm, setPerm] = useState(function(){ try{ return typeof Notification == "undefined" ? "unsupported" : Notification.permission; }catch(e){ return "unsupported"; } });
-  var active = activeSmart(list, props.isPrem);
+  var bot = useBotServer();
+  var serverPro = !!(bot.data && bot.data.plan && bot.data.plan.pro);
+  var pro = !!props.isPrem || serverPro;
+  var tfMap = loadTfMap();
+  var active = activeSmart(list, pro);
   var st = props.status || {};
   var hits = q ? searchStocks(q, 6) : [];
   var typed = q.trim().toUpperCase();
@@ -51,7 +58,7 @@ export default function SmartWatchlist(props){
     set("tfs", tfs);
   }
   function add(sym){
-    var r = addSmart(sym, props.isPrem);
+    var r = addSmart(sym, pro);
     if(r.ok) setQ("");
     else if(r.reason == "limit") setModal(sym);
   }
@@ -84,7 +91,7 @@ export default function SmartWatchlist(props){
       <div style={card}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
           <div style={h}>Your bot stocks</div>
-          <div style={{ fontSize:11, fontWeight:900, color:props.isPrem ? "#D4AF37" : c.text2 }}>{props.isPrem ? "PRO: unlimited" : list.length + " / " + FREE_LIMIT + " free"}</div>
+          <div style={{ fontSize:11, fontWeight:900, color:pro ? "#D4AF37" : c.text2 }}>{pro ? "PRO: unlimited" : list.length + " / " + FREE_LIMIT + " free"}</div>
         </div>
         {list.length ? list.map(function(s){
           var on = active.indexOf(s) >= 0;
@@ -92,6 +99,13 @@ export default function SmartWatchlist(props){
             <div onClick={function(){ if(props.onStock) props.onStock(s); }} style={{ flex:1, cursor:"pointer" }}>
               <div style={{ fontSize:14, fontWeight:900 }}>{s}</div>
               <div style={{ fontSize:11, color:on ? c.up : c.text3 }}>{on ? "Monitored by the bot \u2022 tap for 360 view" : "Paused: free plan watches " + FREE_LIMIT}</div>
+              {on ? <div style={{ display:"flex", gap:4, marginTop:6 }}>
+                {BOT_TFS.map(function(tf){
+                  var sel = tfOf(s, tfMap) == tf;
+                  return <button key={tf} onClick={function(e){ e.stopPropagation(); setSmartTf(s, tf); }} aria-pressed={sel}
+                    style={{ background:sel ? c.blue : "transparent", border:"1px solid " + (sel ? c.blue : c.border), borderRadius:14, padding:"3px 9px", color:sel ? "#FFFFFF" : c.text2, fontWeight:800, fontSize:11, cursor:"pointer", fontFamily:"inherit" }}>{tf}</button>;
+                })}
+              </div> : null}
             </div>
             <button onClick={function(){ removeSmart(s); }} style={{ background:"none", border:"1px solid " + c.border, borderRadius:8, padding:"6px 10px", color:c.text2, fontSize:12, cursor:"pointer", fontFamily:"inherit" }}>Remove</button>
           </div>;
@@ -106,13 +120,15 @@ export default function SmartWatchlist(props){
         {typed && /^[A-Z0-9&-]{2,20}$/.test(typed) && !hits.length ? <div onClick={function(){ add(typed); }} style={{ padding:"9px 4px", color:c.blue, fontWeight:800, cursor:"pointer" }}>+ Add {typed}</div> : null}
       </div>
 
+      <BotServerCard bot={bot} loggedIn={!!props.loggedIn} onPlans={function(){ if(props.setTab) props.setTab("sub"); }}/>
+
       <div style={card}>
         <div style={h}>Alert settings</div>
         <Toggle label="AI Alert Bot" sub="Scan real candles every minute in market hours" on={settings.enabled} onChange={function(v){ set("enabled", v); }}/>
         <Toggle label="Voice alerts" sub="Speaks the alert, e.g. NIFTY 5-minute Doji formed" on={settings.voice} onChange={function(v){ set("voice", v); }}/>
         <Toggle label="Push notifications" sub="Shows in the phone's notification bar" on={settings.push} onChange={function(v){ set("push", v); }}/>
         <Toggle label="Also watch NIFTY and BANK NIFTY" sub="Index alerts do not use your free stock slots" on={settings.indices} onChange={function(v){ set("indices", v); }}/>
-        <div style={{ fontSize:12, fontWeight:800, color:c.text2, margin:"12px 0 8px" }}>Smart timeframes</div>
+        <div style={{ fontSize:12, fontWeight:800, color:c.text2, margin:"12px 0 8px" }}>{bot.active ? "In-app scan timeframes (used only when background alerts are off)" : "In-app scan timeframes"}</div>
         <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
           {BOT_TIMEFRAMES.map(function(m){
             var on = settings.tfs.indexOf(m) >= 0;
@@ -134,7 +150,7 @@ export default function SmartWatchlist(props){
             <div style={{ width:4, borderRadius:4, background:col }}/>
             <div style={{ flex:1 }}>
               <div style={{ fontSize:13, fontWeight:800 }}>{a.text}</div>
-              <div style={{ fontSize:10, color:c.text2 }}>Candle closed {new Date(a.barTime + a.tf * 60000).toLocaleTimeString("en-IN", { hour:"2-digit", minute:"2-digit" })} &bull; alerted {new Date(a.at).toLocaleTimeString("en-IN", { hour:"2-digit", minute:"2-digit" })}</div>
+              <div style={{ fontSize:10, color:c.text2 }}>{a.server ? <span>Server alert {a.tf} &bull; {new Date(a.at).toLocaleTimeString("en-IN", { hour:"2-digit", minute:"2-digit" })}</span> : <span>Candle closed {new Date(a.barTime + a.tf * 60000).toLocaleTimeString("en-IN", { hour:"2-digit", minute:"2-digit" })} &bull; alerted {new Date(a.at).toLocaleTimeString("en-IN", { hour:"2-digit", minute:"2-digit" })}</span>}</div>
             </div>
           </div>;
         }) : <div style={{ fontSize:12, color:c.text2 }}>No alerts yet. Alerts appear here when a real candle pattern or breakout forms in market hours.</div>}
@@ -143,7 +159,7 @@ export default function SmartWatchlist(props){
       <div style={Object.assign({}, card, { background:"rgba(212,175,55,0.06)", border:"1px solid rgba(212,175,55,0.3)" })}>
         <div style={Object.assign({}, h, { color:"#D4AF37" })}>How background alerts work</div>
         <div style={{ fontSize:12, color:c.text2, lineHeight:1.6 }}>
-          The bot runs inside Breakout Pro. When you switch to Dhan, Zerodha or Angel One, it keeps scanning while your phone lets the browser run in the background, and shows alerts in the notification bar. Android may pause a background browser after a few minutes, and voice usually speaks only while Breakout Pro is on screen. Install Breakout Pro to your home screen and keep it open in the recent apps for the best result. Candles are Yahoo Finance data, a few minutes delayed. Educational only, not a trade signal.
+          With background alerts on, the Breakout Pro server checks each stock on the timeframe you picked (5m, 15m, 1H or 1D) every few minutes in market hours, and sends a phone notification even when the app is closed, for example "TCS 5m Doji near support zone". Voice speaks the alert while Breakout Pro is open. With background alerts off, the bot scans only while the app is open. Candles are Yahoo Finance data, a few minutes delayed. Educational only, not a trade signal.
         </div>
       </div>
 

@@ -1,0 +1,41 @@
+# BreakoutPro - Smart Watchlist background alerts schedule.
+# Vercel Hobby crons can run only once a day, so this free GitHub Actions schedule calls the
+# alert check every 5 minutes on weekdays during NSE hours (9:15 AM to 3:30 PM IST = 03:45 to
+# 10:00 UTC). GitHub may start a run a few minutes late when it is busy.
+# The server also checks the session itself, so a run on a market holiday does nothing.
+# Needs one repository secret: CRON_SECRET (the same value as CRON_SECRET in Vercel).
+# Optional repository variable: ALERTS_APP_URL (default https://www.breakoutpro.in).
+name: Smart alerts schedule
+
+on:
+  schedule:
+    - cron: "46-59/5 3 * * 1-5"
+    - cron: "1-59/5 4-9 * * 1-5"
+    - cron: "1 10 * * 1-5"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: smart-alerts-cron
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Run the alert check
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.ALERTS_APP_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET is not set in this repository's secrets"; exit 0; fi
+          URL="${APP_URL:-https://www.breakoutpro.in}"
+          code=$(curl -sS -o out.json -w "%{http_code}" --max-time 90 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" -H "Content-Type: application/json" \
+            "$URL/api/alerts?action=cron" || echo "000")
+          echo "HTTP $code"
+          head -c 400 out.json || true
+          echo
+          if [ "$code" != "200" ]; then exit 1; fi

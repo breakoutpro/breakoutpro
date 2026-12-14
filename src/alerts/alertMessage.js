@@ -6,6 +6,7 @@
 
 import { alertText, normLang } from "./alertLang.js";
 import { istLabel } from "./alertEngine.js";
+import { zoneText } from "./alertZones.js";
 
 export function symbolLabel(sym){
   if(sym == "BANKNIFTY") return "BANK NIFTY";
@@ -59,6 +60,8 @@ export function buildMessage(ev, lang){
   var l = normLang(lang);
   var tv = titleVars(ev, l), rs = ev.reason || {};
   var title = alertText(l, "ev." + ev.event, tv, tv.sym + " " + ev.event);
+  var zt = rs.zone ? zoneText(l, rs.zone) : "";
+  if(zt) title = title + " " + zt;
   var rv = {
     price: fmtPrice(ev.price), level: fmtPrice(rs.level), seen: fmtPrice(rs.seen),
     pct: r(Math.abs(rs.pct || 0), 2), prev: fmtPrice(rs.prevClose), th: r(rs.threshold, 2),
@@ -72,11 +75,13 @@ export function buildMessage(ev, lang){
   };
   var reason = alertText(l, reasonKey(ev), rv);
   if(ev.event == "price_up_volume" || ev.event == "price_down_volume") reason = reason + " " + alertText(l, "rs.move", rv);
+  if(zt) reason = reason + " (" + zt + ")";
   var fresh = freshLabel(l, ev.freshness);
   var timeLabel = ev.eventTime ? istLabel(ev.eventTime) : "";
   var src = ev.freshness && ev.freshness.source == "yahoo" ? "Yahoo Finance" : "";
   var body = reason + " " + fmtPrice(ev.price) + " | " + (ev.timeframe || "") + " | " + fresh + (src ? " | " + src : "") + (timeLabel ? " | " + timeLabel : "");
   var voice = alertText(l, "vo." + ev.event, tv, title);
+  if(rs.zone) voice = voice + " " + zoneText(l, rs.zone, true) + ".";
   return {
     title: title, reason: reason, body: body, voice: voice,
     directionLabel: alertText(l, directionKey(ev.direction)),

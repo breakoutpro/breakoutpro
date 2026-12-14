@@ -479,7 +479,7 @@ function AppInner() {
         {tab=="marketclose" ? <MarketCloseSummary setTab={setTab} onBack={function(){setTab("home");}} /> : null}
         {tab=="search"      ? <SearchScreen onBack={function(){setTab("home");}} onSelect={function(s){setSelectedStock(s);open360(s);}} /> : null}
         {tab=="stock360"    ? <StockIntel360 stock={stock360} onBack={function(){setTab(stock360Back || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
-        {tab=="smartwatch"  ? <SmartWatchlist isPrem={isPrem || isAdmin} status={botStatus} setTab={setTab} onStock={open360} onBack={function(){setTab("more");}}/> : null}
+        {tab=="smartwatch"  ? <SmartWatchlist isPrem={isPrem || isAdmin} loggedIn={!!user} status={botStatus} setTab={setTab} onStock={open360} onBack={function(){setTab("more");}}/> : null}
         {tab=="stockprofile"? <StockProfile stock={selectedStock} onBack={function(){setTab("search");}} setTab={setTab}/> : null}
         {tab=="signals"     ? <SignalsPage setTab={setTab} onBack={function(){setTab("home");}} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
         {tab=="optsell"     ? <OptSellAcademy setTab={setTab} onBack={function(){setTab("learn");}}/> : null}

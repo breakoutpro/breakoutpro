@@ -77,3 +77,42 @@ would touch unrelated work.
   are text notifications.
 * iOS Web Push works only for a PWA added to the Home Screen (iOS 16.4+).
 * A push-service rotation that happens while the app is never opened is only re-registered on the next open.
+
+## Smart Watchlist background alerts (server bot)
+
+The Smart Watchlist screen now has a "Background alerts" card. Once it is on, the server checks each
+watchlist stock on the timeframe picked for it (5m, 15m, 1H or 1D) and sends a phone notification even
+when the app is closed, e.g. "TCS 5m Doji (indecision) near support zone 3842.50". While the app is
+open it also speaks the alert. "Only important alerts" (on by default) sends candle patterns only when
+they form near a support or resistance zone (swing highs/lows and the previous session's high/low).
+
+Plan limit is checked on the server: free = 2 stocks, Pro = up to 25. NIFTY and BANK NIFTY (5m) do
+not use free slots. The owner's admin login gets Pro automatically. A paid Pro plan is granted only
+after the server checks Razorpay's payment signature.
+
+### Schedule (needed for alerts when the app is closed)
+
+Vercel Hobby crons run only once a day, so `.github/workflows/smart-alerts-cron.yml` calls
+`/api/alerts?action=cron` every 5 minutes on weekdays from 9:16 AM to 3:31 PM IST. It is free for a
+public repository; GitHub can start a run a few minutes late. Add one repository secret `CRON_SECRET`
+(same value as Vercel) and optionally a repository variable `ALERTS_APP_URL`
+(default `https://www.breakoutpro.in`). A more punctual alternative is a free external cron service
+calling the same URL with the header `Authorization: Bearer <CRON_SECRET>`.
+
+### Optional: Pro payments checked on the server (Razorpay)
+
+Add `RAZORPAY_KEY_ID` (rzp_live_... or rzp_test_...) and `RAZORPAY_KEY_SECRET` in Vercel. When both are
+set, the subscription screen creates the order on the server and Pro is unlocked only after the
+signature check. Without them the screen keeps its old behaviour. Razorpay charges a fee per payment
+(see razorpay.com/pricing).
+
+### Optional: WhatsApp alerts (Meta WhatsApp Cloud API)
+
+Needs a Meta Business account, a WhatsApp business phone number and two approved message templates:
+- an alert template (category Utility) with body variables {{1}} = title and {{2}} = details, and
+- an authentication template (one-time code with a copy-code button) for linking a number.
+Then add in Vercel: `WHATSAPP_TOKEN` (permanent system-user token), `WHATSAPP_PHONE_NUMBER_ID`,
+`WHATSAPP_ALERT_TEMPLATE`, `WHATSAPP_OTP_TEMPLATE`, and optionally `WHATSAPP_TEMPLATE_LANG` (default en),
+`WHATSAPP_DAILY_CAP` (per user per day, default 40) and `WHATSAPP_FREE=1` (let free users link too;
+default Pro only). Meta charges per template message; in India utility and authentication messages
+are about Rs 0.115 each (2026 rates), so 20 alerts a day for one user is roughly Rs 70 a month.

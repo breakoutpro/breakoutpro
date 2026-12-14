@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { sessionAt } from "../alerts/alertEngine.js";
 import { toBars, aggregate, detectSignals, signalText, eventKey, isFresh, BOT_TIMEFRAMES } from "../alerts/candleBot.js";
 import { loadSmartWatch, activeSmart } from "./useSmartWatch.js";
+import { callAlerts, getDevice } from "../alerts/alertsClient.js";
 
 // BreakoutPro - useMarketBackgroundRun.js
 // AI Candlestick and Voice Alert Bot (client side).
@@ -20,6 +21,33 @@ var LOG_KEY = "bp_bot_log";
 var SEEN_KEY = "bp_bot_seen";
 var EVT = "bp_bot_event";
 var POLL_MS = 60000;
+var SRV_SEEN_KEY = "bp_bot_srv_seen";
+
+// Server mode: once background alerts are switched on (bp_bot_server = 1 and this browser has a
+// device credential), the SERVER finds the patterns on a schedule and sends phone notifications
+// even when the app is closed. While the app is open this hook only reads the server's new alerts,
+// adds them to the log and speaks them, so the same candle is never detected twice.
+function serverOn(){ try{ return localStorage.getItem("bp_bot_server") == "1" && !!getDevice(); }catch(e){ return false; } }
+function serverTick(settings){
+  return callAlerts("get", {}).then(function(res){
+    if(!res.ok) return null;
+    var last = 0; try{ last = Number(localStorage.getItem(SRV_SEEN_KEY) || 0); }catch(e){}
+    var hist = (res.json.history || []).filter(function(h){ return h && h.bot && h.at > last; });
+    var first = !last;
+    var maxAt = last;
+    hist.slice().reverse().forEach(function(h){
+      if(h.at > maxAt) maxAt = h.at;
+      if(first) return;                 // first read after switching on: do not replay old alerts
+      var text = h.title || h.voice || (h.symbol + " alert");
+      pushLog({ sym:h.symbol, tf:h.timeframe || "", id:h.event, direction:h.direction, text:text, zone:h.zone || null, at:h.at, server:true });
+      if(settings.push && !res.json.subscriptions) notify("Breakout Pro Alert", text, h.symbol);
+      if(settings.voice) speak(h.voice || text);
+    });
+    if(first && !maxAt) maxAt = Date.now();
+    try{ localStorage.setItem(SRV_SEEN_KEY, String(maxAt)); }catch(e){}
+    return res.json;
+  }, function(){ return null; });
+}
 
 var DEFAULTS = { enabled:true, voice:true, push:true, indices:true, tfs:BOT_TIMEFRAMES.slice() };
 
@@ -150,6 +178,12 @@ export function useMarketBackgroundRun(isPro, active){
         return;
       }
       busy = true;
+      if(serverOn()){
+        serverTick(settings).then(function(j){
+          setStatus({ running:!!j, server:true, session:session, lastScan:Date.now(), symbols:syms, enabled:true });
+        }).catch(function(){}).then(function(){ busy = false; });
+        return;
+      }
       var seen = loadSeen();
       var chain = Promise.resolve([]);
       syms.forEach(function(sym){

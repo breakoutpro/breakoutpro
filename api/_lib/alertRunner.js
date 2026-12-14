@@ -5,7 +5,10 @@
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import crypto from "crypto";
-import { evaluateAll, sessionAt } from "../../src/alerts/alertEngine.js";
+import { evaluateAll, sessionAt, prepareFrame } from "../../src/alerts/alertEngine.js";
+import { botRules, isBotRuleId, planActive } from "../../src/alerts/botPlan.js";
+import { nearZone } from "../../src/alerts/alertZones.js";
+import { waConfig, sendAlertWa } from "./whatsapp.js";
 import { allowedSymbols } from "../../src/alerts/alertRules.js";
 import { buildMessage } from "../../src/alerts/alertMessage.js";
 import { framesNeeded } from "./alertData.js";
@@ -26,9 +29,32 @@ export function ruleMonitorable(rule, doc){
   if(rule.symbol == "BANKNIFTY") return ind.BANKNIFTY == true;
   return false;
 }
-export function monitorableRules(doc){
+// The user's own rules on watchlist symbols, plus the Smart Watchlist Bot's rules (plan-capped).
+export function monitorableRules(doc, now){
   var rules = (doc && doc.rules) || [];
-  return rules.filter(function(r){ return r && r.enabled != false && ruleMonitorable(r, doc); });
+  var own = rules.filter(function(r){ return r && r.enabled != false && ruleMonitorable(r, doc); });
+  return own.concat(botRules(doc, now != null ? now : Date.now()));
+}
+
+// Where the pattern formed: support / resistance zone of the rule's own timeframe, or null.
+export function zoneFor(ev, snaps, now){
+  if(!ev || ev.event != "candle") return null;
+  var snap = snaps && snaps[ev.symbol];
+  var fr = snap && snap.frames ? snap.frames[ev.timeframe] : null;
+  if(!fr) return null;
+  var p = prepareFrame(ev.timeframe, fr, now);
+  if(!p.ok) return null;
+  return nearZone(p.bars, ev.timeframe != "1D");
+}
+
+var IST_MS = 19800000;
+function istDay(now){ return Math.floor((now + IST_MS) / 86400000); }
+
+// WhatsApp goes only to a verified number, only when switched on, and only within the plan rules.
+export function waEligible(doc, cfg, now){
+  var wa = doc && doc.whatsapp;
+  if(!cfg || !cfg.ok || !wa || !wa.verified || wa.on == false || !wa.phone) return false;
+  return cfg.freeAllowed || planActive(doc.plan, now);
 }
 
 function pushPayload(ev, msg, lang, id){
@@ -44,7 +70,7 @@ export async function runAll(store, opts){
   var now = opts.now != null ? opts.now : Date.now();
   var fetchSnaps = opts.fetchSnapshots || defaultFetch;
   var send = opts.sendPush || defaultSend;
-  var summary = { ok:true, session:sessionAt(now), owners:0, evaluated:0, events:0, sent:0, failed:0, removedSubs:0, suppressed:0, skipped:null, at:now };
+  var summary = { ok:true, session:sessionAt(now), owners:0, evaluated:0, events:0, sent:0, failed:0, removedSubs:0, suppressed:0, waSent:0, filtered:0, skipped:null, at:now };
 
   var owners = await S.listOwners(store);
   owners = owners.slice(0, RUN_LIMITS.MAX_OWNERS);
@@ -56,7 +82,7 @@ export async function runAll(store, opts){
   if(open){
     var union = {};
     owners.forEach(function(o){
-      var need = framesNeeded(monitorableRules(docs[o]));
+      var need = framesNeeded(monitorableRules(docs[o], now));
       Object.keys(need).forEach(function(sym){
         var l = union[sym] || (union[sym] = []);
         need[sym].forEach(function(tf){ if(l.indexOf(tf) < 0) l.push(tf); });
@@ -71,6 +97,7 @@ export async function runAll(store, opts){
       var r = await runOwner(store, o, docs[o], snaps, open, now, send, opts);
       summary.owners++; summary.evaluated += r.evaluated; summary.events += r.events;
       summary.sent += r.sent; summary.failed += r.failed; summary.removedSubs += r.removedSubs; summary.suppressed += r.suppressed;
+      summary.waSent += r.waSent || 0; summary.filtered += r.filtered || 0;
     }catch(e){ summary.failed++; }
   }
   await store.set(S.KEYS.lastRun, JSON.stringify({ at:now, session:summary.session, owners:summary.owners, events:summary.events, sent:summary.sent, failed:summary.failed }));
@@ -82,13 +109,14 @@ export async function runOwner(store, owner, doc, snaps, open, now, send, opts){
   var st = await S.getState(store, owner);
   st.rs = st.rs || {}; st.history = st.history || []; st.status = st.status || {}; st.outbox = st.outbox || [];
   var lang = doc.lang || "en";
-  var rules = monitorableRules(doc);
+  var rules = monitorableRules(doc, now);
   var fresh = [];
+  var bot = doc.bot || {};
 
   // A rule edited or re-enabled (rev changed) starts from clean state; deleted rules are pruned.
   st.rev = st.rev || {};
   var liveIds = {};
-  (doc.rules || []).forEach(function(r){
+  (doc.rules || []).concat(botRules(doc, now)).forEach(function(r){
     if(!r) return;
     liveIds[r.id] = 1;
     if(st.rev[r.id] != (r.rev || 0)){ delete st.rs[r.id]; st.rev[r.id] = r.rev || 0; }
@@ -117,6 +145,10 @@ export async function runOwner(store, owner, doc, snaps, open, now, send, opts){
     ev.events.forEach(function(e){
       if(seen[e.key]){ st.suppressed = (st.suppressed || 0) + 1; out.suppressed++; return; }
       seen[e.key] = 1;
+      var z = zoneFor(e, snaps, now);
+      if(z) e.reason = Object.assign({}, e.reason || {}, { zone:z });
+      // "Only important alerts": a bot candle pattern counts only when it formed on a zone.
+      if(isBotRuleId(e.ruleId) && e.event == "candle" && bot.onlyNearZones != false && !z){ st.filtered = (st.filtered || 0) + 1; out.filtered = (out.filtered || 0) + 1; return; }
       fresh.push(e);
     });
   } else if(!open){
@@ -127,6 +159,10 @@ export async function runOwner(store, owner, doc, snaps, open, now, send, opts){
   var dead = await S.getDead(store, owner);
   var live = subs.filter(function(s){ return dead.indexOf(s.id) < 0; });
   var pushed = 0;
+  var wcfg = waConfig(opts.env);
+  var waOk = waEligible(doc, wcfg, now);
+  var today = istDay(now);
+  if(!st.wa || st.wa.day != today) st.wa = { day:today, n:0 };
 
   // retries from earlier transient failures
   var keep = [];
@@ -148,6 +184,7 @@ export async function runOwner(store, owner, doc, snaps, open, now, send, opts){
     var msg = buildMessage(e2, lang);
     var entry = { id:id, key:e2.key, at:now, ruleId:e2.ruleId, symbol:e2.symbol, event:e2.event, direction:e2.direction, basis:e2.basis,
       price:e2.price, timeframe:e2.timeframe, eventTime:e2.eventTime, freshness:e2.freshness, reason:e2.reason, pattern:(e2.reason && e2.reason.pattern) || null,
+      zone:(e2.reason && e2.reason.zone) || null, bot:isBotRuleId(e2.ruleId), title:msg.title, voice:msg.voice,
       delivery:{ sent:0, failed:0, subs:live.length } };
     out.events++;
     if(live.length && pushed < RUN_LIMITS.MAX_PUSH_PER_RUN){
@@ -163,6 +200,14 @@ export async function runOwner(store, owner, doc, snaps, open, now, send, opts){
         }
       }
     } else if(live.length) entry.delivery.skipped = true;
+    if(waOk){
+      if(st.wa.n < wcfg.dailyCap){
+        st.wa.n++;
+        var wr = await (opts.sendWhatsApp || sendAlertWa)(wcfg, doc.whatsapp.phone, msg.title, msg.body, opts.fetchImpl);
+        entry.delivery.wa = wr.ok ? "sent" : ("failed_" + (wr.code || "error"));
+        if(wr.ok) out.waSent = (out.waSent || 0) + 1; else out.waFailed = (out.waFailed || 0) + 1;
+      } else entry.delivery.wa = "daily_cap";
+    }
     st.history.unshift(entry);
   }
   while(st.history.length > S.MAX_HISTORY) st.history.pop();

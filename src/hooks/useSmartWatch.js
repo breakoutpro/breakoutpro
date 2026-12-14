@@ -65,3 +65,31 @@ export function useSmartWatch(){
   }, []);
   return list;
 }
+
+// ---- One timeframe per stock (server bot) ------------------------------------------------
+// Kept in its own key so the saved stock list format never changes. Values: 5m | 15m | 1H | 1D.
+var TF_KEY = "bp_smart_tf";
+var TF_OK = ["5m", "15m", "1H", "1D"];
+
+export function loadTfMap(){
+  try{
+    var o = JSON.parse(localStorage.getItem(TF_KEY) || "{}");
+    return o && typeof o == "object" && !Array.isArray(o) ? o : {};
+  }catch(e){ return {}; }
+}
+export function tfOf(sym, map){
+  var m = map || loadTfMap();
+  return TF_OK.indexOf(m[sym]) >= 0 ? m[sym] : "5m";
+}
+export function setSmartTf(sym, tf){
+  if(TF_OK.indexOf(tf) < 0) return;
+  var m = loadTfMap();
+  m[sym] = tf;
+  try{ localStorage.setItem(TF_KEY, JSON.stringify(m)); }catch(e){}
+  try{ window.dispatchEvent(new CustomEvent(EVT, { detail:loadSmartWatch() })); }catch(e){}
+}
+// [{ sym, tf }] for the server, in list order.
+export function smartItems(list, map){
+  var m = map || loadTfMap();
+  return (list || []).map(function(s){ return { sym:s, tf:tfOf(s, m) }; });
+}

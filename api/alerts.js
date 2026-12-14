@@ -19,6 +19,9 @@ import { fetchSnapshots, framesNeeded } from "./_lib/alertData.js";
 import { validateRuleInput, cleanWatchlist, MAX_RULES } from "../src/alerts/alertRules.js";
 import { evaluateAll, sessionAt } from "../src/alerts/alertEngine.js";
 import { normLang, alertText } from "../src/alerts/alertLang.js";
+import { handleBot, BOT_ACTIONS, publicBot, grantAdmin } from "./_lib/botActions.js";
+import { payConfig } from "./_lib/payments.js";
+import { waConfig } from "./_lib/whatsapp.js";
 
 var MAX_BODY = 40000;
 var CHECK_NOW_GAP_MS = 20000;
@@ -69,13 +72,14 @@ export async function handleAlerts(input, deps){
     if(store){ try{ var raw = await store.get(S.KEYS.lastRun); if(raw) last = JSON.parse(raw); }catch(e){ last = null; } }
     return out(200, { ok:true, storage: !!store, push: vapid.ok, vapidPublicKey: vapid.ok ? vapid.publicKey : null,
       enrollOpen: !!(env.SESSION_SECRET || env.BETA_CODES), cron: !!(env.CRON_SECRET && env.CRON_SECRET.length >= 16),
-      lastRun: last ? { at:last.at, session:last.session } : null, session: sessionAt(now) });
+      lastRun: last ? { at:last.at, session:last.session } : null, session: sessionAt(now),
+      pay: payConfig(env).ok, whatsapp: waConfig(env).ok });
   }
 
   if(action == "cron"){
     if(!A.cronAuthorized({ headers:headers }, env)) return fail(401, "unauthorized");
     if(!store) return fail(503, "storage_not_configured");
-    var sum = await runAll(store, { now:now, env:env, fetchImpl:deps.fetchImpl, sendPush:deps.sendPush, fetchSnapshots:deps.fetchSnapshots });
+    var sum = await runAll(store, { now:now, env:env, fetchImpl:deps.fetchImpl, sendPush:deps.sendPush, fetchSnapshots:deps.fetchSnapshots, sendWhatsApp:deps.sendWhatsApp });
     return out(200, { ok:true, summary:sum });
   }
 
@@ -89,6 +93,10 @@ export async function handleAlerts(input, deps){
     await S.enroll(store, owner, now);
     var doc0 = S.emptyDoc(normLang(body.lang));
     doc0.updatedAt = now;
+    if(auth.via == "session"){
+      var sp = A.verifySession(body.token, env.SESSION_SECRET || "", now);
+      if(sp && sp.role == "admin") grantAdmin(doc0, now);       // the owner's own admin login gets Pro
+    }
     await S.putDoc(store, owner, doc0);
     return out(200, { ok:true, secret:secret });
   }
@@ -102,9 +110,10 @@ export async function handleAlerts(input, deps){
     var subs = await S.getSubs(store, me);
     var dead = await S.getDead(store, me);
     var last2 = null; try{ var r2 = await store.get(S.KEYS.lastRun); if(r2) last2 = JSON.parse(r2); }catch(e){}
-    return out(200, { ok:true, doc:doc, status:st.status || {}, history:(st.history || []).map(function(h){ var c = Object.assign({}, h); delete c.key; return c; }),
+    var docOut = Object.assign({}, doc); delete docOut.whatsapp;      // the number is shown masked in whatsapp.phone
+    return out(200, Object.assign({ ok:true, doc:docOut, status:st.status || {}, history:(st.history || []).map(function(h){ var c = Object.assign({}, h); delete c.key; return c; }),
       suppressed:st.suppressed || 0, lastRun:st.lastRun || null, serverLastRun:last2 ? { at:last2.at, session:last2.session } : null,
-      subscriptions:subs.filter(function(s){ return dead.indexOf(s.id) < 0; }).length, push:vapid.ok, session:sessionAt(now) });
+      subscriptions:subs.filter(function(s){ return dead.indexOf(s.id) < 0; }).length, push:vapid.ok, session:sessionAt(now) }, publicBot(doc, env, now)));
   }
 
   if(action == "saveSettings"){
@@ -200,7 +209,7 @@ export async function handleAlerts(input, deps){
     if(st2.lastRun && now - st2.lastRun.at < CHECK_NOW_GAP_MS) return fail(429, "too_soon");
     var d4 = await S.getDoc(store, me);
     var open = sessionAt(now) == "OPEN" || sessionAt(now) == "POST_CLOSE";
-    var need = framesNeeded(monitorableRules(d4));
+    var need = framesNeeded(monitorableRules(d4, now));
     var snaps = (open && Object.keys(need).length) ? await (deps.fetchSnapshots || fetchSnapshots)(need, { now:now, fetchImpl:deps.fetchImpl }) : {};
     var res = await runOwner(store, me, d4, snaps, open, now, deps.sendPush || sendPush, { env:env, fetchImpl:deps.fetchImpl });
     return out(200, { ok:true, result:res, session:sessionAt(now) });
@@ -216,6 +225,11 @@ export async function handleAlerts(input, deps){
   if(action == "unenroll"){
     await S.removeOwner(store, me);
     return out(200, { ok:true });
+  }
+
+  if(BOT_ACTIONS.indexOf(action) >= 0){
+    var br = await handleBot(action, { store:store, me:me, body:body, env:env, now:now, fetchImpl:deps.fetchImpl });
+    if(br) return br;
   }
 
   return fail(400, "unsupported_action");

@@ -26,14 +26,18 @@
 // this sandbox to confirm them. Re-check against https://dhanhq.co/docs/v2/
 // before relying on this in production, same caveat as api/providers/angelone.js.
 
+import { getDhanToken, refreshDhanToken, canAutoRefresh } from "../dhanToken.js";
+
 var DHAN_BASE = "https://api.dhan.co/v2";
 var REQUEST_TIMEOUT_MS = 8000;
 
-function headers(){
+// The access token now comes from api/_lib/dhanToken.js: the shared auto-renewed token when that
+// is set up, otherwise DHAN_ACCESS_TOKEN exactly as before.
+function headers(token){
   return {
     "Content-Type": "application/json",
     "Accept": "application/json",
-    "access-token": process.env.DHAN_ACCESS_TOKEN || "",
+    "access-token": token || "",
     "client-id": process.env.DHAN_CLIENT_ID || ""
   };
 }
@@ -57,12 +61,28 @@ var SEC = {
 // report each one honestly instead of treating every failure the same way.
 // A hard timeout (REQUEST_TIMEOUT_MS) stops a hung Dhan request from
 // hanging the whole Vercel function past its own execution limit.
-function postJSON(path, body){
+// postJSON: one Dhan call with the current token. If Dhan says the token is invalid and
+// auto-renew is set up, get a fresh token (shared, throttled) and try exactly once more.
+async function postJSON(path, body){
+  var tok = await getDhanToken().catch(function(){ return { token: process.env.DHAN_ACCESS_TOKEN || "", source:"env" }; });
+  var result = await postOnce(path, body, tok.token);
+  var err = classifyDhanError(result);
+  if(err && (err.code == "invalid_access_token" || err.code == "expired_token") && canAutoRefresh()){
+    var rf = await refreshDhanToken({ force:true, failedToken: tok.token }).catch(function(){ return { ok:false }; });
+    if(rf && rf.ok){
+      var tok2 = await getDhanToken({ fresh:true }).catch(function(){ return null; });
+      if(tok2 && tok2.token && tok2.token != tok.token) result = await postOnce(path, body, tok2.token);
+    }
+  }
+  return result;
+}
+
+function postOnce(path, body, token){
   var controller = (typeof AbortController!=="undefined") ? new AbortController() : null;
   var timer = controller ? setTimeout(function(){ controller.abort(); }, REQUEST_TIMEOUT_MS) : null;
   return fetch(DHAN_BASE + path, {
     method:"POST",
-    headers:headers(),
+    headers:headers(token),
     body:JSON.stringify(body),
     signal: controller ? controller.signal : undefined
   }).then(function(r){

@@ -1,6 +1,11 @@
 {
   "rewrites": [
     { "source": "/api/yahoo", "destination": "/api/market?action=yahoo" },
-    { "source": "/api/history", "destination": "/api/market?action=history" }
+    { "source": "/api/history", "destination": "/api/market?action=history" },
+    { "source": "/api/dhan-token", "destination": "/api/market?action=dhanToken" },
+    { "source": "/api/dhan-token-refresh", "destination": "/api/market?action=dhanTokenRefresh" }
+  ],
+  "crons": [
+    { "path": "/api/dhan-token-refresh", "schedule": "30 1 * * *" }
   ]
 }

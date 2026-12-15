@@ -17,12 +17,6 @@ export var INDEX_STRIP = [
 
 export var MOOD = { label:"Bullish", score:74, fg:78, fgLabel:"Greed" };
 
-export var FIIDII = [
-  {name:"FII",  val:"+2,340", up:true,  note:"Cash market (Cr)"},
-  {name:"DII",  val:"-890",   up:false, note:"Cash market (Cr)"},
-  {name:"FII F&O", val:"+1,120", up:true, note:"Index futures (Cr)"},
-];
-
 export var GLOBAL = [
   {name:"Dow Jones", val:"38,654", chg:"+0.82%", up:true},
   {name:"Nasdaq",    val:"16,234", chg:"+1.24%", up:true},
@@ -107,40 +101,3 @@ export var VIX_DETAIL = {
   ]
 };
 
-// FII / DII full activity: where they bought / sold.
-export var FLOW_DETAIL = {
-  fii:{
-    net:"+2,340", up:true,
-    bought:[
-      {sym:"HDFCBANK",val:"+820 Cr"},
-      {sym:"RELIANCE",val:"+640 Cr"},
-      {sym:"ICICIBANK",val:"+510 Cr"},
-      {sym:"LT",val:"+370 Cr"}
-    ],
-    sold:[
-      {sym:"INFY",val:"-410 Cr"},
-      {sym:"TCS",val:"-290 Cr"},
-      {sym:"WIPRO",val:"-180 Cr"}
-    ]
-  },
-  dii:{
-    net:"-890", up:false,
-    bought:[
-      {sym:"SBIN",val:"+340 Cr"},
-      {sym:"ITC",val:"+220 Cr"},
-      {sym:"NTPC",val:"+160 Cr"}
-    ],
-    sold:[
-      {sym:"HDFCBANK",val:"-520 Cr"},
-      {sym:"RELIANCE",val:"-410 Cr"},
-      {sym:"BHARTIARTL",val:"-260 Cr"}
-    ]
-  },
-  sectorRotation:[
-    {sector:"Banking",flow:"Inflow",up:true},
-    {sector:"IT",flow:"Outflow",up:false},
-    {sector:"Energy",flow:"Inflow",up:true},
-    {sector:"FMCG",flow:"Outflow",up:false},
-    {sector:"Auto",flow:"Inflow",up:true}
-  ]
-};

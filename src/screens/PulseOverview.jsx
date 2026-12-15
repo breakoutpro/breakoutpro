@@ -1,4 +1,5 @@
-import { INDICES, GAINERS, LOSERS, ACTIVE, SECTORS, LEVELS, OPTIONS, FIIDII, AI_CONCLUSION } from "./PulseData";
+import { INDICES, GAINERS, LOSERS, ACTIVE, SECTORS, LEVELS, OPTIONS, AI_CONCLUSION } from "./PulseData";
+import FiiDiiCard from "../components/FiiDiiCard";
 
 import { useTheme } from "../theme/ThemeProvider";
 var CB="#0B1224",BD="#1B2A4D";
@@ -123,16 +124,7 @@ export default function PulseOverview(){
 
       {/* FII/DII + OPTIONS */}
       <SecTitle>FII / DII and Options</SecTitle>
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:8}}>
-        {FIIDII.map(function(f){
-          return (
-            <div key={f.label} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:"12px",textAlign:"center"}}>
-              <div style={{fontSize:12,color:T2,marginBottom:4}}>{f.label}</div>
-              <div style={{fontSize:16,fontWeight:800,color:f.up?G2:R}}>{f.val}</div>
-            </div>
-          );
-        })}
-      </div>
+      <div style={{marginBottom:8}}><FiiDiiCard/></div>
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:16}}>
         {OPTIONS.map(function(o){
           return (

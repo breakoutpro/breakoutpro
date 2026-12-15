@@ -37,7 +37,7 @@ export function getSessionMeta(session, c){
 // these; never render a number without a status next to it.
 var FRESHNESS_META = {
   LIVE:        { text:"LIVE",        color:MT.BLUE },
-  DELAYED:     { text:"DELAYED",     color:MT.BLUE },
+  DELAYED:     { text:"UPDATED",     color:MT.BLUE },
   STALE:       { text:"STALE",       color:MT.WARN },
   PARTIAL:     { text:"PARTIAL",     color:MT.BLUE },
   DEMO:        { text:"DEMO DATA",   color:MT.WARN },

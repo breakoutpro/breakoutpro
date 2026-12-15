@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { createChart, CandlestickSeries, HistogramSeries, CrosshairMode, LineStyle } from "lightweight-charts";
+import { createChart, CandlestickSeries, HistogramSeries, LineSeries, CrosshairMode, LineStyle } from "lightweight-charts";
 import { useTheme } from "../theme/ThemeProvider";
 import { getMarketStatus } from "../utils/marketStatus";
-import { PRO_TIMEFRAMES, INTRADAY_TF, previousDayLevels, swingLevels, volumeProfile, fromRows } from "../market/proChartModel";
+import { PRO_TIMEFRAMES, INTRADAY_TF, previousDayLevels, swingLevels, volumeProfile, fromRows, emaSeries, vwapSeries, rsiSeries, INDICATORS } from "../market/proChartModel";
 
 // BreakoutPro - components/ProChart.jsx
 // Interactive Pro candlestick chart (TradingView Lightweight Charts) for Stock 360 and Scalper.
@@ -10,7 +10,9 @@ import { PRO_TIMEFRAMES, INTRADAY_TF, previousDayLevels, swingLevels, volumeProf
 //   Volume bars, horizontal volume profile (POC highlighted), live LTP price tag,
 //   support / resistance lines (previous day high / low + swing levels), touch crosshair
 //   with an OHLC + volume read-out.
-// Candles: /api/market?action=procandles (Dhan intraday / historical, Yahoo as backup).
+//   Indicator toggles: 20 EMA, 50 EMA, VWAP (intraday, resets each IST day, needs volume) and
+//   RSI 14 in its own pane under the price. All computed from the candles on screen.
+// Candles: /api/market?action=procandles (Dhan intraday / historical, a backup feed otherwise).
 // Intraday timeframes refresh every 20 s while the NSE session is open.
 // props: symbol, tf (start timeframe), height, levels ([{ price, label, color }] extra lines,
 //        e.g. CPR from Scalper), onTf(tf)
@@ -19,6 +21,12 @@ import { PRO_TIMEFRAMES, INTRADAY_TF, previousDayLevels, swingLevels, volumeProf
 var IST = 19800;
 var POLL_MS = 20000;
 var TF_KEY = "bp_prochart_tf";
+var IND_KEY = "bp_prochart_ind";
+
+function loadInd(){
+  try{ var o = JSON.parse(localStorage.getItem(IND_KEY) || "null"); if(o && typeof o == "object") return o; }catch(e){}
+  return { ema20:true };
+}
 
 function fmt(n){
   if(n == null || !isFinite(n)) return "--";
@@ -30,6 +38,12 @@ function fmtVol(v){
   if(v >= 1e5) return (v / 1e5).toFixed(2) + " L";
   if(v >= 1e3) return (v / 1e3).toFixed(1) + " K";
   return String(Math.round(v));
+}
+
+function clockIst(ms){
+  var d = new Date(ms + IST * 1000);
+  var h = d.getUTCHours(), m = d.getUTCMinutes();
+  return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
 }
 
 function loadTf(fallback){
@@ -44,8 +58,9 @@ export default function ProChart(props){
   var [state, setState] = useState({ loading:true, error:null, source:null, isIndex:false, built:null });
   var [legend, setLegend] = useState(null);
   var [showProfile, setShowProfile] = useState(true);
+  var [ind, setInd] = useState(loadInd);
   var boxRef = useRef(null), canvasRef = useRef(null);
-  var ref = useRef({ chart:null, candle:null, vol:null, lines:[], data:[], profileOn:true });
+  var ref = useRef({ chart:null, candle:null, vol:null, lines:[], data:[], profileOn:true, ind:loadInd(), isSeries:{}, rsiGuides:[] });
   var height = props.height || 380;
 
   function setTf(t){
@@ -95,6 +110,7 @@ export default function ProChart(props){
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(drawProfile);
       chart.remove();
       ref.current.chart = null; ref.current.candle = null; ref.current.vol = null; ref.current.lines = [];
+      ref.current.isSeries = {}; ref.current.rsiGuides = [];
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.scheme, height]);
@@ -156,6 +172,37 @@ export default function ProChart(props){
     (props.levels || []).forEach(function(l){ add(l.price, l.label || "", l.color || c.blue, LineStyle.Dotted); });
   }
 
+  // Indicator lines. Overlays share the price scale; RSI gets its own pane (index 1).
+  function drawIndicators(data){
+    var r = ref.current;
+    if(!r.chart) return;
+    var on = r.ind || {};
+    INDICATORS.forEach(function(it){
+      var want = !!on[it.key] && data.length > 0;
+      var s = r.isSeries[it.key];
+      if(!want){
+        if(s){ try{ r.chart.removeSeries(s); }catch(e){} r.isSeries[it.key] = null; }
+        if(it.key == "rsi"){ r.rsiGuides = []; try{ if(r.chart.panes().length > 1) r.chart.removePane(1); }catch(e){} }
+        return;
+      }
+      var pts;
+      if(it.key == "ema20") pts = emaSeries(data, 20);
+      else if(it.key == "ema50") pts = emaSeries(data, 50);
+      else if(it.key == "vwap") pts = INTRADAY_TF[tf] ? vwapSeries(data) : [];
+      else pts = rsiSeries(data, 14);
+      if(!s){
+        var opts = { color:it.color, lineWidth:it.key == "rsi" ? 1 : 2, lastValueVisible:false, priceLineVisible:false, crosshairMarkerVisible:false, title:it.label };
+        s = it.key == "rsi" ? r.chart.addSeries(LineSeries, opts, 1) : r.chart.addSeries(LineSeries, opts);
+        r.isSeries[it.key] = s;
+        if(it.key == "rsi"){
+          try{ r.chart.panes()[1].setHeight(Math.round(height * 0.24)); }catch(e){}
+          r.rsiGuides = [70, 30].map(function(lv){ return s.createPriceLine({ price:lv, color:c.text3, lineWidth:1, lineStyle:LineStyle.Dashed, axisLabelVisible:true, title:"" }); });
+        }
+      }
+      s.setData(pts.map(function(p){ return { time:p.t + IST, value:Math.round(p.v * 100) / 100 }; }));
+    });
+  }
+
   function apply(data, fresh){
     var r = ref.current;
     if(!r.candle) return;
@@ -173,6 +220,7 @@ export default function ProChart(props){
       }
     }
     r.data = data;
+    drawIndicators(data);
     drawLevels(data);
     drawProfile();
   }
@@ -194,7 +242,7 @@ export default function ProChart(props){
           var data = fromRows(d.candles);
           apply(data, fresh);
           ref.current.vol.applyOptions({ visible:!!d.volumeAvailable });
-          setState({ loading:false, error:null, source:d.source, isIndex:!!d.isIndex, built:d.built, vol:!!d.volumeAvailable });
+          setState({ loading:false, error:null, source:d.source, isIndex:!!d.isIndex, built:d.built, vol:!!d.volumeAvailable, at:clockIst(Date.now()) });
         })
         .catch(function(){ if(live && fresh) setState({ loading:false, error:"Chart data unavailable right now.", source:null, isIndex:false, built:null }); });
     }
@@ -211,6 +259,13 @@ export default function ProChart(props){
   }, [symbol, tf, c.scheme, height]);
 
   useEffect(function(){ ref.current.profileOn = showProfile; drawProfile(); }, [showProfile]);
+  useEffect(function(){
+    ref.current.ind = ind;
+    try{ localStorage.setItem(IND_KEY, JSON.stringify(ind)); }catch(e){}
+    drawIndicators(ref.current.data);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(ind), tf]);
+  function toggleInd(k){ setInd(function(o){ var n = Object.assign({}, o); n[k] = !o[k]; return n; }); }
   useEffect(function(){ if(ref.current.data.length) drawLevels(ref.current.data); }, [JSON.stringify(props.levels || [])]);
 
   var last = ref.current.data.length ? ref.current.data[ref.current.data.length - 1] : null;
@@ -223,6 +278,19 @@ export default function ProChart(props){
       <div style={{ display:"flex", gap:5, overflowX:"auto", paddingBottom:6, WebkitOverflowScrolling:"touch" }}>
         {PRO_TIMEFRAMES.map(function(t){ return <button key={t} onClick={function(){ setTf(t); }} style={chip(t == tf)}>{t}</button>; })}
         <button onClick={function(){ setShowProfile(!showProfile); }} style={chip(showProfile)} title="Volume profile">VP</button>
+      </div>
+      <div data-testid="pro-chart-indicators" style={{ display:"flex", gap:5, overflowX:"auto", paddingBottom:6, WebkitOverflowScrolling:"touch", alignItems:"center" }}>
+        <span style={{ fontSize:10, fontWeight:800, color:c.text3, flexShrink:0 }}>INDICATORS</span>
+        {INDICATORS.map(function(it){
+          var on = !!ind[it.key];
+          var off = it.key == "vwap" && (!INTRADAY_TF[tf] || state.isIndex);
+          return (
+            <button key={it.key} onClick={function(){ toggleInd(it.key); }} aria-pressed={on} title={off ? "VWAP needs intraday candles with volume" : it.label}
+              style={Object.assign(chip(on), { display:"inline-flex", alignItems:"center", gap:5, opacity:off ? 0.5 : 1 })}>
+              <span style={{ width:10, height:3, borderRadius:2, background:it.color }}></span>{it.label}
+            </button>
+          );
+        })}
       </div>
       <div style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:11, color:c.text2, fontFamily:"monospace", minHeight:16, padding:"0 2px 4px" }}>
         <span style={{ fontWeight:900, color:c.text1, fontFamily:"Inter, Arial, sans-serif" }}>{symbol} {tf}</span>
@@ -240,7 +308,7 @@ export default function ProChart(props){
       </div>
       <div style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:10, color:c.text3, paddingTop:4 }}>
         <span>Lines: PDH / PDL previous day, R / S swing levels, POC most traded price</span>
-        {state.source ? <span>Data: {state.source == "dhan" ? "Dhan" : "Yahoo (backup, may be delayed)"}{state.built && state.built != "native" ? ", built from smaller candles" : ""}</span> : null}
+        {state.source ? <span>{state.source == "dhan" ? "NSE Market Data" : "Market data"}{state.at ? " \u00b7 updated " + state.at + " IST" : ""}{state.built && state.built != "native" ? ", built from smaller candles" : ""}</span> : null}
         {state.isIndex ? <span>Index has no volume, so no volume profile</span> : null}
       </div>
     </div>

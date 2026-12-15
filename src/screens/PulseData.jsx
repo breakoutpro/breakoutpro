@@ -89,11 +89,6 @@ export var OPTIONS = [
   {label:"Put OI",   val:"23,800",tag:"Support",  col:"#22C55E"},
 ];
 
-export var FIIDII = [
-  {label:"FII Net", val:"+2,840 Cr", up:true},
-  {label:"DII Net", val:"+1,120 Cr", up:true},
-];
-
 export var MARKET_SUMMARY = {
   advances:1693,
   declines:812,

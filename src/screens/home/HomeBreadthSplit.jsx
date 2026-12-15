@@ -31,7 +31,7 @@ function Col(p){
         return (
           <button key={m.sym} type="button" onClick={function(e){ e.stopPropagation(); if(p.onStock) p.onStock(m.sym); }}
             style={{display:"grid",gridTemplateColumns:p.compact ? "minmax(0,1fr) auto" : "minmax(0,1fr) auto auto",gap:6,alignItems:"center",width:"100%",background:"none",border:"none",borderTop:"1px solid "+c.border,padding:"3px 0",cursor:"pointer",fontFamily:"inherit",textAlign:"left",color:c.text1,...TNUM}}>
-            <span style={{fontSize:11,fontWeight:800,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{m.sym}{p.compact ? <span style={{display:"block",fontSize:9.5,fontWeight:600,color:c.text2}}>{num(m.ltp, 2)}</span> : null}</span>
+            <span style={{fontSize:11,fontWeight:800,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{m.sym}{p.compact ? <span style={{display:"block",fontSize:10,fontWeight:600,color:c.text2}}>{num(m.ltp, 2)}</span> : null}</span>
             {p.compact ? null : <span style={{fontSize:11,color:c.text2,textAlign:"right"}}>{num(m.ltp, 2)}</span>}
             <span style={{fontSize:11,fontWeight:800,color:p.col,textAlign:"right",minWidth:52}}>{(m.chgPct > 0 ? "+" : "") + m.chgPct.toFixed(2) + "%"}</span>
           </button>

@@ -45,7 +45,7 @@ export default function HomeGainLose(props){
         var pts = signedNum(r.pts, 2), p = signedNum(r.chgPct, 2);
         return (
           <button key={r.sym} type="button" onClick={function(){ onStock(r.sym); }}
-            style={{display:"grid",gridTemplateColumns:COLS,gap:6,alignItems:"center",width:"100%",padding:"5px 0",background:"none",border:"none",borderTop:"1px solid "+c.border,cursor:"pointer",fontFamily:"inherit",textAlign:"left",fontSize:11.5,color:c.text1,...TNUM}}>
+            style={{display:"grid",gridTemplateColumns:COLS,gap:6,alignItems:"center",width:"100%",padding:"5px 0",background:"none",border:"none",borderTop:"1px solid "+c.border,cursor:"pointer",fontFamily:"inherit",textAlign:"left",fontSize:12,color:c.text1,...TNUM}}>
             <span style={{fontWeight:800,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{r.sym}</span>
             <span style={{textAlign:"right",whiteSpace:"nowrap"}}>{num(r.ltp, 2)}</span>
             <span style={{textAlign:"right",fontWeight:700,color:col,whiteSpace:"nowrap"}}>{pts || "--"}</span>

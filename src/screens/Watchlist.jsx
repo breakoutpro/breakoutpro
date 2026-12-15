@@ -113,7 +113,7 @@ export default function Watchlist(props) {
         ):(
           <div>
             <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
-              <span style={{fontSize:12,color:T3}}>{t("md.delay_note", "Prices come from Yahoo Finance and may be delayed.")}</span>
+              <span style={{fontSize:12,color:T3}}>{t("md.delay_note", "Each price shows the time it was last updated.")}</span>
             </div>
             <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,overflow:"hidden"}}>
             {stocks.map(function(s){

@@ -101,7 +101,7 @@ function GuardianView(props){
         {props.onBack && mobile ? <button onClick={props.onBack} aria-label="Back" style={{ background:"none", border:"none", color:c.text1, fontSize:20, cursor:"pointer", padding:"0 4px" }}>&#8249;</button> : null}
         <span style={{ fontSize:mobile ? 17 : 19, fontWeight:900 }}>AI Market Guardian</span>
         <span style={{ fontSize:10, fontWeight:900, color:c.up, border:"1px solid " + c.up, borderRadius:5, padding:"2px 7px" }}>REAL DATA</span>
-        <span style={{ fontSize:11, color:c.text3 }}>Rule-based watch on live index prices and NIFTY 50 daily candles (delayed). Analysis only.</span>
+        <span style={{ fontSize:11, color:c.text3 }}>Rule-based watch on live index prices and NIFTY 50 daily candles. Analysis only.</span>
       </div>
 
       <div style={{ marginBottom:8 }}><IndexStrip mm={props.mm} wide={!mobile} setTab={props.setTab}/></div>
@@ -162,7 +162,7 @@ function GuardianView(props){
         </Card>
       </div>
 
-      <div style={{ fontSize:9.5, color:c.text3, textAlign:"center", marginTop:12, lineHeight:1.5 }}>
+      <div style={{ fontSize:10, color:c.text3, textAlign:"center", marginTop:12, lineHeight:1.5 }}>
         Zones are standard pivot / CPR levels from the prior session, not predictions.
       </div>
     </div>

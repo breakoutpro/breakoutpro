@@ -597,7 +597,7 @@ export default function ChartScreen(props) {
 
         <div style={{background:"rgba(249,115,22,0.08)",border:"1px solid rgba(249,115,22,0.2)",borderRadius:10,padding:12}}>
           <div style={{fontSize:12,color:theme.c.warn}}>
-            {hasData ? "Real historical data via Yahoo Finance. Educational only. Not SEBI registered. Not investment advice." : "Educational only. Not SEBI registered. Not investment advice."}
+            {hasData ? "Real historical market data. Educational only. Not SEBI registered. Not investment advice." : "Educational only. Not SEBI registered. Not investment advice."}
           </div>
         </div>
       </div>

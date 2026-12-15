@@ -81,3 +81,68 @@ export function volumeProfile(candles, nBuckets){
 export function fromRows(rows){
   return (rows || []).map(function(r){ return { t:r[0], o:r[1], h:r[2], l:r[3], c:r[4], v:r[5] || 0 }; });
 }
+
+// ---- Indicators (TradingView / Chartink style toggles on the Pro chart) ----------------------
+// All are computed from the real candles on screen. A point is left out (never filled in) until
+// there are enough candles to compute it. Each returns [{ t, v }] with t in epoch seconds (UTC).
+
+// Exponential moving average of closes, seeded with the simple average of the first n closes.
+export function emaSeries(candles, n){
+  var out = [];
+  if(!candles || candles.length < n || n < 1) return out;
+  var k = 2 / (n + 1), e = 0;
+  for(var i = 0; i < n; i++) e += candles[i].c;
+  e = e / n;
+  out.push({ t:candles[n - 1].t, v:e });
+  for(var j = n; j < candles.length; j++){
+    e = candles[j].c * k + e * (1 - k);
+    out.push({ t:candles[j].t, v:e });
+  }
+  return out;
+}
+
+// Session VWAP: typical price (H+L+C)/3 weighted by volume, restarting every IST trading day.
+// Needs volume, so an index (no volume) gets no VWAP.
+export function vwapSeries(candles){
+  var out = [];
+  if(!candles || !candles.length) return out;
+  var day = null, pv = 0, vol = 0;
+  for(var i = 0; i < candles.length; i++){
+    var c = candles[i];
+    var d = dayOf(c.t);
+    if(d != day){ day = d; pv = 0; vol = 0; }
+    var v = c.v || 0;
+    pv += ((c.h + c.l + c.c) / 3) * v;
+    vol += v;
+    if(vol > 0) out.push({ t:c.t, v:pv / vol });
+  }
+  return out;
+}
+
+// Wilder RSI of closes (default 14).
+export function rsiSeries(candles, n){
+  n = n || 14;
+  var out = [];
+  if(!candles || candles.length < n + 1) return out;
+  var g = 0, l = 0;
+  for(var i = 1; i <= n; i++){
+    var d = candles[i].c - candles[i - 1].c;
+    if(d > 0) g += d; else l -= d;
+  }
+  g = g / n; l = l / n;
+  out.push({ t:candles[n].t, v:l == 0 ? 100 : 100 - 100 / (1 + g / l) });
+  for(var j = n + 1; j < candles.length; j++){
+    var dd = candles[j].c - candles[j - 1].c;
+    g = (g * (n - 1) + (dd > 0 ? dd : 0)) / n;
+    l = (l * (n - 1) + (dd < 0 ? -dd : 0)) / n;
+    out.push({ t:candles[j].t, v:l == 0 ? 100 : 100 - 100 / (1 + g / l) });
+  }
+  return out;
+}
+
+export var INDICATORS = [
+  { key:"ema20", label:"20 EMA", color:"#F59E0B" },
+  { key:"ema50", label:"50 EMA", color:"#A855F7" },
+  { key:"vwap", label:"VWAP", color:"#06B6D4" },
+  { key:"rsi", label:"RSI", color:"#3B82F6" }
+];

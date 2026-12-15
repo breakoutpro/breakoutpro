@@ -20,7 +20,14 @@ export const config = { runtime: "edge" };
 //            scanned NIFTY 50 stocks, NOT the whole exchange). The stock
 //            lists behind it are in "movers" (sorted by the client).
 //  sectors - latest-session % change of NSE sector indices that returned
-//            real candles; any index Yahoo does not answer is left out.
+//            real candles, plus 5-session (1W) and 21-session (1M) % change
+//            for the Sector Rotation view; any index with no data is left out.
+//  benchmark - NIFTY 50 1D / 1W / 1M % change, the base for relative strength.
+//
+// ?sector=BANK (or IT, AUTO, PHARMA, FMCG, METAL, REALTY, ENERGY, PSU BANK):
+//  one sector's main constituent stocks with LTP, % change and breakout
+//  status (close above / below the prior 15-session high / low, or within
+//  1% of it). A stock with no candles is left out and "scanned" says so.
 // Rules: no backtick, no triple-equals, ASCII only.
 // NIFTY 50 constituents (NSE list as of late 2025; re-check against NSE after
 // each semi-annual rebalance). A symbol Yahoo does not answer is skipped, so
@@ -50,6 +57,20 @@ var SECTORS = [
   { sym:"PSU BANK", yahoo:"^CNXPSUBANK" }
 ];
 
+// Main constituents of each NSE sector index (NSE lists as of late 2025;
+// re-check after each semi-annual rebalance). Used only by ?sector=.
+var SECTOR_STOCKS = {
+  "BANK": ["HDFCBANK","ICICIBANK","SBIN","KOTAKBANK","AXISBANK","INDUSINDBK","BANKBARODA","FEDERALBNK","IDFCFIRSTB","PNB","AUBANK","CANBK"],
+  "IT": ["TCS","INFY","HCLTECH","WIPRO","TECHM","LTIM","PERSISTENT","COFORGE","MPHASIS","OFSS"],
+  "AUTO": ["M&M","MARUTI","BAJAJ-AUTO","EICHERMOT","TMPV","TVSMOTOR","HEROMOTOCO","ASHOKLEY","BHARATFORG","BOSCHLTD","MOTHERSON","TIINDIA","BALKRISIND","MRF","EXIDEIND"],
+  "PHARMA": ["SUNPHARMA","CIPLA","DRREDDY","DIVISLAB","LUPIN","AUROPHARMA","ZYDUSLIFE","TORNTPHARM","ALKEM","MANKIND","GLENMARK","BIOCON","LAURUSLABS","IPCALAB"],
+  "FMCG": ["HINDUNILVR","ITC","NESTLEIND","BRITANNIA","TATACONSUM","GODREJCP","DABUR","MARICO","COLPAL","VBL","UNITDSPR","RADICOKHAITAN","PATANJALI","EMAMILTD"],
+  "METAL": ["TATASTEEL","JSWSTEEL","HINDALCO","VEDL","JINDALSTEL","SAIL","NMDC","HINDZINC","NATIONALUM","APLAPOLLO","JSL","ADANIENT","HINDCOPPER","LLOYDSME"],
+  "REALTY": ["DLF","GODREJPROP","LODHA","OBEROIRLTY","PHOENIXLTD","PRESTIGE","BRIGADE","SOBHA","ANANTRAJ"],
+  "ENERGY": ["RELIANCE","NTPC","ONGC","POWERGRID","COALINDIA","TATAPOWER","BPCL","IOC","GAIL","ADANIGREEN","ADANIPOWER","NHPC","JSWENERGY","OIL"],
+  "PSU BANK": ["SBIN","BANKBARODA","PNB","CANBK","UNIONBANK","INDIANB","BANKINDIA","IOB","CENTRALBK","UCOBANK","MAHABANK","PSB"]
+};
+
 // Index levels for CPR only (not scanned for breakouts).
 var INDICES = [
   { sym:"NIFTY", name:"NIFTY 50", yahoo:"^NSEI" },
@@ -68,10 +89,10 @@ function istDate(sec){
   return d.getUTCFullYear() + "-" + (m<10?"0":"") + m + "-" + (dd<10?"0":"") + dd;
 }
 
-async function fetchCandles(yahooSym){
+async function fetchCandles(yahooSym, range){
   try{
     var r = await fetch(
-      "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSym) + "?range=1y&interval=1d",
+      "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(yahooSym) + "?range=" + (range || "1y") + "&interval=1d",
       { headers:{ "User-Agent":"Mozilla/5.0" }, signal: AbortSignal.timeout(7000) }
     );
     if(!r.ok) return null;
@@ -211,15 +232,64 @@ function mover(sym, candles){
   };
 }
 
+// % change of the latest close against the close n sessions earlier (null without enough data).
+function chgBack(candles, n){
+  if(!candles || candles.length < n + 1) return null;
+  var last = candles[candles.length-1], base = candles[candles.length-1-n];
+  if(!base || !base.close) return null;
+  return r2(((last.close - base.close) / base.close) * 100);
+}
+
 function sectorRow(x, candles){
   if(!candles || candles.length < 2) return null;
   var last = candles[candles.length-1], prev = candles[candles.length-2];
   if(!prev.close) return null;
-  return { sym:x.sym, date:last.date, ltp:r2(last.close), chgPct:r2(((last.close - prev.close) / prev.close) * 100) };
+  return { sym:x.sym, date:last.date, ltp:r2(last.close), chgPct:r2(((last.close - prev.close) / prev.close) * 100), chg1w:chgBack(candles, 5), chg1m:chgBack(candles, 21) };
+}
+
+// Breakout status of one stock from its own daily candles (same 15-session rule as the scanner).
+function sectorStockRow(sym, candles){
+  if(!candles || candles.length < 7) return null;
+  var today = candles[candles.length-1], prev = candles[candles.length-2];
+  var lookback = candles.slice(0, candles.length-1).slice(-LOOKBACK_SESSIONS);
+  var hi = Math.max.apply(null, lookback.map(function(c){ return c.high; }));
+  var lo = Math.min.apply(null, lookback.map(function(c){ return c.low; }));
+  var avgVol = lookback.reduce(function(s,c){ return s + c.volume; }, 0) / lookback.length;
+  var status = "range";
+  if(today.close > hi) status = "breakout";
+  else if(today.close < lo) status = "breakdown";
+  else if(hi > 0 && (hi - today.close) / hi <= 0.01) status = "nearhigh";
+  else if(lo > 0 && (today.close - lo) / lo <= 0.01) status = "nearlow";
+  return {
+    sym:sym, date:today.date, ltp:r2(today.close), prevClose:r2(prev.close),
+    chgPct:prev.close ? r2(((today.close - prev.close) / prev.close) * 100) : null,
+    rangeHigh:r2(hi), rangeLow:r2(lo),
+    volRatio:avgVol > 0 && today.volume > 0 ? r2(today.volume / avgVol) : null,
+    status:status
+  };
+}
+
+async function sectorResponse(key){
+  var list = SECTOR_STOCKS[key];
+  var sec = SECTORS.filter(function(x){ return x.sym == key; })[0];
+  if(!list || !sec){
+    return new Response(JSON.stringify({ ok:false, reason:"bad_sector", sectors:Object.keys(SECTOR_STOCKS) }), { status:200, headers:{ "Content-Type":"application/json", "Access-Control-Allow-Origin":"*" } });
+  }
+  var data = await Promise.all(list.map(function(s){ return fetchCandles(s + ".NS", "3mo"); }));
+  var idx = await fetchCandles(sec.yahoo, "3mo");
+  var rows = [];
+  for(var i=0;i<list.length;i++){ var row = sectorStockRow(list[i], data[i]); if(row) rows.push(row); }
+  return new Response(JSON.stringify({
+    ok:true, generatedAt:Date.now(), sector:key, universe:list.length, scanned:rows.length,
+    index:sectorRow(sec, idx), stocks:rows
+  }), { status:200, headers:{ "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Cache-Control":"public, max-age=30, s-maxage=60, stale-while-revalidate=120" } });
 }
 
 export default async function handler(req){
   try{
+    var sectorKey = null;
+    try{ sectorKey = new URL(req.url).searchParams.get("sector"); }catch(e){}
+    if(sectorKey) return await sectorResponse(String(sectorKey).toUpperCase().slice(0, 20));
     var stockJobs = WATCHLIST.map(function(s){ return fetchCandles(s + ".NS"); });
     var indexJobs = INDICES.map(function(x){ return fetchCandles(x.yahoo); });
     var sectorJobs = SECTORS.map(function(x){ return fetchCandles(x.yahoo); });
@@ -257,6 +327,8 @@ export default async function handler(req){
       var li = priorDay(INDICES[j].sym, INDICES[j].name, "index", indexData[j]);
       if(li) levels.push(li);
     }
+    var nifty = indexData[0];
+    var benchmark = nifty && nifty.length > 1 ? { sym:"NIFTY", date:nifty[nifty.length-1].date, chgPct:chgBack(nifty, 1), chg1w:chgBack(nifty, 5), chg1m:chgBack(nifty, 21) } : null;
 
     return new Response(JSON.stringify({
       ok:true,
@@ -268,7 +340,8 @@ export default async function handler(req){
       levels: levels,
       movers: movers,
       breadth: breadth.total > 0 ? breadth : null,
-      sectors: sectors
+      sectors: sectors,
+      benchmark: benchmark
     }), {
       status:200,
       headers:{

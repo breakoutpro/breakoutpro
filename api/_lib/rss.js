@@ -52,7 +52,9 @@ function tag(block, name){
   return decodeEntities(decodeEntities(v)).replace(/\s+/g, " ").trim();
 }
 
-// Pure: RSS XML text -> [{ title, link, pubDate (ISO or ""), source }]
+// Pure: RSS XML text -> [{ title, link, pubDate (ISO or ""), source, summary }]
+// summary is the feed's own <description> text (tags removed, max 400 chars), "" when absent
+// or when it only repeats the title.
 // fallbackSource is used only when the item has no <source> of its own.
 export function parseRss(xml, fallbackSource, limit){
   if(typeof xml != "string" || xml.indexOf("<item") < 0) return [];
@@ -68,7 +70,10 @@ export function parseRss(xml, fallbackSource, limit){
     var src = tag(b, "source") || fallbackSource || "";
     // Google News titles end with " - Publisher"; drop that tail when it repeats the source.
     if(src && title.length > src.length + 3 && title.slice(-(src.length + 3)) == " - " + src) title = title.slice(0, -(src.length + 3)).trim();
-    out.push({ title:title, link:link, pubDate:parseNewsTime(tag(b, "pubDate")), source:src });
+    var summary = tag(b, "description");
+    if(summary && summary.toLowerCase().indexOf(title.toLowerCase().slice(0, 40)) == 0 && summary.length < title.length + 20) summary = "";
+    if(summary.length > 400) summary = summary.slice(0, 397).replace(/\s+\S*$/, "") + "...";
+    out.push({ title:title, link:link, pubDate:parseNewsTime(tag(b, "pubDate")), source:src, summary:summary });
   }
   return out;
 }

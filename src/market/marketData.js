@@ -164,7 +164,7 @@ export function hasVolume(candles){
   return false;
 }
 
-export var STATUS_TEXT = { LIVE:"LIVE", DELAYED:"DELAYED", STALE:"STALE", UNAVAILABLE:"UNAVAILABLE" };
+export var STATUS_TEXT = { LIVE:"LIVE", DELAYED:"UPDATED", STALE:"STALE", UNAVAILABLE:"UNAVAILABLE" };
 
 // Short human text for a quote, for badges and tooltips. Never says LIVE unless status is LIVE.
 export function describeQuote(q){
@@ -172,6 +172,6 @@ export function describeQuote(q){
   if(q.status == STATUS.LIVE) return "Live";
   if(q.status == STATUS.STALE) return "Stale";
   if(q.closed) return "Last close";
-  if(q.delayKnown && q.delayedBySec > 0) return "Delayed " + Math.round(q.delayedBySec / 60) + " min";
-  return "Delayed";
+  if(q.delayKnown && q.delayedBySec > 0) return "Updated " + Math.round(q.delayedBySec / 60) + " min ago";
+  return "Last update";
 }

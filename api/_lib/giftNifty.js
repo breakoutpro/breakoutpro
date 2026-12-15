@@ -24,7 +24,7 @@ var nseCookie = { value:"", at:0 };
 
 function num(v){ var n = Number(String(v == null ? "" : v).replace(/,/g, "")); return isFinite(n) ? n : null; }
 
-function timed(url, init, ms){
+export function timed(url, init, ms){
   var c = new AbortController();
   var t = setTimeout(function(){ c.abort(); }, ms);
   init = init || {}; init.signal = c.signal;
@@ -38,7 +38,7 @@ function readCookies(r){
   return list.map(function(c){ return String(c).split(";")[0].trim(); }).filter(Boolean).join("; ");
 }
 
-async function warmNse(){
+export async function warmNse(){
   if(nseCookie.value && Date.now() - nseCookie.at < 10 * 60 * 1000) return nseCookie.value;
   var r = await timed(NSE_HOME, { headers:{ "User-Agent":UA, "Accept":"text/html", "Accept-Language":"en-US,en;q=0.9" } }, 6000);
   var ck = readCookies(r);

@@ -118,7 +118,7 @@ function globalItem(out, def, data, now){
 
 export function stateLabel(state){
   if(state == "live") return "LIVE";
-  if(state == "delayed") return "DELAYED";
+  if(state == "delayed") return "UPDATED";
   if(state == "closed") return "CLOSED";
   if(state == "lastconfirmed") return "LAST CONFIRMED";
   if(state == "loading") return "LOADING";

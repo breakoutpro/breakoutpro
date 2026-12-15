@@ -225,3 +225,15 @@ function normalizeIndices(j){
   }catch(e){}
   return out;
 }
+
+// ---- Pro chart + GIFT NIFTY helpers (used by api/_lib/proCandles.js and api/_lib/giftNifty.js) ----
+// One Dhan v2 POST with the same token handling as every other call. Returns { ok, httpStatus, json, networkError }.
+export function dhanPost(path, body){
+  return postJSON(path, body);
+}
+
+// Index security id + segment for the indices this app knows (NIFTY, BANKNIFTY, FINNIFTY, SENSEX, MIDCAP, VIX).
+export function indexSecurity(symbol){
+  var s = SEC[String(symbol || "").toUpperCase()];
+  return s ? { id:s.id, seg:s.seg } : null;
+}

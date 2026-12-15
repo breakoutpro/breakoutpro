@@ -6,6 +6,7 @@
 
 import { buildMessage } from "../alerts/alertMessage.js";
 import { alertText, normLang } from "../alerts/alertLang.js";
+import { pickBestVoice } from "../alerts/voiceEngine.js";
 
 export var LANGS = [
   {id:"en", label:"English",  code:"en-IN", native:"English"},
@@ -27,15 +28,8 @@ export function voicePhrase(lang, ev){
 }
 export function voiceTestPhrase(lang){ return alertText(lang, "vo.test"); }
 
-// Pick the best installed voice for a language code, or null (graceful text-only fallback).
+// Pick the best installed voice for a language code (natural / Google / neural, female first),
+// or null (graceful text-only fallback). See src/alerts/voiceEngine.js.
 export function pickVoice(voices, code){
-  var vs = voices || [];
-  var i;
-  for(i = 0; i < vs.length; i++){ if(vs[i].lang == code) return vs[i]; }
-  var base = String(code).split("-")[0];
-  for(i = 0; i < vs.length; i++){
-    var l = vs[i].lang ? String(vs[i].lang).replace("_", "-") : "";
-    if(l.indexOf(base) == 0) return vs[i];
-  }
-  return null;
+  return pickBestVoice(voices, code);
 }

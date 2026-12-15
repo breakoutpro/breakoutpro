@@ -3,7 +3,6 @@ import { useTheme } from "../theme/ThemeProvider";
 import { ALL_NSE_STOCKS } from "../data/marketsStocks";
 import { COMMODITIES, INDICES, SECTORS } from "../data/marketsMeta";
 import { genSpark, MiniChart, StockRow, CommodityDetail, SectorDetail } from "./MarketsUI";
-import StockProfile from "./StockProfile";
 import IndexFullPage from "./IndexFullPage";
 import MarketsTop from "./MarketsTop";
 import { t, useLang } from "../i18n/translations";
@@ -40,7 +39,8 @@ export default function MarketsScreen(props) {
   var haveAny = Object.keys(liveData).length>0;
   var liveStatus = anyLive ? "live" : (anyDelayed ? "delayed" : (anyClosed ? "closed" : (haveAny ? "stale" : (liveQ.info.status=="unavailable" ? "unavailable" : "connecting"))));
   var [activeTab,setActiveTab]=useState("stocks");
-  var [selStock,setSelStock]=useState(null);
+  // Every stock tap opens the 360 stock page (real data), never a separate demo profile.
+  function setSelStock(st){ if(st && props.onStock) props.onStock({ sym:st.sym, name:st.name || null }); }
   var [selSector,setSelSector]=useState(null);
   var [selIdx,setSelIdx]=useState(null);
   var [deepIdx,setDeepIdx]=useState(props.openIndex||null); // set when a Home index card opened this screen
@@ -57,7 +57,6 @@ export default function MarketsScreen(props) {
     }
   },[]);
 
-  if(selStock)  return <StockProfile stock={selStock} onBack={function(){setSelStock(null);}}/>;
   if(selSector) return <SectorDetail s={selSector} onBack={function(){setSelSector(null);}}/>;
   if(deepIdx)   return <IndexFullPage idx={deepIdx} onBack={function(){setDeepIdx(null);}}/>;
   if(selIdx)    return <IndexFullPage idx={{label:selIdx}} onBack={function(){setSelIdx(null);}}/>;

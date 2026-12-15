@@ -2,13 +2,13 @@ import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { normalizeSymbol, loadScalperData } from "../state/scalperLevels";
 import { CPR_NARROW_PCT } from "../utils/cprLevels";
-import ScalperChart from "./ScalperChart";
+import ProChart from "../components/ProChart";
 
 // BreakoutPro - ScalperMode.jsx
 // Opens on the symbol passed in props.symbol (e.g. "HCLTECH" from a Home
 // Scalp button); defaults to NIFTY 50 when none is given. Loads that
-// symbol's real chart and levels from /api/history (see
-// state/scalperLevels.js): prior-day high / low / close, CPR, R1 / S1,
+// symbol's real levels from /api/history (see
+// state/scalperLevels.js) and the Pro candle chart (components/ProChart.jsx): prior-day high / low / close, CPR, R1 / S1,
 // daily EMA 9 / 21 and RSI 14. The old simulated price / EMA / RSI and
 // BUY / SELL signal (hardcoded base prices) are gone. Missing data shows
 // "Data unavailable right now."
@@ -105,7 +105,11 @@ export default function ScalperMode(props){
           </div>
         </div>
 
-        {data.state=="loading" ? <div style={{fontSize:12,color:T2,padding:"20px 0",textAlign:"center"}}>Loading {sel.label} chart and levels...</div> : <ScalperChart candles={data.chart} kind={data.kind} levels={d ? {cpr:cpr, prevHigh:d.prevHigh, prevLow:d.prevLow} : null}/>}
+        <ProChart symbol={sel.key} height={340} levels={cpr ? [
+          {price:cpr.tc, label:"TC", color:BLUE}, {price:cpr.pivot, label:"P", color:BLUE}, {price:cpr.bc, label:"BC", color:BLUE},
+          {price:cpr.r1, label:"R1", color:UP}, {price:cpr.s1, label:"S1", color:DN}
+        ] : []}/>
+        {data.state=="loading" ? <div style={{fontSize:12,color:T2,padding:"8px 0",textAlign:"center"}}>Loading {sel.label} levels...</div> : null}
 
         {data.state=="error" ? <div style={{fontSize:12,color:T2,marginTop:10}}>{NA}</div> : null}
 

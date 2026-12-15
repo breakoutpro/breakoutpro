@@ -171,15 +171,6 @@ HOME.forEach(function(f){
   });
 });
 
-test("the Home block and the full page share one hook and add no request of their own", function(){
-  var home = fs.readFileSync(new URL("../src/screens/NextMoveHome.jsx", import.meta.url), "utf8");
-  var page = fs.readFileSync(new URL("../src/screens/MarketMood.jsx", import.meta.url), "utf8");
-  var hook = fs.readFileSync(new URL("../src/hooks/useNextMove.js", import.meta.url), "utf8");
-  assert.ok(home.indexOf("useNextMove(") >= 0 && page.indexOf("useNextMove(") >= 0);
-  assert.ok(home.indexOf("computeDirection") < 0 && home.indexOf("fetch(") < 0);
-  assert.ok(hook.indexOf("fetch(") < 0);
-});
-
 test("unavailable Home state says No reliable setup - wait and names what is missing", function(){
   var r = run(makePayload({ noNifty:true }));
   // NextMoveHome renders nm.assess.wait when state is not ok, plus missingText

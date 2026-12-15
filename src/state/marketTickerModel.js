@@ -4,8 +4,8 @@
 // Every state label is derived from the server freshness block plus the client clock,
 // so cached or old data can never be shown as live.
 // States: live, delayed, lastconfirmed, closed, unavailable, loading.
-// GIFT NIFTY has no verified free provider in this project, so it is always unavailable; the
-// strip still lists it with "N/A" (never a number) until a Dhan / NSE IX feed is added.
+// GIFT NIFTY comes from opts.gift (/api/market?action=giftnifty: NSE IX quote, never NIFTY spot).
+// Without it the item stays unavailable and the strip says "No feed" (never a number).
 // CRUDE OIL is WTI crude futures (Yahoo CL=F) from the payload's "global" group, in US dollars.
 // Rules: no backtick, no triple-equals, ASCII only.
 
@@ -60,7 +60,7 @@ export function buildTickerItems(data, opts){
   return TICKER_ITEMS.map(function(def){
     var out = { key:def.key, label:def.label, route:null, kind:def.kind, state:"unavailable",
                 value:null, chgPct:null, chgAbs:null, dir:"neutral", asOf:null };
-    if(def.key == "GIFT") return out;           // no verified provider: honest unavailable
+    if(def.key == "GIFT") return giftItem(out, opts.gift, now);
     if(loading){ out.state = "loading"; return out; }
     if(def.kind == "global") return globalItem(out, def, data, now);
     var q = indices[def.key];
@@ -83,6 +83,20 @@ export function buildTickerItems(data, opts){
     }
     return out;
   });
+}
+
+// GIFT NIFTY from its own feed: { ltp, chg, chgPct, asOf (ms), source }. Its own trade time decides
+// the label: up to 2 minutes old is live, up to 15 minutes delayed, older is last confirmed.
+function giftItem(out, g, now){
+  if(!g || !isNum(g.ltp) || g.ltp <= 0) return out;
+  var age = isNum(g.asOf) ? Math.max(0, Math.round((now - g.asOf) / 1000)) : null;
+  out.value = g.ltp;
+  out.asOf = istStamp(isNum(g.asOf) ? g.asOf : null, now);
+  out.state = age == null ? "lastconfirmed" : (age <= 120 ? "live" : (age <= DELAYED_MAX_S ? "delayed" : "lastconfirmed"));
+  out.source = g.source || null;
+  if(isNum(g.chgPct)){ out.chgPct = g.chgPct; out.dir = g.chgPct > 0 ? "up" : (g.chgPct < 0 ? "down" : "neutral"); }
+  if(isNum(g.chg)) out.chgAbs = g.chg;
+  return out;
 }
 
 // One item from the payload's global group (crude oil). Yahoo marks these DELAYED or STALE.
@@ -113,7 +127,7 @@ export function stateLabel(state){
 
 // ---- Slim marquee helpers (pure) ---------------------------------------------------------
 // The ticker strip shows only name, value and signed percent. Items without a valid value
-// (loading, unavailable) are left out, never faked. GIFT NIFTY is the one exception: it is
+// (loading, unavailable) are left out, never faked. GIFT NIFTY without a feed is the one exception: it is
 // listed with the text "N/A" so the trader sees it is not available, never a number.
 
 export function pctDir(pct){
@@ -139,7 +153,7 @@ export function visibleTickerItems(items){
   var out = [];
   var anyValue = (items || []).some(function(it){ return it && isNum(it.value) && it.state != "unavailable" && it.state != "loading"; });
   (items || []).forEach(function(it){
-    if(it && it.key == "GIFT" && anyValue){
+    if(it && it.key == "GIFT" && anyValue && !isNum(it.value)){
       out.push({ key:it.key, label:it.label, route:null, value:"N/A", pct:null, dir:"neutral", chgAbs:null });
       return;
     }

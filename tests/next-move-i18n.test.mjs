@@ -19,7 +19,6 @@ function allKeys(){
           + fs.readFileSync(new URL("../src/screens/NextMoveCard.jsx", import.meta.url), "utf8")
           + fs.readFileSync(new URL("../src/screens/MarketMood.jsx", import.meta.url), "utf8")
           + fs.readFileSync(new URL("../src/screens/MarketMoodParts.jsx", import.meta.url), "utf8")
-          + fs.readFileSync(new URL("../src/screens/NextMoveHome.jsx", import.meta.url), "utf8")
           + fs.readFileSync(new URL("../src/screens/NextMoveView.js", import.meta.url), "utf8")
           + fs.readFileSync(new URL("../src/screens/NextMoveDetailView.js", import.meta.url), "utf8")
           + fs.readFileSync(new URL("../src/screens/DetailedAnalysis.jsx", import.meta.url), "utf8");

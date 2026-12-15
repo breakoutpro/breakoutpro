@@ -11,6 +11,7 @@ import { useMarketNews } from "../state/liveFeeds";
 // Each headline shows its publisher and age; tapping opens the article in a
 // new tab. Pauses on hover / touch. With no headlines it says so plainly.
 // Reduced-motion users get a static, swipeable row.
+// Shown on Home only. The x button hides it until the app is opened again (this session).
 // Rules: no backtick, no triple-equals, ASCII only.
 
 function ago(iso, now){
@@ -36,6 +37,9 @@ export default function MarketNewsTicker(props){
   var [reduced] = useState(function(){
     try{ return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){ return false; }
   });
+  var [hidden, setHidden] = useState(function(){
+    try{ return sessionStorage.getItem("bp_news_hidden") == "1"; }catch(e){ return false; }
+  });
   useEffect(function(){
     var id = setInterval(function(){ setNow(Date.now()); }, 60000);
     return function(){ clearInterval(id); };
@@ -46,6 +50,11 @@ export default function MarketNewsTicker(props){
   var chars = items.reduce(function(s, n){ return s + (n.title || "").length + 24; }, 0);
   var secs = Math.max(30, Math.round(chars * 7 / 70));
   var radius = props.radius == null ? 6 : props.radius;
+
+  function hide(){
+    try{ sessionStorage.setItem("bp_news_hidden", "1"); }catch(e){}
+    setHidden(true);
+  }
 
   function row(copy){
     return items.map(function(n, i){
@@ -59,6 +68,8 @@ export default function MarketNewsTicker(props){
       );
     });
   }
+
+  if(hidden) return null;
 
   return (
     <div data-testid="market-news-ticker" role="region" aria-label="Market breaking news"
@@ -80,6 +91,8 @@ export default function MarketNewsTicker(props){
           <span style={{padding:"0 12px",fontSize:11,color:c.text2,whiteSpace:"nowrap"}}>{news.state == "loading" ? "Loading market headlines..." : "Market news unavailable right now."}</span>
         )}
       </div>
+      <button onClick={hide} aria-label="Hide breaking news" title="Hide breaking news"
+        style={{flexShrink:0,width:32,background:"none",border:"none",borderLeft:"1px solid "+c.border,color:c.text2,fontSize:14,cursor:"pointer",padding:0}}>&#215;</button>
     </div>
   );
 }

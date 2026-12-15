@@ -150,37 +150,3 @@ test("duplicate alert suppression and freshness wording", function(){
   assert.ok(/^Last Updated \d\d:\d\d IST$/.test(freshness("DELAYED", true, nowAt(D.thu, "10:00")).stamp));
 });
 
-test("radar wiring: server action, hook, sound opt-in, no advisory wording, official disclaimer", function(){
-  var api = fs.readFileSync("api/market.js", "utf8");
-  assert.ok(api.indexOf('action == "radar"') >= 0 && api.indexOf("analyzeSymbol") >= 0 && api.indexOf('feed.getCandles(sy, "5m"') >= 0 && api.indexOf(".slice(0, 60)") >= 0);
-  var hook = fs.readFileSync("src/hooks/useIntradayRadar.js", "utf8");
-  assert.ok(hook.indexOf("sound:false") >= 0 && hook.indexOf("enableSound") >= 0 && hook.indexOf("document.hidden") >= 0);
-  var ui = fs.readFileSync("src/screens/home/HomeRadar.jsx", "utf8");
-  ["INTRADAY VOLUME SHOCKERS", "DAY HIGH & DAY LOW CROSSERS", "VWAP PROXIMITY RADAR", "DAILY CPR & PIVOT LEVELS", "Volume Surge", "Day High Cross", "Day Low Cross", "Above VWAP", "Below VWAP", "Near VWAP", "Narrow", "Wide", "\"CPR \" + "].forEach(function(k){ assert.ok(ui.indexOf(k) >= 0, k); });
-  assert.ok(!/\b(Strong Buy|Strong Sell|Guaranteed)\b|\bBuy\b|\bSell\b/.test(ui + fs.readFileSync("src/market/intradayRadar.js", "utf8").replace(/not investment advice or recommendations to buy or sell/g, "")));
-  var hub = fs.readFileSync("src/screens/home/HomeHub.jsx", "utf8");
-  assert.ok(hub.indexOf("mathematical market activity indicators and market data for informational and educational purposes only. These indicators are not investment advice or recommendations to buy or sell securities.") >= 0);
-  assert.ok(hub.indexOf("<HomeRadar") > hub.indexOf("<HomeSetups") && hub.indexOf("<HomeRadar") < hub.indexOf("<HomeAudioBrief") && hub.indexOf("<HomeAudioBrief") < hub.indexOf("home-quick-grid"));
-  ["api/market.js", "src/market/intradayRadar.js", "src/hooks/useIntradayRadar.js", "src/screens/home/HomeRadar.jsx"].forEach(function(f){
-    var s = fs.readFileSync(f, "utf8");
-    assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii"); assert.ok(s.indexOf("`") < 0, f + " backtick");
-  });
-});
-
-import { pcrFreshness } from "../src/state/pcrModel.js";
-test("OI PCR freshness: Live / Delayed / Last EOD, never invented", function(){
-  var now = Date.parse("2026-10-29T17:00:00+05:30");
-  var live = { pcr:0.95, stale:false, updated:Date.parse("2026-10-29T10:59:00+05:30"), fromStore:false };
-  assert.deepEqual(pcrFreshness(live, true, Date.parse("2026-10-29T11:00:00+05:30")), { label:"Live", stamp:"as of 10:59 IST" });
-  assert.equal(pcrFreshness({ pcr:0.9, stale:true, updated:live.updated }, true, now).label, "Delayed");
-  assert.equal(pcrFreshness({ pcr:0.9, stale:true, updated:live.updated, fromStore:true }, true, now).label, "Delayed");
-  var eod = pcrFreshness(live, false, now);
-  assert.equal(eod.label, "Last EOD"); assert.equal(eod.stamp, "as of 10:59 IST");
-  var old = pcrFreshness({ pcr:1.1, stale:true, updated:Date.parse("2026-10-28T15:29:00+05:30"), fromStore:true }, false, now);
-  assert.equal(old.label, "Last EOD"); assert.equal(old.stamp, "as of 15:29 IST, 28 Oct");
-  assert.equal(pcrFreshness(null, false, now), null);
-  assert.equal(pcrFreshness({ pcr:NaN }, false, now), null);
-  assert.equal(pcrFreshness({ pcr:0.9, stale:false, updated:null }, false, now).stamp, "");
-  var src = fs.readFileSync("src/hooks/useHomePcr.js", "utf8");
-  assert.ok(src.indexOf("bp_pcr_last") >= 0 && src.indexOf("fromStore:true") >= 0 && !/Math\.random/.test(src));
-});

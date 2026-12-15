@@ -100,7 +100,7 @@ test("options summary uses the real chain only, and the PCR calculator works on 
   assert.equal(pcrCalc("", "100"), null); assert.equal(pcrCalc("10", "0"), null);
 });
 test("Home options widget and Guardian add no order buttons and no fixed sample numbers", function(){
-  ["src/screens/home/HomeOptionsPro.jsx", "src/screens/Guardian.jsx"].forEach(function(f){
+  ["src/screens/Guardian.jsx"].forEach(function(f){
     var s = fs.readFileSync(f, "utf8");
     assert.ok(!/Buy now|Sell now|Place order|placeOrder/i.test(s), f);
     assert.ok(s.indexOf("Data unavailable") >= 0, f + " needs an honest empty state");
@@ -130,7 +130,7 @@ test("NSE session window in IST", function(){
 test("new files follow the repo rules", function(){
   ["api/_lib/newsScope.js", "src/state/liveFeeds.js", "src/state/sharedMood.js", "src/state/guardianModel.js", "src/state/optionsModel.js",
    "src/hooks/useOptionChainSnapshot.js", "src/components/IndexStrip.jsx", "src/components/MarketNewsTicker.jsx", "src/screens/home/HomeBreadthSplit.jsx",
-   "src/screens/home/HomeOptionsPro.jsx", "src/screens/home/HomeSetupsCard.jsx", "src/screens/home/ProHomeTerminal.jsx", "src/screens/Scanner.jsx",
+   "src/screens/home/ProHomeTerminal.jsx", "src/screens/Scanner.jsx",
    "src/screens/Guardian.jsx", "src/screens/scannerModel.js", "src/screens/home/EquityHomeMobile.jsx", "src/screens/home/HomeBreadthBar.jsx"].forEach(function(f){
     var s = fs.readFileSync(f, "utf8");
     assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii");

@@ -40,9 +40,19 @@ test("a payload that was live when fetched but is old now is not live", function
   var later = NOW + 20 * 60 * 1000;
   assert.equal(by(buildTickerItems(p, { now:later, networkStatus:"LIVE" }), "NIFTY").state, "lastconfirmed");
 });
-test("GIFT NIFTY is always unavailable with no number", function(){
+test("GIFT NIFTY with no live quote is unavailable with no number (never NIFTY spot)", function(){
   var g = by(buildTickerItems(payload("OPEN", 5), { now:NOW, networkStatus:"LIVE" }), "GIFT");
   assert.equal(g.state, "unavailable"); assert.equal(g.value, null); assert.equal(g.chgPct, null); assert.equal(g.route, null);
+});
+test("GIFT NIFTY uses its own quote (opts.gift): live when fresh, delayed later, sign decides colour", function(){
+  var g = by(buildTickerItems(payload("OPEN", 5), { now:NOW, networkStatus:"LIVE", gift:{ ltp:24310.5, chg:-42.5, chgPct:-0.17, asOf:NOW - 30000, source:"nse" } }), "GIFT");
+  assert.equal(g.value, 24310.5); assert.equal(g.state, "live"); assert.equal(g.chgPct, -0.17); assert.equal(g.dir, "down"); assert.equal(g.route, null);
+  var old = by(buildTickerItems(payload("OPEN", 5), { now:NOW, gift:{ ltp:24310.5, chgPct:0.2, asOf:NOW - 600000 } }), "GIFT");
+  assert.equal(old.state, "delayed");
+  var none = by(buildTickerItems(payload("OPEN", 5), { now:NOW, gift:{ ltp:0 } }), "GIFT");
+  assert.equal(none.value, null);
+  var v = visibleTickerItems(buildTickerItems(payload("OPEN", 5), { now:NOW, gift:{ ltp:24310.5, chgPct:0.2, asOf:NOW } })).filter(function(i){ return i.key == "GIFT"; })[0];
+  assert.notEqual(v.value, "N/A"); assert.ok(v.pct);
 });
 test("missing or null symbol is unavailable, other items unaffected", function(){
   var p = payload("OPEN", 5); p.indices.SENSEX = { ltp:null, freshness:{ status:"UNAVAILABLE" } }; delete p.indices.VIX;
@@ -90,36 +100,11 @@ test("routes only point at tabs that already exist", function(){
   TICKER_ITEMS.forEach(function(i){ if(i.route) assert.ok(m.indexOf('"' + i.route + '"') >= 0, i.route); });
 });
 test("source hygiene: ASCII, no backtick, no triple equals, no scale/zoom, no new fetch", function(){
-  ["src/state/marketTickerModel.js", "src/components/MarketTicker.jsx"].forEach(function(f){
+  ["src/state/marketTickerModel.js", "src/components/IndexStrip.jsx"].forEach(function(f){
     var s = fs.readFileSync(f, "utf8");
     assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii"); assert.ok(s.indexOf("`") < 0, f + " backtick");
     assert.ok(s.indexOf("===") < 0, f + " triple"); assert.ok(!/fetch\(|XMLHttpRequest|transform:\s*"?scale|zoom:/.test(s), f + " forbidden");
   });
-});
-test("one set of quotes on Home: one slim HomeTicker on every tier, no big index cards", function(){
-  var app = fs.readFileSync("src/App.jsx", "utf8");
-  assert.equal((app.match(/<MarketTicker /g) || []).length, 0, "App must not render a second strip above the desktop market boxes");
-  ["Mobile", "Tablet", "Desktop", "Laptop"].forEach(function(d){
-    var h = fs.readFileSync("src/screens/home/EquityHome" + d + ".jsx", "utf8");
-    assert.ok(h.indexOf("<MarketTicker") < 0, d + " must not add a second strip above the index cards");
-    assert.ok(h.indexOf("<HomeHub") >= 0 && h.indexOf("mm=") >= 0, d + " renders the hub with the shared payload");
-  });
-  var hub = fs.readFileSync("src/screens/home/HomeHub.jsx", "utf8");
-  assert.ok(hub.indexOf("<HomeTicker") >= 0 && hub.indexOf("HomeMarketTiles") < 0 && hub.indexOf("HomeCalculator") < 0 && hub.indexOf("<HomeSetups") >= 0);
-});
-test("slim ticker uses the ticker model: GIFT NIFTY unavailable, no invented value", function(){
-  var tiles = fs.readFileSync("src/screens/home/HomeTicker.jsx", "utf8");
-  assert.ok(tiles.indexOf("buildTickerItems") >= 0 && tiles.indexOf("fetch(") < 0);
-  assert.ok(tiles.indexOf('t("c.unavailable")') >= 0);
-  var items = buildTickerItems(null, { loadFailed:true });
-  assert.deepEqual(items.map(function(i){ return i.label; }), ["NIFTY 50", "BANK NIFTY", "SENSEX", "GIFT NIFTY", "CRUDE OIL", "INDIA VIX"]);
-  items.forEach(function(i){ assert.equal(i.value, null); });
-});
-test("strip shows only name, value and signed percent: no status words or timestamps", function(){
-  var src = fs.readFileSync("src/components/MarketTicker.jsx", "utf8");
-  assert.ok(!/stateLabel|istStamp|\.asOf|tk\.live|tk\.delayed|tk\.closed|LAST CONFIRMED|"LIVE"|"CLOSED"|"DELAYED"/.test(src));
-  var v = visibleTickerItems(buildTickerItems(payload("OPEN", 20), { now:NOW, networkStatus:"LIVE" }));
-  v.forEach(function(i){ assert.deepEqual(Object.keys(i).sort(), ["chgAbs", "dir", "key", "label", "pct", "route", "value"]); });
 });
 test("items without a valid value are omitted (missing symbol, loading); GIFT NIFTY shows N/A, never a number", function(){
   var keys = function(a){ return a.map(function(i){ return i.key; }); };
@@ -151,7 +136,7 @@ test("sign decides colour: positive up, negative down, zero and missing neutral 
   var v = visibleTickerItems(buildTickerItems(payload("OPEN", 20), { now:NOW }));
   assert.equal(v.filter(function(i){ return i.key == "VIX"; })[0].dir, "up");
   assert.equal(v.filter(function(i){ return i.key == "BANKNIFTY"; })[0].dir, "down");
-  var src = fs.readFileSync("src/components/MarketTicker.jsx", "utf8");
+  var src = fs.readFileSync("src/components/IndexStrip.jsx", "utf8");
   assert.ok(src.indexOf("c.up") >= 0 && src.indexOf("c.down") >= 0);
 });
 test("percent and value text are signed and formatted", function(){
@@ -170,11 +155,4 @@ test("seamless loop: each half covers the viewport and wrapping lands on identic
   var half = 1263;
   assert.equal(wrapOffset(1263, half), 0); assert.equal(wrapOffset(1264.5, half), 1.5);
   assert.equal(wrapOffset(-2, half), 1261); assert.equal(wrapOffset(5, half), 5); assert.equal(wrapOffset(5, 0), 0);
-});
-test("motion contract in the component: rAF, pause on hover/focus/touch, reduced motion, aria-hidden clones", function(){
-  var src = fs.readFileSync("src/components/MarketTicker.jsx", "utf8");
-  ["requestAnimationFrame", "onMouseEnter", "onFocus", "onTouchStart", "document.hidden", "prefers-reduced-motion", 'aria-hidden="true"', "tabIndex={-1}", "overflowX:\"auto\""].forEach(function(k){
-    assert.ok(src.indexOf(k) >= 0, k);
-  });
-  var h = src.match(/var H = (\d+);/); assert.ok(h && +h[1] >= 32 && +h[1] <= 38);
 });

@@ -3,9 +3,10 @@
     { "source": "/api/yahoo", "destination": "/api/market?action=yahoo" },
     { "source": "/api/history", "destination": "/api/market?action=history" },
     { "source": "/api/dhan-token", "destination": "/api/market?action=dhanToken" },
-    { "source": "/api/dhan-token-refresh", "destination": "/api/market?action=dhanTokenRefresh" }
+    { "source": "/api/dhan-token-refresh", "destination": "/api/cron/renew-dhan-token" }
   ],
   "crons": [
-    { "path": "/api/dhan-token-refresh", "schedule": "30 1 * * *" }
+    { "path": "/api/cron/renew-dhan-token", "schedule": "0 2 * * *" },
+    { "path": "/api/cron/renew-dhan-token", "schedule": "0 14 * * *" }
   ]
 }

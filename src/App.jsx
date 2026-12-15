@@ -576,7 +576,7 @@ function AppInner() {
         </div>
       ) : null}
       <DisclaimerTicker/>
-      {!isDesktop ? <TabBar tab={tab} setTab={goTo}/> : null}
+      {!isDesktop ? <TabBar tab={tab} setTab={setTab}/> : null}
       {sidebar?(
         <div style={{position:"absolute",top:0,left:0,right:0,bottom:0,zIndex:200,display:"flex"}}>
           <div style={{width:260,background:theme.c.card,borderRight:"1px solid "+theme.c.border,display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
@@ -624,14 +624,14 @@ function AppInner() {
   function onSelectStock(s){ setSelectedStock(s); open360(s); }
   return (
     <div style={{width:"100%",height:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif",overflow:"hidden"}}>
-      <GlobalHeader setTab={goTo} onSelectStock={onSelectStock} tab={tab} user={user} onLogout={logout}/>
+      <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} onLogout={logout}/>
       <div style={{flex:1,width:"100%",maxWidth:noShellCap?"none":shellMax,margin:noShellCap?0:"0 auto",display:"grid",gridTemplateColumns:showRightPanel?"minmax(0, 1fr) "+rightW+"px":"minmax(0, 1fr)",gap:shellGap,padding:(shellPad/2)+"px "+shellPad+"px",boxSizing:"border-box",minHeight:0}}>
         <div ref={shellScrollRef} style={{minWidth:0,height:"100%",overflowY:"auto",overflowX:"hidden",background:theme.c.bg}}>
           <div style={{zoom:isTvClass?zoomLevel:undefined,width:"100%"}}>
             {appColumn}
           </div>
         </div>
-        {showRightPanel ? <DesktopRightSidebar setTab={goTo} width={rightW} onSelectStock={onSelectStock}/> : null}
+        {showRightPanel ? <DesktopRightSidebar setTab={setTab} width={rightW} onSelectStock={onSelectStock}/> : null}
       </div>
       {tutorialOverlay}
     </div>

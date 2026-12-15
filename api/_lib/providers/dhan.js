@@ -68,7 +68,7 @@ async function postJSON(path, body){
   var result = await postOnce(path, body, tok.token);
   var err = classifyDhanError(result);
   if(err && (err.code == "invalid_access_token" || err.code == "expired_token") && canAutoRefresh()){
-    var rf = await refreshDhanToken({ force:true, failedToken: tok.token }).catch(function(){ return { ok:false }; });
+    var rf = await refreshDhanToken({ force:true, perRequest:true, failedToken: tok.token }).catch(function(){ return { ok:false }; });
     if(rf && rf.ok){
       var tok2 = await getDhanToken({ fresh:true }).catch(function(){ return null; });
       if(tok2 && tok2.token && tok2.token != tok.token) result = await postOnce(path, body, tok2.token);

@@ -15,20 +15,27 @@
 //   totp   - DHAN_PIN + DHAN_TOTP_SECRET set: mint a brand new token when needed. Self-healing.
 //   renew  - no PIN/TOTP, but storage set: keep renewing the token pasted in DHAN_ACCESS_TOKEN.
 //   manual - nothing set: use DHAN_ACCESS_TOKEN as before (same as the old behaviour).
-// totp and renew both need storage (Upstash): Dhan allows at most 5 active tokens per account, so
-// every server instance must share ONE token instead of minting its own. Without storage the code
-// fails closed to manual mode and never mints.
+// totp and renew both need a place to keep the new token. Two backends, Upstash first:
+//   upstash - shared token in Upstash Redis. Also lets any instance refresh at once after Dhan
+//             says "invalid token" (one shared lock, so Dhan's 5-active-token cap is never hit).
+//   vercel  - writes the new token into the DHAN_ACCESS_TOKEN env var through the Vercel REST API
+//             and starts a production redeploy so it takes effect. Only the scheduled cron or a
+//             manual call refreshes here (never per request), so instances cannot each mint.
+// With neither, the code fails closed to manual mode and never mints.
 //
 // Env (server only):
 //   DHAN_CLIENT_ID, DHAN_ACCESS_TOKEN (optional seed / fallback),
 //   DHAN_PIN, DHAN_TOTP_SECRET (totp mode),
 //   UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN (or KV_REST_API_URL + KV_REST_API_TOKEN),
+//   or VERCEL_API_TOKEN + VERCEL_PROJECT_ID (+ VERCEL_TEAM_ID for a team project),
 //   CRON_SECRET (for the scheduled refresh call).
 
 import crypto from "node:crypto";
 import { upstashConfig } from "./alertStore.js";
 
 var AUTH_BASE = "https://auth.dhan.co";
+var VERCEL_API = "https://api.vercel.com";
+var ENV_KEY = "DHAN_ACCESS_TOKEN";
 var API_BASE = "https://api.dhan.co/v2";
 var KEY_TOKEN = "bp:dhan:tok";
 var KEY_LOCK = "bp:dhan:lock";
@@ -114,7 +121,8 @@ export function dhanConfig(env){
   var clientId = String(env.DHAN_CLIENT_ID || "").trim();
   var pin = String(env.DHAN_PIN || "").trim();
   var totpSecret = String(env.DHAN_TOTP_SECRET || "").trim();
-  var storage = !!upstashConfig(env);
+  var backend = upstashConfig(env) ? "upstash" : (vercelEnvConfig(env) ? "vercel" : null);
+  var storage = !!backend;
   var totpReady = !!(clientId && /^[0-9]{4,6}$/.test(pin) && base32Decode(totpSecret));
   var mode = "manual";
   if(storage && totpReady) mode = "totp";
@@ -125,6 +133,7 @@ export function dhanConfig(env){
     pin: pin,
     totpSecret: totpSecret,
     storage: storage,
+    backend: backend,
     pinSet: !!pin,
     totpSecretSet: !!totpSecret,
     totpSecretValid: !!base32Decode(totpSecret),
@@ -167,10 +176,72 @@ export function openTokenStore(env, fetchImpl){
   };
 }
 
+// ---------------------------------------------------------------- Vercel env backend
+
+export function vercelEnvConfig(env){
+  env = env || process.env;
+  var token = String(env.VERCEL_API_TOKEN || "").trim();
+  var projectId = String(env.VERCEL_PROJECT_ID || "").trim();
+  if(!token || !projectId) return null;
+  return {
+    token: token,
+    projectId: projectId,
+    teamId: String(env.VERCEL_TEAM_ID || "").trim(),
+    deploymentId: String(env.VERCEL_DEPLOYMENT_ID || "").trim(),
+    projectName: String(env.VERCEL_PROJECT_NAME || "").trim() || "breakoutpro",
+    isProduction: String(env.VERCEL_ENV || "") == "production"
+  };
+}
+
+export function openVercelEnv(cfg, fetchImpl){
+  var f = fetchImpl || fetch;
+  function url(path, extra){
+    var q = [];
+    if(cfg.teamId) q.push("teamId=" + encodeURIComponent(cfg.teamId));
+    if(extra) q.push(extra);
+    return VERCEL_API + path + (q.length ? "?" + q.join("&") : "");
+  }
+  async function call(method, path, body, extra){
+    var r = await timedFetch(f, url(path, extra), {
+      method: method,
+      headers: { Authorization: "Bearer " + cfg.token, "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    var j = await r.json().catch(function(){ return null; });
+    return { ok: r.ok, status: r.status, json: j };
+  }
+  return {
+    // id of the production DHAN_ACCESS_TOKEN variable (values are not requested)
+    findEnvId: async function(){
+      var r = await call("GET", "/v10/projects/" + encodeURIComponent(cfg.projectId) + "/env");
+      if(!r.ok) return { ok:false, code:"vercel_env_list_failed", httpStatus:r.status };
+      var list = (r.json && r.json.envs) || [];
+      for(var i = 0; i < list.length; i++){
+        var e = list[i];
+        var t = Array.isArray(e.target) ? e.target : [e.target];
+        if(e.key == ENV_KEY && t.indexOf("production") >= 0) return { ok:true, id:e.id };
+      }
+      return { ok:false, code:"vercel_env_missing" };
+    },
+    patchEnv: async function(id, value){
+      var r = await call("PATCH", "/v9/projects/" + encodeURIComponent(cfg.projectId) + "/env/" + encodeURIComponent(id), { value: value });
+      return r.ok ? { ok:true } : { ok:false, code:"vercel_env_update_failed", httpStatus:r.status };
+    },
+    // Redeploys the running production deployment so the new env value is used.
+    redeploy: async function(){
+      if(!cfg.deploymentId) return { ok:false, code:"deployment_id_unknown" };
+      var r = await call("POST", "/v13/deployments", { name: cfg.projectName, deploymentId: cfg.deploymentId, target: "production" });
+      if(!r.ok) return { ok:false, code:"vercel_redeploy_failed", httpStatus:r.status };
+      return { ok:true, deploymentId: (r.json && r.json.id) || null };
+    }
+  };
+}
+
 // ---------------------------------------------------------------- state
 
 var memo = { rec:null, readAt:0 };
-export function _resetMemory(){ memo = { rec:null, readAt:0 }; }
+var lastManual = 0;
+export function _resetMemory(){ memo = { rec:null, readAt:0 }; lastManual = 0; }
 
 function deps(d){
   d = d || {};
@@ -180,6 +251,7 @@ function deps(d){
     fetch: d.fetch || fetch,
     now: d.now || function(){ return Date.now(); },
     store: ("store" in d) ? d.store : openTokenStore(env, d.fetch),
+    vercel: ("vercel" in d) ? d.vercel : (vercelEnvConfig(env) ? openVercelEnv(vercelEnvConfig(env), d.fetch) : null),
     sleep: d.sleep || function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
   };
 }
@@ -216,6 +288,9 @@ export async function getDhanToken(opts, d){
     if(!opts.fresh && memo.rec && (now - memo.readAt) < MEMORY_TTL_MS) rec = memo.rec;
     else { rec = await readStored(D); memo = { rec: rec, readAt: now }; }
     if(rec && rec.t && (!rec.exp || rec.exp > now)) return { token: rec.t, source: "stored" };
+  } else if(cfg.backend == "vercel" && memo.rec && memo.rec.t && memo.rec.t != cfg.envToken && (!memo.rec.exp || memo.rec.exp > now)){
+    // this instance just made a new token; the redeploy brings it to every other instance
+    return { token: memo.rec.t, source: "renewed_here" };
   }
   return { token: cfg.envToken, source: cfg.envToken ? "env" : "none" };
 }
@@ -271,6 +346,7 @@ export async function refreshDhanToken(opts, d){
   var cfg = dhanConfig(D.env);
   var base = { mode: cfg.mode };
   if(cfg.mode == "manual") return Object.assign(base, { ok:false, action:"none", code: cfg.storage ? "client_id_missing" : "storage_missing" });
+  if(cfg.backend == "vercel") return refreshViaVercelEnv(opts, D, cfg, base);
 
   var now = D.now();
   var stored = await readStored(D);
@@ -329,6 +405,58 @@ export async function refreshDhanToken(opts, d){
   }
 }
 
+// Vercel env backend: check Vercel access first (so a new token is never made and then lost),
+// make or renew the token, write it to DHAN_ACCESS_TOKEN, then redeploy production.
+async function refreshViaVercelEnv(opts, D, cfg, base){
+  var now = D.now();
+  if(opts.perRequest) return Object.assign(base, { ok:false, action:"none", code:"per_request_refresh_needs_upstash" });
+  // A preview build must never redeploy production with its own code.
+  var vc = vercelEnvConfig(D.env);
+  if(!vc || !vc.isProduction) return Object.assign(base, { ok:false, action:"none", code:"not_production" });
+  var cur = (memo.rec && memo.rec.t && memo.rec.t != cfg.envToken && (!memo.rec.exp || memo.rec.exp > now)) ? memo.rec.t : cfg.envToken;
+  var curExp = cur ? expiryOf(cur, null) : null;
+  if(!opts.force && curExp && (curExp - now) > REFRESH_WHEN_LEFT_MS){
+    return Object.assign(base, { ok:true, action:"skipped", expiresAt: new Date(curExp).toISOString() });
+  }
+  if(opts.force && lastManual && (now - lastManual) < 120000){
+    return Object.assign(base, { ok:false, action:"throttled", code:"recently_tried" });
+  }
+  lastManual = now;
+
+  var found;
+  try{ found = await D.vercel.findEnvId(); }catch(e){ found = { ok:false, code:"vercel_network_error" }; }
+  if(!found.ok) return Object.assign(base, { ok:false, action:"none" }, found);
+
+  var res;
+  try{
+    if(cfg.mode == "totp"){
+      res = await mintByTotp(D, cfg);
+    } else {
+      res = { ok:false, code:"no_active_token_to_renew" };
+      if(cur && !tokenShape(cur, cfg.clientId, now).expired) res = await renewToken(D, cfg, cur);
+    }
+  }catch(e){ res = { ok:false, code:"network_error" }; }
+  if(!res.ok) return Object.assign(base, { ok:false, action: cfg.mode == "totp" ? "mint" : "renew" }, stripToken(res));
+
+  var exp = expiryOf(res.token, now + DAY_MS - 3600 * 1000);
+  memo = { rec: { t: res.token, exp: exp, src: cfg.mode, at: now }, readAt: now };
+
+  // A renew has already expired the old token, so try the env write a few times before giving up.
+  var saved = { ok:false, code:"vercel_env_update_failed" };
+  for(var i = 0; i < 3 && !saved.ok; i++){
+    try{ saved = await D.vercel.patchEnv(found.id, res.token); }catch(e){ saved = { ok:false, code:"vercel_network_error" }; }
+    if(!saved.ok && i < 2) await D.sleep(800);
+  }
+  var action = cfg.mode == "totp" ? "minted" : "renewed";
+  if(!saved.ok) return Object.assign(base, { ok:false, action: action, expiresAt: new Date(exp).toISOString() }, saved);
+
+  var dep;
+  try{ dep = await D.vercel.redeploy(); }catch(e){ dep = { ok:false, code:"vercel_network_error" }; }
+  var out = Object.assign(base, { ok:true, action: action, expiresAt: new Date(exp).toISOString(), envUpdated: true, redeployed: !!dep.ok });
+  if(!dep.ok){ out.redeployCode = dep.code; if(dep.httpStatus) out.redeployHttpStatus = dep.httpStatus; }
+  return out;
+}
+
 function stripToken(r){
   var o = {};
   for(var k in r){ if(Object.prototype.hasOwnProperty.call(r, k) && k != "token") o[k] = r[k]; }
@@ -351,6 +479,7 @@ export async function dhanTokenStatus(opts, d){
     mode: cfg.mode,
     using: current.source,
     storage: cfg.storage,
+    backend: cfg.backend,
     clientIdSet: !!cfg.clientId,
     pinSet: cfg.pinSet,
     pinLooksRight: cfg.pinSet ? cfg.pinValid : null,
@@ -361,7 +490,7 @@ export async function dhanTokenStatus(opts, d){
     missing: []
   };
   if(!cfg.clientId) out.missing.push("DHAN_CLIENT_ID");
-  if(!cfg.storage) out.missing.push("UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN");
+  if(!cfg.storage) out.missing.push("UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN, or VERCEL_API_TOKEN + VERCEL_PROJECT_ID");
   if(!cfg.pinSet || !cfg.totpSecretSet) out.missing.push("DHAN_PIN + DHAN_TOTP_SECRET (for self-healing mode)");
   if(!(D.env.CRON_SECRET && String(D.env.CRON_SECRET).length >= 16)) out.missing.push("CRON_SECRET");
 
@@ -383,6 +512,8 @@ export async function dhanTokenStatus(opts, d){
   return out;
 }
 
+// Per-request refresh (after an invalid-token reply) only with the shared Upstash lock.
 export function canAutoRefresh(env){
-  return dhanConfig(env).mode != "manual";
+  var c = dhanConfig(env);
+  return c.mode != "manual" && c.backend == "upstash";
 }

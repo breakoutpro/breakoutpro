@@ -17,8 +17,7 @@ import { sessionAt } from "../src/alerts/alertEngine.js";
 import { toYahooSymbol, fromYahooSymbol } from "../src/market/marketData.js";
 import { analyzeSymbol } from "../src/market/intradayRadar.js";
 import { buildProfile } from "./_lib/stockProfile.js";
-import { dhanTokenStatus, refreshDhanToken } from "./_lib/dhanToken.js";
-import { cronAuthorized } from "./_lib/alertAuth.js";
+import { dhanTokenStatus } from "./_lib/dhanToken.js";
 import { getInstruments } from "./_lib/instruments.js";
 import { getProCandles } from "./_lib/proCandles.js";
 import { getGiftNifty } from "./_lib/giftNifty.js";
@@ -31,25 +30,13 @@ export default async function handler(req, res){
 
   // ---- Dhan access token auto-renew (api/_lib/dhanToken.js) ----
   // dhanToken        : public status, never shows a token. Add &check=1 to ask Dhan if it accepts it.
-  // dhanTokenRefresh : needs Authorization: Bearer CRON_SECRET (Vercel cron + GitHub schedule).
-  //                    Gets a fresh token only when under 13 hours are left; &force=1 always tries.
+  // The refresh itself lives in api/cron/renew-dhan-token.js (also reachable as /api/dhan-token-refresh).
   if(action == "dhanToken"){
     res.setHeader("Cache-Control", "no-store");
     try{
       return res.status(200).json(await dhanTokenStatus({ check: q.check == "1" }));
     }catch(e){
       return res.status(200).json({ ok:false, reason:"error" });
-    }
-  }
-  if(action == "dhanTokenRefresh"){
-    res.setHeader("Cache-Control", "no-store");
-    if(!cronAuthorized(req)) return res.status(401).json({ ok:false, reason:"unauthorized" });
-    try{
-      var rf = await refreshDhanToken({ force: q.force == "1" });
-      // Not set up yet is not a failure (no failing cron emails); a real Dhan or storage error is.
-      return res.status((rf.ok || rf.action == "none") ? 200 : 502).json(rf);
-    }catch(e){
-      return res.status(500).json({ ok:false, reason:"error" });
     }
   }
 

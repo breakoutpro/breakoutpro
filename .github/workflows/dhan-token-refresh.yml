@@ -1,6 +1,6 @@
 # BreakoutPro - keeps the Dhan access token fresh (api/_lib/dhanToken.js).
-# A Dhan token lives 24 hours. Vercel's own daily cron (vercel.json, about 7:00 to 8:00 AM IST)
-# is the main refresh; this free GitHub schedule is the backup and runs every 6 hours, so even a
+# A Dhan token lives 24 hours. Vercel's own crons (vercel.json, about 7:30-8:30 AM and PM IST)
+# are the main refresh; this free GitHub schedule is the backup and runs every 6 hours, so even a
 # token that is only renewed (not re-made) never runs out. The server skips the work when the
 # token still has more than 13 hours left, so most runs do nothing.
 # Needs one repository secret: CRON_SECRET (the same value as CRON_SECRET in Vercel).
@@ -35,7 +35,7 @@ jobs:
           FORCE: ${{ github.event.inputs.force }}
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET is not set in this repository's secrets"; exit 0; fi
-          URL="${APP_URL:-https://www.breakoutpro.in}/api/dhan-token-refresh"
+          URL="${APP_URL:-https://www.breakoutpro.in}/api/cron/renew-dhan-token"
           if [ "$FORCE" = "true" ]; then URL="$URL?force=1"; fi
           code=$(curl -sS -o out.json -w "%{http_code}" --max-time 60 \
             -H "Authorization: Bearer $CRON_SECRET" "$URL" || echo "000")

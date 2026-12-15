@@ -208,3 +208,127 @@ test("provider retries once with a fresh token after Dhan says invalid token", a
     _resetMemory();
   }
 });
+
+// ---------------------------------------------------------------- Vercel env backend (no Upstash)
+
+import { canAutoRefresh } from "../api/_lib/dhanToken.js";
+
+var VERCEL_ENV_BASE = { DHAN_CLIENT_ID:"1100001111", VERCEL_API_TOKEN:"vtok", VERCEL_PROJECT_ID:"prj_x", VERCEL_TEAM_ID:"team_y",
+  VERCEL_DEPLOYMENT_ID:"dpl_now", VERCEL_PROJECT_NAME:"breakoutpro", VERCEL_ENV:"production" };
+
+function fakeVercel(opts){
+  opts = opts || {};
+  var log = [];
+  return {
+    log: log,
+    findEnvId: async function(){ log.push("find"); return opts.findFails ? { ok:false, code:"vercel_env_list_failed", httpStatus:403 } : { ok:true, id:"env_1" }; },
+    patchEnv: async function(id, value){ log.push("patch:" + id); this.value = value; return opts.patchFails ? { ok:false, code:"vercel_env_update_failed", httpStatus:500 } : { ok:true }; },
+    redeploy: async function(){ log.push("redeploy"); return { ok:true, deploymentId:"dpl_new" }; }
+  };
+}
+
+test("vercel backend: TOTP mint writes DHAN_ACCESS_TOKEN and redeploys, response has no token", async function(){
+  _resetMemory();
+  var env = Object.assign({}, VERCEL_ENV_BASE, { DHAN_PIN:"123456", DHAN_TOTP_SECRET:"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", DHAN_ACCESS_TOKEN: fakeJwt({ exp: Math.floor(NOW / 1000) - 3600 }) });
+  assert.equal(dhanConfig(env).backend, "vercel");
+  assert.equal(dhanConfig(env).mode, "totp");
+  assert.equal(canAutoRefresh(env), false);
+  var minted = fakeJwt({ exp: Math.floor(NOW / 1000) + 24 * 3600 });
+  var v = fakeVercel();
+  var D = { env: env, store: null, vercel: v, now: function(){ return NOW; }, sleep: async function(){},
+    fetch: async function(url){ assert.ok(String(url).indexOf("https://auth.dhan.co/app/generateAccessToken?") == 0); return jsonResponse(200, { accessToken: minted }); } };
+  var r = await refreshDhanToken({}, D);
+  assert.equal(r.ok, true);
+  assert.equal(r.action, "minted");
+  assert.equal(r.envUpdated, true);
+  assert.equal(r.redeployed, true);
+  assert.deepEqual(v.log, ["find", "patch:env_1", "redeploy"]);
+  assert.equal(v.value, minted);
+  assert.equal(JSON.stringify(r).indexOf(minted), -1);
+  var t = await getDhanToken({}, D);
+  assert.equal(t.token, minted);
+  assert.equal(t.source, "renewed_here");
+});
+
+test("vercel backend: renew mode renews a live token; skips when over 13 hours are left", async function(){
+  _resetMemory();
+  var live = fakeJwt({ exp: Math.floor(NOW / 1000) + 10 * 3600 });
+  var fresh = fakeJwt({ exp: Math.floor(NOW / 1000) + 24 * 3600 });
+  var env = Object.assign({}, VERCEL_ENV_BASE, { DHAN_ACCESS_TOKEN: live });
+  var v = fakeVercel();
+  var seen = [];
+  var D = { env: env, store: null, vercel: v, now: function(){ return NOW; }, sleep: async function(){},
+    fetch: async function(url, o){ seen.push(url + " " + o.headers["access-token"]); return jsonResponse(200, { token: fresh }); } };
+  var r = await refreshDhanToken({}, D);
+  assert.equal(r.action, "renewed");
+  assert.deepEqual(seen, ["https://api.dhan.co/v2/RenewToken " + live]);
+  assert.equal(v.value, fresh);
+
+  _resetMemory();
+  var env2 = Object.assign({}, VERCEL_ENV_BASE, { DHAN_ACCESS_TOKEN: fresh });
+  var v2 = fakeVercel();
+  var r2 = await refreshDhanToken({}, { env: env2, store: null, vercel: v2, now: function(){ return NOW; }, fetch: async function(){ throw new Error("no call"); } });
+  assert.equal(r2.action, "skipped");
+  assert.deepEqual(v2.log, []);
+});
+
+test("vercel backend: expired token without PIN/TOTP cannot be renewed, Dhan not called", async function(){
+  _resetMemory();
+  var env = Object.assign({}, VERCEL_ENV_BASE, { DHAN_ACCESS_TOKEN: fakeJwt({ exp: Math.floor(NOW / 1000) - 60 }) });
+  var called = 0;
+  var r = await refreshDhanToken({ force:true }, { env: env, store: null, vercel: fakeVercel(), now: function(){ return NOW; }, sleep: async function(){},
+    fetch: async function(){ called++; return jsonResponse(200, {}); } });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "no_active_token_to_renew");
+  assert.equal(called, 0);
+});
+
+test("vercel backend: no Dhan call when Vercel access fails first; not on preview; not per request", async function(){
+  _resetMemory();
+  var live = fakeJwt({ exp: Math.floor(NOW / 1000) + 2 * 3600 });
+  var called = 0;
+  var f = async function(){ called++; return jsonResponse(200, { token:"x" }); };
+  var env = Object.assign({}, VERCEL_ENV_BASE, { DHAN_ACCESS_TOKEN: live });
+  var r = await refreshDhanToken({}, { env: env, store: null, vercel: fakeVercel({ findFails:true }), now: function(){ return NOW; }, fetch: f });
+  assert.equal(r.code, "vercel_env_list_failed");
+  _resetMemory();
+  var r2 = await refreshDhanToken({}, { env: Object.assign({}, env, { VERCEL_ENV:"preview" }), store: null, vercel: fakeVercel(), now: function(){ return NOW; }, fetch: f });
+  assert.equal(r2.code, "not_production");
+  var r3 = await refreshDhanToken({ force:true, perRequest:true }, { env: env, store: null, vercel: fakeVercel(), now: function(){ return NOW; }, fetch: f });
+  assert.equal(r3.code, "per_request_refresh_needs_upstash");
+  assert.equal(called, 0);
+});
+
+test("vercel backend: manual tries are limited to one per 2 minutes", async function(){
+  _resetMemory();
+  var env = Object.assign({}, VERCEL_ENV_BASE, { DHAN_PIN:"123456", DHAN_TOTP_SECRET:"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" });
+  var n = 0;
+  var D = { env: env, store: null, vercel: fakeVercel(), now: function(){ return NOW; }, sleep: async function(){},
+    fetch: async function(){ n++; return jsonResponse(200, { accessToken: fakeJwt({ exp: Math.floor(NOW / 1000) + 86400, n:n }) }); } };
+  assert.equal((await refreshDhanToken({ force:true }, D)).action, "minted");
+  assert.equal((await refreshDhanToken({ force:true }, D)).action, "throttled");
+  assert.equal(n, 1);
+});
+
+test("cron route: Bearer or ?secret= only, never echoes a token", async function(){
+  var route = await import("../api/cron/renew-dhan-token.js");
+  var saved = {};
+  ["CRON_SECRET","DHAN_CLIENT_ID","VERCEL_API_TOKEN","VERCEL_PROJECT_ID","UPSTASH_REDIS_REST_URL","KV_REST_API_URL"].forEach(function(k){ saved[k] = process.env[k]; delete process.env[k]; });
+  process.env.CRON_SECRET = "0123456789abcdef0123";
+  function mk(){ return { code:0, body:null, h:{}, setHeader:function(k, v){ this.h[k] = v; }, status:function(c){ this.code = c; return this; }, json:function(b){ this.body = b; return this; } }; }
+  try{
+    var r1 = mk(); await route.default({ query:{}, headers:{} }, r1);
+    assert.equal(r1.code, 401);
+    var r2 = mk(); await route.default({ query:{ secret:"wrong-secret-wrong-1" }, headers:{} }, r2);
+    assert.equal(r2.code, 401);
+    var r3 = mk(); await route.default({ query:{ secret:"0123456789abcdef0123" }, headers:{} }, r3);
+    assert.equal(r3.code, 200);
+    assert.equal(r3.body.trigger, "manual");
+    assert.equal(r3.body.code, "storage_missing");
+    var r4 = mk(); await route.default({ query:{}, headers:{ authorization:"Bearer 0123456789abcdef0123" } }, r4);
+    assert.equal(r4.body.trigger, "schedule");
+    assert.equal(r4.h["Cache-Control"], "no-store");
+  }finally{
+    Object.keys(saved).forEach(function(k){ if(saved[k] == undefined) delete process.env[k]; else process.env[k] = saved[k]; });
+  }
+});

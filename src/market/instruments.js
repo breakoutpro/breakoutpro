@@ -65,9 +65,13 @@ export function loadInstruments(){
 function norm(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9&]/g, ""); }
 
 // Ranks: exact symbol, symbol prefix, company word prefix, symbol contains, company contains.
+// Old NSE symbols people still type, mapped to the symbol the exchange uses now.
+var FORMER = { ZOMATO:"ETERNAL", MOTHERSUMI:"MOTHERSON", LTI:"LTIM", MINDTREE:"LTIM", ADANITRANS:"ADANIENSOL", MCDOWELL:"UNITDSPR", "MCDOWELL-N":"UNITDSPR" };
+
 export function searchInstruments(items, query, limit){
   var q = String(query || "").trim().toUpperCase();
   if(!q) return [];
+  var renamed = FORMER[q] || null;
   var nq = norm(q);
   var max = limit || 20;
   var buckets = [[], [], [], [], []];
@@ -76,7 +80,7 @@ export function searchInstruments(items, query, limit){
     var it = all[i];
     var s = it.sym, n = String(it.name || "").toUpperCase();
     var rank = -1;
-    if(s == q || norm(s) == nq) rank = 0;
+    if(s == q || norm(s) == nq || (renamed && s == renamed)) rank = 0;
     else if(s.indexOf(q) == 0 || (nq && norm(s).indexOf(nq) == 0)) rank = 1;
     else if(n.indexOf(q) == 0 || n.indexOf(" " + q) >= 0) rank = 2;
     else if(nq.length >= 2 && norm(s).indexOf(nq) >= 0) rank = 3;

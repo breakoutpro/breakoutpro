@@ -94,6 +94,7 @@ export function createCollector(){
       var sym = get("sym").toUpperCase();
       var id = get("id");
       if(!sym || !/^\d+$/.test(id) || !/^[A-Z0-9&_-]{1,25}$/.test(sym)) return;
+      if(/NSETEST$/.test(sym)) return;                 // exchange test symbols, not real stocks
       var prev = eq[sym];
       // Prefer the main EQ series row when a symbol appears in more than one series.
       if(prev && prev.series == "EQ") return;

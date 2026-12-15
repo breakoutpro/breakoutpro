@@ -148,6 +148,8 @@ async function fromYahoo(sym, spec){
   var h = await getHistory(sym, spec.y[1], spec.y[0]);
   if(!h || !h.candles || !h.candles.length) return { ok:false, reason:h && h.reason ? "yahoo_" + h.reason : "yahoo_empty" };
   var rows = h.candles.map(function(c){ return { t:c.time, o:c.open, h:c.high, l:c.low, c:c.close, v:c.volume || 0 }; });
+  // Yahoo adds a 15:30 IST closing tick to intraday data; it is not a trading candle.
+  if(spec.base != "D") rows = rows.filter(function(r){ var m = Math.floor(((r.t + 19800) % 86400) / 60); return m < 930; });
   return { ok:true, rows:rows };
 }
 

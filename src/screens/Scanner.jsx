@@ -29,7 +29,7 @@ function clock(ms){
 function Badge(p){
   var c = useTheme().c;
   var col = p.tone == "up" ? c.up : (p.tone == "down" ? c.down : c.warn);
-  return <span style={{ fontSize:9.5, fontWeight:800, color:col, border:"1px solid " + col, borderRadius:4, padding:"1px 5px", whiteSpace:"nowrap", letterSpacing:0.2 }}>{p.label}</span>;
+  return <span style={{ fontSize:10, fontWeight:800, color:col, border:"1px solid " + col, borderRadius:4, padding:"1px 5px", whiteSpace:"nowrap", letterSpacing:0.2 }}>{p.label}</span>;
 }
 
 export default function ScannerScreen(props){
@@ -48,14 +48,14 @@ export default function ScannerScreen(props){
   function toggle(id){ setSel(sel.indexOf(id) >= 0 ? sel.filter(function(x){ return x != id; }) : sel.concat([id])); }
   function open(sym){ if(props.onStock) props.onStock({ sym:sym }); }
   var cols = "minmax(96px,1fr) 92px 78px 64px 56px minmax(0,3.2fr)";
-  var pill = function(on){ return { background:on ? c.blue : "none", border:"1px solid " + (on ? c.blue : c.border), borderRadius:16, padding:"5px 11px", color:on ? "#FFFFFF" : c.text2, fontSize:11.5, fontWeight:on ? 800 : 600, cursor:"pointer", fontFamily:"inherit", flexShrink:0, whiteSpace:"nowrap" }; };
+  var pill = function(on){ return { background:on ? c.blue : "none", border:"1px solid " + (on ? c.blue : c.border), borderRadius:16, padding:"5px 11px", color:on ? "#FFFFFF" : c.text2, fontSize:12, fontWeight:on ? 800 : 600, cursor:"pointer", fontFamily:"inherit", flexShrink:0, whiteSpace:"nowrap" }; };
 
   return (
     <div style={{ background:c.bg, minHeight:"100%", paddingBottom:80, fontFamily:"Inter,Arial,sans-serif", color:c.text1, width:"100%", boxSizing:"border-box" }}>
       <div style={{ padding:mobile ? "10px 12px 6px" : "12px 16px 8px", display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
         <span style={{ fontSize:mobile ? 16 : 18, fontWeight:900 }}>Live Signal Matrix</span>
         <span style={{ fontSize:10, fontWeight:900, color:c.up, border:"1px solid " + c.up, padding:"2px 7px", borderRadius:5, letterSpacing:0.5 }}>REAL DATA</span>
-        <span style={{ fontSize:11, color:c.text3 }}>{has ? (scan.scanned || all.length) + " NIFTY 50 stocks" : "NIFTY 50"} &bull; daily candles &bull; Yahoo Finance, delayed{asOf ? " \u2022 session " + asOf : ""}{scan.fetchedAt ? " \u2022 updated " + clock(scan.fetchedAt) : ""}{scan.failed && has ? " \u2022 last good data" : ""}</span>
+        <span style={{ fontSize:11, color:c.text3 }}>{has ? (scan.scanned || all.length) + " NIFTY 50 stocks" : "NIFTY 50"} &bull; daily candles &bull; Market data{asOf ? " \u2022 session " + asOf : ""}{scan.fetchedAt ? " \u2022 updated " + clock(scan.fetchedAt) : ""}{scan.failed && has ? " \u2022 last good data" : ""}</span>
         <button onClick={scan.refresh} style={{ marginLeft:"auto", background:"none", border:"1px solid " + c.border, borderRadius:8, padding:"4px 10px", color:c.text2, fontSize:11, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>{scan.state == "loading" ? "Loading..." : "Refresh"}</button>
       </div>
 

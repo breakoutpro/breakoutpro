@@ -3,6 +3,8 @@ import { CANDLE_PATTERNS, OI_TOPICS, STRATEGIES, RISK_TOPICS, PSYCH_TOPICS, PRIC
 
 import { useTheme } from "../theme/ThemeProvider";
 import { t, useLang } from "../i18n/translations";
+import { ModuleList, ModuleView, initialLearnLang } from "./learn/LearnModules";
+import { readProgress } from "../learn/learnProgress";
 var G="#00C853",R="#EF4444";
 var DB="#0A0E1A",CB="#0F1629",BD="#1E2D4A";
 var T1="#FFFFFF",T2="#8899BB";
@@ -98,7 +100,7 @@ function Section(props){
   );
 }
 
-export default function LearnScreen(){
+export default function LearnScreen(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
   useLang();
   R=theme.c.down;
@@ -107,7 +109,13 @@ export default function LearnScreen(){
   DB=theme.c.bg; CB=theme.c.card; BD=theme.c.border; T2=theme.c.text2;
 
   var [sec,setSec]=useState("home");
+  var [mod,setMod]=useState(null);
+  var [llang,setLlang]=useState(initialLearnLang);
+  var [prog,setProg]=useState(readProgress);
   var back=function(){setSec("home");};
+  var setTab=props.setTab||function(){};
+
+  if(mod) return <ModuleView id={mod} lang={llang} setLang={setLlang} setProgress={setProg} setTab={setTab} onBack={function(){setMod(null);}}/>;
 
   if(sec=="candles") return (
     <Section onBack={back} title={t("learn.sec.candles.t")} sub={t("learn.patterns_count",{n:CANDLE_PATTERNS.length})}>
@@ -151,6 +159,13 @@ export default function LearnScreen(){
       <div style={{padding:16}}>
         <div style={{fontSize:22,fontWeight:900,color:T1,marginBottom:4}}>{t("learn.title_a")} <span style={{color:BLUE}}>{t("learn.title_b")}</span></div>
         <div style={{fontSize:12,color:T2,marginBottom:16}}>{t("learn.offline")}</div>
+
+        <ModuleList lang={llang} setLang={setLlang} progress={prog} onOpen={setMod}/>
+
+        <button data-testid="learn-paper" onClick={function(){setTab("paper");}} style={{width:"100%",textAlign:"left",background:CB,border:"1px solid "+BLUE,borderRadius:12,padding:"12px 14px",marginBottom:16,cursor:"pointer",fontFamily:"inherit"}}>
+          <div style={{fontSize:13,fontWeight:800,color:T1}}>{llang=="te" ? "\u0c2a\u0c47\u0c2a\u0c30\u0c4d \u0c1f\u0c4d\u0c30\u0c47\u0c21\u0c3f\u0c02\u0c17\u0c4d \u0c2a\u0c4d\u0c30\u0c3e\u0c15\u0c4d\u0c1f\u0c40\u0c38\u0c4d \u0c38\u0c3f\u0c2e\u0c4d\u0c2f\u0c41\u0c32\u0c47\u0c1f\u0c30\u0c4d" : "Paper Trading Practice Simulator"} &#8250;</div>
+          <div style={{fontSize:12,color:T2,marginTop:3}}>{llang=="te" ? "\u0c35\u0c30\u0c4d\u0c1a\u0c41\u0c35\u0c32\u0c4d \u0c21\u0c2c\u0c4d\u0c2c\u0c41\u0c24\u0c4b \u0c28\u0c47\u0c30\u0c4d\u0c1a\u0c41\u0c15\u0c41\u0c28\u0c4d\u0c28\u0c26\u0c3f \u0c2a\u0c4d\u0c30\u0c3e\u0c15\u0c4d\u0c1f\u0c40\u0c38\u0c4d \u0c1a\u0c47\u0c2f\u0c02\u0c21\u0c3f" : "Practise what you learned with virtual money, no real orders"}</div>
+        </button>
 
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
           {TOPICS.map(function(tc){

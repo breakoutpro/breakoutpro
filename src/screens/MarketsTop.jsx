@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { TAGLINE, INDEX_STRIP, MOOD, FIIDII, GLOBAL } from "./MarketsTopData";
-import { IndexDetailPage, VIXDetailPage, FlowDetailPage } from "./MarketsTopDetail";
+import { TAGLINE, INDEX_STRIP, MOOD, GLOBAL } from "./MarketsTopData";
+import { IndexDetailPage, VIXDetailPage } from "./MarketsTopDetail";
+import FiiDiiCard from "../components/FiiDiiCard";
 import IndexFullPage from "./IndexFullPage";
 import { useDensity } from "../theme/density";
 import { useQuotes } from "../market/useQuotes";
@@ -15,7 +16,7 @@ var BG="#050505",CARD="#101318",CARD2="#0B0E13",BD="#1B2330";
 var UP="#22C55E",DOWN="#EF4444",BLUE="#3B82F6";
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472";
 
-// Sections below still show static sample values (no verified provider for sentiment score, FII/DII or global
+// Sections below still show static sample values (no verified provider for sentiment score or global
 // markets in this project). They are labelled so they can never pass for live data.
 function SampleTag(){
   var theme = useTheme();
@@ -53,7 +54,6 @@ export default function MarketsTop(props){
   if(view&&view.type=="index") return <IndexFullPage idx={{key:view.key,label:view.label,ltp:view.val,up:view.up,pct:view.pct}} onBack={function(){setView(null);}}/>;
   if(view&&view.type=="gift")  return <IndexDetailPage idxKey="GIFT" onBack={function(){setView(null);}} onStock={props.onStock}/>;
   if(view&&view.type=="vix")   return <VIXDetailPage onBack={function(){setView(null);}}/>;
-  if(view&&view.type=="flow")  return <FlowDetailPage onBack={function(){setView(null);}}/>;
 
   function openIdx(k){
     if(k=="VIX"){ setView({type:"vix"}); return; }
@@ -103,26 +103,8 @@ export default function MarketsTop(props){
       </div>
 
       </div>
-      {/* FII / DII - clickable to full details */}
-      <div onClick={function(){setView({type:"flow"});}} style={{cursor:"pointer",minWidth:0}}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",margin:"0 0 9px"}}>
-          <span style={{fontSize:12,color:T2,fontWeight:800,letterSpacing:0.6}}>INSTITUTIONAL FLOW  &#8226;  FII / DII<SampleTag/></span>
-          <span style={{fontSize:12,color:BLUE,fontWeight:700}}>View details &#8250;</span>
-        </div>
-        <div style={{background:CARD,border:"1px solid "+BD,borderRadius:D.on?12:16,overflow:"hidden",marginBottom:D.on?0:16}}>
-          {FIIDII.map(function(x,i){
-            return (
-              <div key={x.name} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:D.on?"6px 12px":"12px 12px",borderBottom:i<FIIDII.length-1?"1px solid "+BD:"none"}}>
-                <div>
-                  <div style={{fontSize:12,fontWeight:700,color:T1}}>{x.name}</div>
-                  <div style={{fontSize:12,color:T3,marginTop:4}}>{x.note}</div>
-                </div>
-                <div style={{fontSize:14,fontWeight:800,color:x.up?UP:DOWN,fontFamily:"monospace"}}>{x.val}</div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      {/* FII / DII daily activity - NSE daily report, empty state when unavailable */}
+      <div style={{minWidth:0,marginBottom:D.on?0:16}}><FiiDiiCard onOpen={function(){setTab("fiidii");}}/></div>
 
       </div>
       {/* GLOBAL MARKETS */}

@@ -253,7 +253,7 @@ test("message builder: instrument, timeframe, anchor, line value, candle-close t
     assert.ok(m.title.indexOf(ev.reason.level.toFixed(2)) >= 0, l + " line value in title");
     assert.ok(m.reason.indexOf("100.00") >= 0 && m.reason.indexOf("0.50") >= 0, l + " anchor and scale: " + m.reason);
     assert.ok(m.reason.indexOf("IST") >= 0, l + " anchor time");
-    assert.ok(m.body.indexOf("Yahoo Finance") >= 0 && m.body.indexOf("10:15") >= 0 && m.body.indexOf("IST") >= 0, l + " " + m.body);
+    assert.ok(m.body.indexOf("Market data") >= 0 && m.body.indexOf("10:15") >= 0 && m.body.indexOf("IST") >= 0, l + " " + m.body);
     assert.ok(m.fresh.length > 0 && m.voice.length > 0);
   });
   var en = buildMessage(ev, "en"); assert.match(en.reason, /Candle close confirmed/); assert.match(en.reason, /above/);

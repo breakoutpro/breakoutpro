@@ -74,7 +74,7 @@ function parseScanner(j){
   if(!j || j.ok == false || !Array.isArray(j.results)) return null;
   return {
     rows:j.results, levels:j.levels || [], movers:j.movers || [], breadth:j.breadth || null,
-    sectors:j.sectors || [], scanned:j.scanned != null ? j.scanned : (j.movers || []).length,
+    sectors:j.sectors || [], benchmark:j.benchmark || null, scanned:j.scanned != null ? j.scanned : (j.movers || []).length,
     universe:j.universe || null, generatedAt:j.generatedAt || null
   };
 }
@@ -87,7 +87,7 @@ export function useLiveScanner(){
   return {
     state:s.state, failed:s.failed, fetchedAt:s.fetchedAt,
     rows:d ? d.rows : [], levels:d ? d.levels : [], movers:d ? d.movers : [],
-    breadth:d ? d.breadth : null, sectors:d ? d.sectors : [],
+    breadth:d ? d.breadth : null, sectors:d ? d.sectors : [], benchmark:d ? d.benchmark : null,
     scanned:d ? d.scanned : null, universe:d ? d.universe : null,
     generatedAt:d ? d.generatedAt : null, refresh:scannerStore.refresh
   };

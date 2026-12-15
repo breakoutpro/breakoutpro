@@ -160,7 +160,7 @@ export default function SmartWatchlist(props){
       <div style={Object.assign({}, card, { background:"rgba(212,175,55,0.06)", border:"1px solid rgba(212,175,55,0.3)" })}>
         <div style={Object.assign({}, h, { color:"#D4AF37" })}>How background alerts work</div>
         <div style={{ fontSize:12, color:c.text2, lineHeight:1.6 }}>
-          With background alerts on, the Breakout Pro server checks each stock on the timeframe you picked (5m, 15m, 1H or 1D) every few minutes in market hours, and sends a phone notification even when the app is closed, for example "TCS 5m Doji near support zone". Voice speaks the alert while Breakout Pro is open. With background alerts off, the bot scans only while the app is open. Candles are Yahoo Finance data, a few minutes delayed. Educational only, not a trade signal.
+          With background alerts on, the Breakout Pro server checks each stock on the timeframe you picked (5m, 15m, 1H or 1D) every few minutes in market hours, and sends a phone notification even when the app is closed, for example "TCS 5m Doji near support zone". Voice speaks the alert while Breakout Pro is open. With background alerts off, the bot scans only while the app is open. Each alert shows the time of the candle it is based on. Educational only, not a trade signal.
         </div>
       </div>
 

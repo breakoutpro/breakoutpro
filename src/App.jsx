@@ -86,7 +86,8 @@ var OptionsIntelPro  = lazy(function(){ return import("./screens/OptionsIntelPro
 var StockResearchPro = lazy(function(){ return import("./screens/StockResearchPro"); });
 var MarketReplaySimulator = lazy(function(){ return import("./screens/MarketReplaySimulator"); });
 var EconomicCalendarPro = lazy(function(){ return import("./screens/EconomicCalendarPro"); });
-var FiiDiiIntelligencePro = lazy(function(){ return import("./screens/FiiDiiIntelligencePro"); });
+var FiiDiiScreen = lazy(function(){ return import("./screens/FiiDiiScreen"); });
+var SectorView = lazy(function(){ return import("./screens/sector/SectorView"); });
 var MarketHeatmapPro = lazy(function(){ return import("./screens/MarketHeatmapPro"); });
 var DividendTrackerPro = lazy(function(){ return import("./screens/DividendTrackerPro"); });
 var GlobalMarketsPro = lazy(function(){ return import("./screens/GlobalMarketsPro"); });
@@ -96,25 +97,6 @@ function Loader() {
   return (
     <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:200,color:G,fontSize:14,fontWeight:700}}>
       Loading...
-    </div>
-  );
-}
-
-function FiiScreen() {
-  var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-  var DB=theme.c.bg,CB=theme.c.card,BD=theme.c.border,T1=theme.c.text1,T2=theme.c.text2,T3=theme.c.text3;
-  // No verified FII/DII data provider exists anywhere in this codebase -
-  // confirmed via a complete repository audit. This screen previously
-  // showed entirely fabricated numbers (+2,340 / -890 / a 4-day fake
-  // history) with no "demo" label at all. Replaced with an honest
-  // unavailable state rather than any invented value.
-  return (
-    <div style={{background:DB,minHeight:"100%",paddingBottom:80,padding:16,fontFamily:"Inter,Arial,sans-serif"}}>
-      <div style={{fontSize:18,fontWeight:900,color:T1,marginBottom:16}}>FII / <span style={{color:theme.c.brand}}>DII</span></div>
-      <div style={{background:CB,border:"1px solid "+BD,borderRadius:14,padding:20,textAlign:"center"}}>
-        <div style={{fontSize:13,fontWeight:800,color:T2,marginBottom:6}}>No verified FII/DII provider connected</div>
-        <div style={{fontSize:12,color:T3,lineHeight:1.6}}>Connect a verified institutional-flow data source to activate FII/DII net flow figures here.</div>
-      </div>
     </div>
   );
 }
@@ -193,7 +175,8 @@ function MoreScreen(props) {
       {id:"stockresearchpro", label:"AI Stock Research Pro", sub:"Real technical analysis, honest data-availability"},
       {id:"marketreplay", label:"Market Replay Simulator", sub:"Replay real historical candles, mark your decisions"},
       {id:"econcalendar", label:"Economic Calendar Pro", sub:"Educational/Demo Calendar - RBI, Fed, CPI, earnings & more"},
-      {id:"fiidiipro", label:"FII / DII Intelligence Pro", sub:"Educational/Demo Data - flow trends, buy vs sell"},
+      {id:"fiidii", label:"FII / DII Activity", sub:"Daily institutional cash flow from NSE"},
+      {id:"rotation", label:"Sector Rotation", sub:"Leading and lagging sectors vs NIFTY 50"},
       {id:"marketheatmap", label:"Market Heatmap Pro", sub:"Real sector data where available, demo elsewhere"},
       {id:"dividendtracker", label:"Dividend Tracker Pro", sub:"Educational/Demo Dividend Tracker - dates, yield & more"},
       {id:"globalmarketspro", label:"Global Markets Dashboard Pro", sub:"Real data where available, demo elsewhere"},
@@ -253,7 +236,40 @@ function AppInner() {
   var [splash,setSplash] = useState(true);
   var [showTutorial,setShowTutorial] = useState(function(){ try{ return shouldShowTutorial(); }catch(e){ return false; } });
   var [user,setUser] = useState(saved);
-  var [tab,setTab] = useState("home");
+  var [tab,setTabState] = useState("home");
+  // ---- Navigation with real browser history ---------------------------------
+  // Every screen change pushes one history entry, so Back (the in-app arrow,
+  // the browser button or the Android gesture) returns to the PREVIOUS screen
+  // at once - with its scroll position - instead of always jumping to Home.
+  var tabRef = useRef("home");
+  var navStack = useRef([]);
+  var scrollMem = useRef({});
+  var restoreTab = useRef(null);
+  function rememberScroll(cur){
+    try{
+      var el = colScrollRef.current && colScrollRef.current.scrollTop ? colScrollRef.current : shellScrollRef.current;
+      scrollMem.current[cur] = el ? el.scrollTop : 0;
+    }catch(e){}
+  }
+  function setTab(newTab){
+    if(!newTab) return;
+    var cur = tabRef.current;
+    if(newTab == cur) return;
+    var st = navStack.current;
+    if(st.length && st[st.length-1] == newTab){ goBack(newTab); return; }
+    rememberScroll(cur);
+    st.push(cur);
+    if(st.length > 60) st.shift();
+    try{ window.history.pushState({ tab:newTab, depth:st.length }, "", ""); }catch(e){}
+    tabRef.current = newTab;
+    setTabState(newTab);
+  }
+  function goBack(fallback){
+    if(navStack.current.length){
+      try{ window.history.back(); return; }catch(e){}
+    }
+    setTab(fallback || "home");
+  }
   // Symbol for Scalper Mode, set by a Home "Scalp" button (null = NIFTY).
   var [scalpSym,setScalpSym] = useState(null);
   function openScalper(sym){ setScalpSym(sym || null); setTab("scalper"); }
@@ -303,26 +319,31 @@ function AppInner() {
     if (!document.getElementById("bp-global-css")) {
       var el = document.createElement("style");
       el.id = "bp-global-css";
-      el.textContent = "@keyframes slideDown{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:translateY(0)}} @keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}} @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}} body{background:var(--bp-bg,#090d16);color:var(--bp-text,#FFFFFF);} * {-webkit-tap-highlight-color:transparent;} input,select,textarea{color:var(--bp-text,#FFFFFF);border-color:var(--bp-border,#1e293b);} ::-webkit-scrollbar{width:2px;height:2px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:var(--bp-border,#1e293b);border-radius:10px}";
+      el.textContent = "@keyframes slideDown{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:translateY(0)}} @keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}} @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}} body{background:var(--bp-bg,#090d16);color:var(--bp-text,#FFFFFF);} * {-webkit-tap-highlight-color:transparent;} body,table,input,button{font-variant-numeric:tabular-nums;} input,select,textarea{color:var(--bp-text,#FFFFFF);border-color:var(--bp-border,#1e293b);} ::-webkit-scrollbar{width:2px;height:2px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:var(--bp-border,#1e293b);border-radius:10px}";
       document.head.appendChild(el);
     }
     return function(){clearTimeout(t);};
   },[]);
 
-  // Browser back button support
-  var MORE_SCREENS = ["global","heatmap","fiidii","journal","challenges","sub","tools","candle","chart","detector","analysis","scalper","quiz","briefing","oi","alerts","settings","patterns","paper","share","morning","watchlist"];
+  // Browser / gesture Back: show the screen saved in that history entry.
   useEffect(function(){
-    function onBack(e){
-      e.preventDefault();
-      if(MORE_SCREENS.indexOf(tab) != -1){
-        setTab("home");
-      } else if(tab != "home"){
-        setTab("home");
-      }
+    try{ window.history.replaceState({ tab:"home", depth:0 }, "", ""); }catch(e){}
+    function onPop(e){
+      var st = e && e.state;
+      if(st && st.bpNewsReader) return;
+      var t = st && st.tab ? st.tab : "home";
+      var depth = st && st.depth != null ? Number(st.depth) : 0;
+      navStack.current = navStack.current.slice(0, Math.max(0, depth));
+      if(t == tabRef.current) return;
+      rememberScroll(tabRef.current);
+      restoreTab.current = t;
+      tabRef.current = t;
+      setTabState(t);
     }
-    window.addEventListener("popstate", onBack);
-    return function(){window.removeEventListener("popstate", onBack);};
-  },[tab]);
+    window.addEventListener("popstate", onPop);
+    return function(){ window.removeEventListener("popstate", onPop); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
 
   useEffect(function(){
     if(!document.getElementById("bp-css")){
@@ -343,16 +364,35 @@ function AppInner() {
   var colScrollRef = useRef(null);
   var shellScrollRef = useRef(null);
   useEffect(function(){
-    try{ if(colScrollRef.current) colScrollRef.current.scrollTop = 0; }catch(e){}
-    try{ if(shellScrollRef.current) shellScrollRef.current.scrollTop = 0; }catch(e){}
+    var y = restoreTab.current == tab ? (scrollMem.current[tab] || 0) : 0;
+    restoreTab.current = null;
+    function put(){
+      try{ if(colScrollRef.current) colScrollRef.current.scrollTop = y; }catch(e){}
+      try{ if(shellScrollRef.current) shellScrollRef.current.scrollTop = y; }catch(e){}
+    }
+    put();
+    if(y > 0){ try{ requestAnimationFrame(put); setTimeout(put, 120); }catch(e){} }
   },[tab]);
 
-  function goTo(newTab){
-    if(newTab != tab){
-      window.history.pushState({tab: newTab}, "", "");
-    }
-    setTab(newTab);
-  }
+  // Fetch the code of the most used screens in the background once the app is idle,
+  // so opening them (and coming Back to them) never waits on a download.
+  useEffect(function(){
+    var loaders = [
+      function(){ return import("./screens/StockIntel360"); },
+      function(){ return import("./screens/OptionsIntelPro"); },
+      function(){ return import("./screens/sector/SectorView"); },
+      function(){ return import("./screens/SearchScreen"); },
+      function(){ return import("./screens/Guardian"); },
+      function(){ return import("./screens/ScalperMode"); },
+      function(){ return import("./screens/Alerts"); },
+      function(){ return import("./screens/PaperTrading"); },
+      function(){ return import("./screens/FiiDiiScreen"); }
+    ];
+    var idle = typeof window != "undefined" && window.requestIdleCallback ? window.requestIdleCallback : function(fn){ return setTimeout(fn, 2500); };
+    var h = idle(function(){ loaders.forEach(function(l){ try{ l().catch(function(){}); }catch(e){} }); });
+    return function(){ try{ if(window.cancelIdleCallback) window.cancelIdleCallback(h); else clearTimeout(h); }catch(e){} };
+  },[]);
+
 
   function login(u){
     if(!u.trialStart)u.trialStart=Date.now();
@@ -390,7 +430,7 @@ function AppInner() {
   var hp={news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones"];
+  var KNOWN_TABS = ["home","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones","sector","rotation"];
 
   function renderScreen(){
     // One shared market feed (mm) for every screen via MoodProvider, so
@@ -403,43 +443,45 @@ function AppInner() {
         {tab=="home"     ? <HomeScreen mm={mm} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
         {tab=="markets"  ? <MarketsScreen setTab={setTab} onStock={open360}/> : null}
         {tab=="scan"     ? <ScannerScreen onStock={open360}/> : null}
-        {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){setTab("home");}} /> : null}
-        {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){setTab("home");}} /> : null}
-        {tab=="backtest" ? <Backtesting     setTab={setTab} onBack={function(){setTab("home");}} /> : null}
-        {tab=="strategy" ? <StrategyBuilderHome onBack={function(){setTab("home");}} /> : null}
-        {tab=="profile"  ? <Profile setTab={setTab} user={user} isPrem={isPrem} onBack={function(){setTab("home");}} /> : null}
-        {tab=="referral" ? <ReferralSystem setTab={setTab} user={user} onBack={function(){setTab("home");}} /> : null}
-        {tab=="datahub"  ? <DataHub setTab={setTab} onBack={function(){setTab("home");}} /> : null}
-        {tab=="marketclose" ? <MarketCloseSummary setTab={setTab} onBack={function(){setTab("home");}} /> : null}
-        {tab=="search"      ? <SearchScreen onBack={function(){setTab("home");}} onSelect={function(s){setSelectedStock(s);open360(s);}} /> : null}
-        {tab=="stock360"    ? <StockIntel360 stock={stock360} onBack={function(){setTab(stock360Back || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
-        {tab=="smartwatch"  ? <SmartWatchlist isPrem={isPrem || isAdmin} loggedIn={!!user} status={botStatus} setTab={setTab} onStock={open360} onBack={function(){setTab("more");}}/> : null}
-        {tab=="signals"     ? <SignalsPage setTab={setTab} onBack={function(){setTab("home");}} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
-        {tab=="optsell"     ? <OptSellAcademy setTab={setTab} onBack={function(){setTab("learn");}}/> : null}
-        {tab=="optsellhub"  ? <OptSellHub setTab={setTab} onBack={function(){setTab("home");}}/> : null}
-        {tab=="guardian"    ? <Guardian setTab={setTab} onStock={open360} onBack={function(){setTab("home");}}/> : null}
-        {tab=="expiryalerts"? <ExpiryAlerts setTab={setTab} onBack={function(){setTab("home");}}/> : null}
-        {tab=="alerthistory"? <AlertHistoryScreen onBack={function(){setTab("home");}}/> : null}
-        {tab=="ipo"         ? <IPOCenterPro onBack={function(){setTab("home");}} /> : null}
+        {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){goBack("home");}} /> : null}
+        {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){goBack("home");}} /> : null}
+        {tab=="backtest" ? <Backtesting     setTab={setTab} onBack={function(){goBack("home");}} /> : null}
+        {tab=="strategy" ? <StrategyBuilderHome onBack={function(){goBack("home");}} /> : null}
+        {tab=="profile"  ? <Profile setTab={setTab} user={user} isPrem={isPrem} onBack={function(){goBack("home");}} /> : null}
+        {tab=="referral" ? <ReferralSystem setTab={setTab} user={user} onBack={function(){goBack("home");}} /> : null}
+        {tab=="datahub"  ? <DataHub setTab={setTab} onBack={function(){goBack("home");}} /> : null}
+        {tab=="marketclose" ? <MarketCloseSummary setTab={setTab} onBack={function(){goBack("home");}} /> : null}
+        {tab=="search"      ? <SearchScreen onBack={function(){goBack("home");}} onSelect={function(s){setSelectedStock(s);open360(s);}} /> : null}
+        {tab=="stock360"    ? <StockIntel360 stock={stock360} onBack={function(){goBack(stock360Back || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
+        {tab=="smartwatch"  ? <SmartWatchlist isPrem={isPrem || isAdmin} loggedIn={!!user} status={botStatus} setTab={setTab} onStock={open360} onBack={function(){goBack("more");}}/> : null}
+        {tab=="signals"     ? <SignalsPage setTab={setTab} onBack={function(){goBack("home");}} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
+        {tab=="optsell"     ? <OptSellAcademy setTab={setTab} onBack={function(){goBack("learn");}}/> : null}
+        {tab=="optsellhub"  ? <OptSellHub setTab={setTab} onBack={function(){goBack("home");}}/> : null}
+        {tab=="guardian"    ? <Guardian setTab={setTab} onStock={open360} onBack={function(){goBack("home");}}/> : null}
+        {tab=="expiryalerts"? <ExpiryAlerts setTab={setTab} onBack={function(){goBack("home");}}/> : null}
+        {tab=="alerthistory"? <AlertHistoryScreen onBack={function(){goBack("home");}}/> : null}
+        {tab=="ipo"         ? <IPOCenterPro onBack={function(){goBack("home");}} /> : null}
         {tab=="scanner"  ? <ScanScreen setTab={setTab} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
-        {tab=="learn"    ? <LearnScreen/> : null}
+        {tab=="learn"    ? <LearnScreen setTab={setTab}/> : null}
         {tab=="ai"       ? <AIScreen/> : null}
         {tab=="briefing" ? <AIBriefing/> : null}
         {tab=="alerts"   ? <AlertsScreen setTab={setTab}/> : null}
         {tab=="settings"  ? <SettingsScreen user={user} isPrem={isPrem} isAdmin={isAdmin} setTab={setTab} onLogout={logout}/> : null}
         {tab=="studio"    ? <SocialStudio setTab={setTab}/> : null}
-        {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){setTab("more");}}/> : null}
-        {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);setTab("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
-        {tab=="aimentor"  ? <AIMentor onBack={function(){setTab("more");}} onOpenModule={function(){setTab("academy");}} onOpenLibrary={function(){setTab("academy");}} onOpenPractice={function(){setTab("academy");}}/> : null}
-        {tab=="optionsintelpro" ? <OptionsIntelPro key={optsSection || "hub"} initialSection={optsSection || undefined} onBack={function(){setOptsSection(null);setTab("more");}}/> : null}
-        {tab=="stockresearchpro" ? <StockResearchPro onBack={function(){setTab("more");}}/> : null}
-        {tab=="marketreplay" ? <MarketReplaySimulator onBack={function(){setTab("more");}}/> : null}
-        {tab=="econcalendar" ? <EconomicCalendarPro onBack={function(){setTab("more");}}/> : null}
-        {tab=="fiidiipro" ? <FiiDiiIntelligencePro onBack={function(){setTab("more");}}/> : null}
-        {tab=="marketheatmap" ? <MarketHeatmapPro onBack={function(){setTab("more");}}/> : null}
-        {tab=="dividendtracker" ? <DividendTrackerPro onBack={function(){setTab("more");}}/> : null}
-        {tab=="globalmarketspro" ? <GlobalMarketsPro onBack={function(){setTab("more");}}/> : null}
-        {tab=="alertcenterpro" ? <AlertCenterPro onBack={function(){setTab("more");}}/> : null}
+        {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){goBack("more");}}/> : null}
+        {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);goBack("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
+        {tab=="aimentor"  ? <AIMentor onBack={function(){goBack("more");}} onOpenModule={function(){setTab("academy");}} onOpenLibrary={function(){setTab("academy");}} onOpenPractice={function(){setTab("academy");}}/> : null}
+        {tab=="optionsintelpro" ? <OptionsIntelPro key={optsSection || "hub"} initialSection={optsSection || undefined} onBack={function(){setOptsSection(null);goBack("more");}}/> : null}
+        {tab=="stockresearchpro" ? <StockResearchPro onBack={function(){goBack("more");}}/> : null}
+        {tab=="marketreplay" ? <MarketReplaySimulator onBack={function(){goBack("more");}}/> : null}
+        {tab=="econcalendar" ? <EconomicCalendarPro onBack={function(){goBack("more");}}/> : null}
+        {tab=="fiidiipro" || tab=="fiidii" ? <FiiDiiScreen setTab={setTab} onBack={function(){goBack("more");}}/> : null}
+        {tab=="sector" ? <SectorView onStock={open360} onBack={function(){goBack("home");}}/> : null}
+        {tab=="rotation" ? <SectorView initialView="rotation" onStock={open360} onBack={function(){goBack("home");}}/> : null}
+        {tab=="marketheatmap" ? <MarketHeatmapPro onBack={function(){goBack("more");}}/> : null}
+        {tab=="dividendtracker" ? <DividendTrackerPro onBack={function(){goBack("more");}}/> : null}
+        {tab=="globalmarketspro" ? <GlobalMarketsPro onBack={function(){goBack("more");}}/> : null}
+        {tab=="alertcenterpro" ? <AlertCenterPro onBack={function(){goBack("more");}}/> : null}
         {tab=="share"     ? <AdminShare isAdmin={isAdmin} setTab={setTab}/> : null}
         {tab=="morning"   ? <MorningPulse/> : null}
         {tab=="commodity" ? <CommodityScreen setTab={setTab}/> : null}
@@ -454,17 +496,16 @@ function AppInner() {
         {tab=="scalper"  ? <ScalperMode setTab={setTab} symbol={scalpSym} onSymbol={setScalpSym}/> : null}
         {tab=="more"     ? <MoreScreen setTab={setTab}/> : null}
         {tab=="quiz"       ? <QuizScreen setTab={setTab}/> : null}
-        {tab=="global"     ? <GlobalMarketsPro onBack={function(){setTab("more");}}/> : null}
+        {tab=="global"     ? <GlobalMarketsPro onBack={function(){goBack("more");}}/> : null}
         {tab=="heatmap"    ? <MarketHeatmapLive onStock={open360}/> : null}
-        {tab=="fiidii"     ? <FiiScreen/> : null}
-        {tab=="journal"    ? <TradingJournalHome onBack={function(){setTab("more");}}/> : null}
+        {tab=="journal"    ? <TradingJournalHome onBack={function(){goBack("more");}}/> : null}
         {tab=="challenges" ? <ChallengesScreen/> : null}
         {tab=="sub"        ? <SubScreen isPrem={isPrem} trialDays={trialDays} onUpgrade={upgrade}/> : null}
         {tab=="oi"       ? <OIChain/> : null}
-        {tab=="pazones"  ? <PriceActionZones onBack={function(){setTab("more");}} setTab={setTab}/> : null}
+        {tab=="pazones"  ? <PriceActionZones onBack={function(){goBack("more");}} setTab={setTab}/> : null}
         {tab=="rangeintel" ? <RangeIntelligence setTab={setTab} mm={mm}/> : null}
-        {tab=="marketmood" ? <MarketMood mm={mm} onClose={function(){setTab("home");}}/> : null}
-        {tab=="breakoutscan" ? <BreakoutScanner onBack={function(){setTab("home");}}/> : null}
+        {tab=="marketmood" ? <MarketMood mm={mm} onClose={function(){goBack("home");}}/> : null}
+        {tab=="breakoutscan" ? <BreakoutScanner onBack={function(){goBack("home");}}/> : null}
         {tab=="tools"    ? <ToolsScreen/> : null}
         {KNOWN_TABS.indexOf(tab)==-1 ? <MoreScreen setTab={setTab}/> : null}
       </Suspense>
@@ -658,7 +699,8 @@ function GlobalHeader(props){
                 {label:"News",id:"news"},
                 {label:"Smart Price Action Zones",id:"pazones"},
                 {label:"Market Heatmap",id:"heatmap"},
-                {label:"FII / DII Intelligence Pro",id:"fiidiipro"},
+                {label:"FII / DII Activity",id:"fiidii"},
+                {label:"Sector Rotation",id:"rotation"},
                 {label:"Learn",id:"learn"},
                 {label:"My Watchlist",id:"watchlist"},
                 {label:"Portfolio Analytics",id:"portfolio"},

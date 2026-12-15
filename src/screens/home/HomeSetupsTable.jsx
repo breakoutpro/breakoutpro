@@ -20,7 +20,7 @@ export default function HomeSetupsTable(props){
   var onStock = props.onStock || function(){};
   var go = props.setTab || function(){};
   var TAG = { breakout:{ t:"BREAKOUT", col:c.up }, breakdown:{ t:"BREAKDOWN", col:c.down }, volspike:{ t:"VOL SPIKE", col:c.warn } };
-  var right = <button type="button" onClick={function(){ go("scan"); }} style={{background:"none",border:"none",color:c.blue,fontSize:10.5,fontWeight:800,cursor:"pointer",padding:0,fontFamily:"inherit"}}>Scanner &#8250;</button>;
+  var right = <button type="button" onClick={function(){ go("scan"); }} style={{background:"none",border:"none",color:c.blue,fontSize:11,fontWeight:800,cursor:"pointer",padding:0,fontFamily:"inherit"}}>Scanner &#8250;</button>;
 
   var body;
   if(scan.state == "loading" && !list.length) body = <div style={{fontSize:11,color:c.text2,padding:"6px 0"}}>Scanning NIFTY 50...</div>;
@@ -37,7 +37,7 @@ export default function HomeSetupsTable(props){
         var col = r.chgPct == null ? c.text2 : (r.chgPct > 0 ? c.up : (r.chgPct < 0 ? c.down : c.text2));
         return (
           <button key={r.sym} type="button" onClick={function(){ onStock(r.sym); }}
-            style={{display:"grid",gridTemplateColumns:COLS,gap:6,alignItems:"center",width:"100%",padding:"5px 0",background:"none",border:"none",borderTop:"1px solid "+c.border,cursor:"pointer",fontFamily:"inherit",textAlign:"left",fontSize:11.5,color:c.text1,...TNUM}}>
+            style={{display:"grid",gridTemplateColumns:COLS,gap:6,alignItems:"center",width:"100%",padding:"5px 0",background:"none",border:"none",borderTop:"1px solid "+c.border,cursor:"pointer",fontFamily:"inherit",textAlign:"left",fontSize:12,color:c.text1,...TNUM}}>
             <span style={{fontWeight:800,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{r.sym}</span>
             <span style={{overflow:"hidden"}}><Chip text={tg.t} color={tg.col}/></span>
             <span style={{textAlign:"right",whiteSpace:"nowrap"}}>{num(r.ltp, 2)}</span>

@@ -203,5 +203,5 @@ export function freshness(status, open, lastBarTime){
   var stamp = "Last Updated " + istHHMM(lastBarTime + BAR_SEC * 1000) + " IST";
   if(!open) return { label:"EOD", stamp:stamp };
   if(status == "LIVE") return { label:"Live", stamp:stamp };
-  return { label:"Delayed", stamp:stamp };
+  return { label:"Updated", stamp:stamp };
 }

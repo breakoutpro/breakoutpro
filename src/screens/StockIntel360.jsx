@@ -111,7 +111,7 @@ export default function StockIntel360(props){
           </div>
           <CapBadge cap={d && d.capCategory}/>
         </div>
-        <div style={{ fontSize:10, color:c.text3, marginTop:8 }}>{d ? ((d.exchange || "NSE") + " \u2022 Yahoo Finance, delayed \u2022 as of " + new Date(d.asOf).toLocaleString("en-IN", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })) : (prof.error ? "Price data did not load. Try again in a minute." : "Loading...")}</div>
+        <div style={{ fontSize:10, color:c.text3, marginTop:8 }}>{d ? ((d.exchange || "NSE") + " \u2022 Market data \u2022 as of " + new Date(d.asOf).toLocaleString("en-IN", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })) : (prof.error ? "Price data did not load. Try again in a minute." : "Loading...")}</div>
         <button onClick={toggleWatch}
           style={{ marginTop:12, width:"100%", background:watching ? "transparent" : c.blue, border:"1px solid " + c.blue, borderRadius:10, padding:"11px", color:watching ? c.blue : "#FFFFFF", fontWeight:800, fontSize:13, cursor:"pointer", fontFamily:"inherit" }}>
           {watching ? "Watching in AI Alert Bot \u2022 Remove" : "+ Add to Smart Watchlist Bot"}
@@ -126,7 +126,7 @@ export default function StockIntel360(props){
           <Stat label="Market Cap" value={d && d.marketCapText} sub={d && d.marketCapSource ? "Source: " + d.marketCapSource : null}/>
           <Stat label="Cap Category" value={d && d.capCategory} sub="By market cap (approx. AMFI cut-offs)"/>
           <Stat label="IPO Listing Date" value={null}/>
-          <Stat label="Price history since" value={d && fmtMonth(d.allTime && d.allTime.since)} sub="First month in Yahoo's records"/>
+          <Stat label="Price history since" value={d && fmtMonth(d.allTime && d.allTime.since)} sub="First month of available price history"/>
         </Grid2>
         <div style={{ fontSize:10, color:c.text3, marginTop:8, lineHeight:1.5 }}>The exact IPO listing date is not in any free feed we can read, so it shows as unavailable. Cap badge uses approximate cut-offs: Large above Rs 1 L Cr, Mid Rs 30,000 Cr to 1 L Cr, Small below.</div>
       </Card> : null}

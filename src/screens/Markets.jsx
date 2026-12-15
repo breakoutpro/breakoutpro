@@ -142,7 +142,7 @@ export default function MarketsScreen(props) {
         <div style={{margin:D.on?"8px 16px 0":"12px 16px 0"}}>
           <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
             {haveAny ? (
-              <span style={{fontSize:12,color:T3}}>{t("md.delay_note","Prices come from Yahoo Finance and may be delayed.")}{unresolved>0 ? " " + unresolved + " " + t("md.unavail","Unavailable").toLowerCase() : ""}</span>
+              <span style={{fontSize:12,color:T3}}>{t("md.delay_note","Each price shows the time it was last updated.")}{unresolved>0 ? " " + unresolved + " " + t("md.unavail","Unavailable").toLowerCase() : ""}</span>
             ) : (
               <span>
                 <span style={{fontSize:12,fontWeight:800,color:BLUE,background:"rgba(37,99,235,0.12)",border:"1px solid rgba(37,99,235,0.3)",padding:"4px 8px",borderRadius:5,letterSpacing:0.5}}>{t("c.demo_data")}</span>
@@ -165,7 +165,7 @@ export default function MarketsScreen(props) {
         <div style={{display:"flex",justifyContent:"flex-end",padding:"4px 16px 0"}}>
           <div style={{background:liveStatus=="live"?"rgba(37,99,235,0.12)":liveStatus=="closed"?"rgba(255,255,255,0.06)":"rgba(37,99,235,0.1)",border:"1px solid "+(liveStatus=="live"?"rgba(37,99,235,0.3)":liveStatus=="closed"?"rgba(255,255,255,0.1)":"rgba(37,99,235,0.25)"),borderRadius:20,padding:"4px 8px",display:"flex",alignItems:"center",gap:4}}>
             <div style={{width:5,height:5,borderRadius:"50%",background:liveStatus=="live"?BLUE:liveStatus=="closed"?T2:BLUE}}></div>
-            <span style={{fontSize:12,fontWeight:700,color:liveStatus=="live"?BLUE:liveStatus=="closed"?T2:BLUE}}>{liveStatus=="live"?t("mk.live"):liveStatus=="delayed"?t("md.delayed","Delayed"):liveStatus=="stale"?t("md.stale","Stale"):liveStatus=="unavailable"?t("md.unavail","Unavailable"):liveStatus=="closed"?t("mk.closed"):t("mk.connecting")}</span>
+            <span style={{fontSize:12,fontWeight:700,color:liveStatus=="live"?BLUE:liveStatus=="closed"?T2:BLUE}}>{liveStatus=="live"?t("mk.live"):liveStatus=="delayed"?t("md.delayed","Last update"):liveStatus=="stale"?t("md.stale","Stale"):liveStatus=="unavailable"?t("md.unavail","Unavailable"):liveStatus=="closed"?t("mk.closed"):t("mk.connecting")}</span>
           </div>
         </div>
       ):null}

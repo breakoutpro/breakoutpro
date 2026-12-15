@@ -21,6 +21,7 @@ import { dhanTokenStatus } from "./_lib/dhanToken.js";
 import { getInstruments } from "./_lib/instruments.js";
 import { getProCandles } from "./_lib/proCandles.js";
 import { getGiftNifty } from "./_lib/giftNifty.js";
+import { getFiiDii } from "./_lib/fiiDii.js";
 
 export default async function handler(req, res){
   res.setHeader("Cache-Control", "s-maxage=15, stale-while-revalidate=60");
@@ -88,6 +89,19 @@ export default async function handler(req, res){
       var gn = await getGiftNifty();
       res.setHeader("Cache-Control", gn.ok ? "public, s-maxage=20, stale-while-revalidate=40" : "s-maxage=60");
       return res.status(200).json(gn);
+    }catch(e){
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ ok:false, reason:"error" });
+    }
+  }
+
+  // FII / DII daily cash-market activity from NSE's own report (api/_lib/fiiDii.js).
+  // ok:false means NSE did not answer; the app then shows an empty state, never a number.
+  if(action == "fiidii"){
+    try{
+      var fd = await getFiiDii();
+      res.setHeader("Cache-Control", fd.ok ? "public, s-maxage=900, stale-while-revalidate=1800" : "s-maxage=120");
+      return res.status(200).json(fd);
     }catch(e){
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({ ok:false, reason:"error" });
@@ -366,6 +380,7 @@ function normalizeOptionChain(j, symbol, expiry){
       ltp: numOrNull(raw.last_price != null ? raw.last_price : raw.lastPrice),
       oi: numOrNull(raw.oi),
       previousOi: numOrNull(raw.previous_oi != null ? raw.previous_oi : raw.previousOi),
+      previousClose: numOrNull(raw.previous_close_price != null ? raw.previous_close_price : raw.previousClosePrice),
       volume: numOrNull(raw.volume),
       previousVolume: numOrNull(raw.previous_volume != null ? raw.previous_volume : raw.previousVolume),
       iv: numOrNull(raw.implied_volatility != null ? raw.implied_volatility : raw.impliedVolatility),

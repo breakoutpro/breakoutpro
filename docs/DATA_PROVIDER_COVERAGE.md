@@ -26,7 +26,7 @@ code expects; the first deployed call is the real test (see "Verify on first dep
 | News | `/api/news` (RSS via rss2json) | n/a | Unchanged. |
 
 Missing routes the client calls (they 404 today, and the screens already handle that): `/api/market-snapshot`
-(a FastAPI sidecar in `backend/`, not deployed on Vercel), `/api/market-mood-ai`, `/api/analytics`, `/api/stock-history`.
+`/api/market-mood-ai`, `/api/analytics`, `/api/stock-history`.
 `useMarketSnapshot` therefore reports unavailable; nothing in this task re-enables or fakes it.
 
 ## 2. Freshness rule (one rule, whole app)

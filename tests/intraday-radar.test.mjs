@@ -144,7 +144,7 @@ test("duplicate alert suppression and freshness wording", function(){
   var third = newEvents(second.seen, [e1, e2, e3, e3]);
   assert.equal(third.fresh.length, 0);
   assert.equal(freshness("LIVE", true, 1700000000000).label, "Live");
-  assert.equal(freshness("DELAYED", true, 1700000000000).label, "Delayed");
+  assert.equal(freshness("DELAYED", true, 1700000000000).label, "Updated");
   assert.equal(freshness("LIVE", false, 1700000000000).label, "EOD");
   assert.equal(freshness("LIVE", true, null).label, "Unavailable");
   assert.ok(/^Last Updated \d\d:\d\d IST$/.test(freshness("DELAYED", true, nowAt(D.thu, "10:00")).stamp));

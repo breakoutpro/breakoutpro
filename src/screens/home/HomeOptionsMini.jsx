@@ -30,7 +30,7 @@ export default function HomeOptionsMini(props){
     <span style={{display:"flex",gap:4}}>
       {["NIFTY", "BANKNIFTY"].map(function(k){
         var on = sym == k;
-        return <button key={k} type="button" onClick={function(){ setSym(k); }} style={{background:on ? c.blue : "none",border:"1px solid "+(on ? c.blue : c.border),borderRadius:12,padding:"2px 8px",fontSize:9.5,fontWeight:800,color:on ? "#FFFFFF" : c.text2,cursor:"pointer",fontFamily:"inherit"}}>{k == "NIFTY" ? "NIFTY" : "BANK NIFTY"}</button>;
+        return <button key={k} type="button" onClick={function(){ setSym(k); }} style={{background:on ? c.blue : "none",border:"1px solid "+(on ? c.blue : c.border),borderRadius:12,padding:"2px 8px",fontSize:10,fontWeight:800,color:on ? "#FFFFFF" : c.text2,cursor:"pointer",fontFamily:"inherit"}}>{k == "NIFTY" ? "NIFTY" : "BANK NIFTY"}</button>;
       })}
     </span>
   );
@@ -43,7 +43,7 @@ export default function HomeOptionsMini(props){
           return (
             <button key={l.label} type="button" onClick={function(){ open(l.id); }}
               style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:6,padding:"5px 0",background:"none",border:"none",borderTop:"1px solid "+c.border,cursor:"pointer",fontFamily:"inherit",minWidth:0,...TNUM}}>
-              <span style={{fontSize:10.5,fontWeight:700,color:c.text2,whiteSpace:"nowrap"}}>{l.label}</span>
+              <span style={{fontSize:11,fontWeight:700,color:c.text2,whiteSpace:"nowrap"}}>{l.label}</span>
               <span style={{fontSize:l.has ? 12 : 10,fontWeight:800,color:l.has ? (l.col || c.text1) : c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{l.has ? l.v : "Data unavailable"}</span>
             </button>
           );

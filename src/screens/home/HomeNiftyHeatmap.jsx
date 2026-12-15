@@ -50,7 +50,7 @@ export default function HomeNiftyHeatmap(props){
   var asOf = istClock(scan.generatedAt || scan.fetchedAt);
   var right = (
     <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
-      {list.length ? <span style={{fontSize:10.5,fontWeight:800,fontVariantNumeric:"tabular-nums"}}><span style={{color:c.up}}>{adv} up</span><span style={{color:c.text3}}> / </span><span style={{color:c.down}}>{dec} down</span></span> : null}
+      {list.length ? <span style={{fontSize:11,fontWeight:800,fontVariantNumeric:"tabular-nums"}}><span style={{color:c.up}}>{adv} up</span><span style={{color:c.text3}}> / </span><span style={{color:c.down}}>{dec} down</span></span> : null}
       <HeatLegend/>
     </div>
   );

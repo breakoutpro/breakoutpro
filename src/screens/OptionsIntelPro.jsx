@@ -5,9 +5,12 @@ import { useDensity } from "../theme/density";
 import { GREEKS, STRATEGY_CARDS, MAX_PAIN_SAMPLE, QUIZ_QUESTIONS } from "./OptionsIntelProData";
 import { useTheme } from "../theme/ThemeProvider";
 import { t, useLang } from "../i18n/translations";
+import OptionsLiveAnalytics from "./options/OptionsLiveAnalytics";
+import PayoffAnalyzer from "./options/PayoffAnalyzer";
 
 // BreakoutPro - OptionsIntelPro.jsx
-// Fully offline Options Intelligence Pro. No live option chain, no fake
+// Options Intelligence Pro. Live OI buildup / Max Pain / PCR and the payoff analyzer
+// read the real option chain (screens/options). The other sections are offline. No fake
 // market data - every number shown is either static educational content
 // or computed live from the user's own entered practice values using a
 // standard, simplified Black-Scholes-style approximation (real math, not
@@ -46,6 +49,8 @@ function labelStyle(){
 }
 
 var SECTIONS = [
+  { id:"live", label:"Live OI Buildup, Max Pain & PCR", ic:"&#128994;" },
+  { id:"payoff", label:"Strategy Payoff Analyzer", ic:"&#128208;" },
   { id:"greeks", label:"Option Greeks Learning", ic:"&#128218;" },
   { id:"simulator", label:"Greeks Simulator", ic:"&#128200;" },
   { id:"maxpain", label:"Max Pain Learning", ic:"&#127919;" },
@@ -69,6 +74,7 @@ export default function OptionsIntelPro(props){
   var responsive = useResponsive();
   var D = useDensity();
   var [section, setSection] = useState(props.initialSection || null);
+  var [liveSym, setLiveSym] = useState("NIFTY");
 
   if(!section){
     var quizDone = progress.isComplete("oip_quiz");
@@ -122,6 +128,8 @@ export default function OptionsIntelPro(props){
         <div style={{fontSize:14,fontWeight:800,color:T1}}>{t("opt.m."+section, SECTIONS.filter(function(s){return s.id==section;})[0].label)}</div>
       </div>
       <div style={{padding:16}}>
+        {section=="live" ? <OptionsLiveAnalytics sym={liveSym} setSym={setLiveSym} onPayoff={function(){setSection("payoff");}}/> : null}
+        {section=="payoff" ? <PayoffAnalyzer sym={liveSym} setSym={setLiveSym}/> : null}
         {section=="greeks" ? <GreeksLearning/> : null}
         {section=="simulator" ? <GreeksSimulator/> : null}
         {section=="maxpain" ? <MaxPainLearning/> : null}

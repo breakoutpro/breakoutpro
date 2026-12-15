@@ -78,7 +78,7 @@ export function buildMessage(ev, lang){
   if(zt) reason = reason + " (" + zt + ")";
   var fresh = freshLabel(l, ev.freshness);
   var timeLabel = ev.eventTime ? istLabel(ev.eventTime) : "";
-  var src = ev.freshness && ev.freshness.source == "yahoo" ? "Yahoo Finance" : "";
+  var src = ev.freshness && ev.freshness.source == "yahoo" ? "Market data" : "";
   var body = reason + " " + fmtPrice(ev.price) + " | " + (ev.timeframe || "") + " | " + fresh + (src ? " | " + src : "") + (timeLabel ? " | " + timeLabel : "");
   var voice = alertText(l, "vo." + ev.event, tv, title);
   if(rs.zone) voice = voice + " " + zoneText(l, rs.zone, true) + ".";

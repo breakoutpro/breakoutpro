@@ -28,7 +28,7 @@ export function HeatCard(props){
         {props.right || null}
       </div>
       {props.children}
-      {props.foot ? <div style={{fontSize:9.5,color:c.text3,lineHeight:1.4}}>{props.foot}</div> : null}
+      {props.foot ? <div style={{fontSize:10,color:c.text3,lineHeight:1.4}}>{props.foot}</div> : null}
     </div>
   );
 }
@@ -37,7 +37,7 @@ export function HeatCard(props){
 export function HeatState(props){
   var c = useTheme().c;
   return (
-    <div style={{minHeight:props.h || 120,display:"flex",alignItems:"center",justifyContent:"center",textAlign:"center",background:c.card2,border:"1px dashed "+c.border,borderRadius:8,padding:12,fontSize:11.5,color:c.text2,lineHeight:1.5}}>
+    <div style={{minHeight:props.h || 120,display:"flex",alignItems:"center",justifyContent:"center",textAlign:"center",background:c.card2,border:"1px dashed "+c.border,borderRadius:8,padding:12,fontSize:12,color:c.text2,lineHeight:1.5}}>
       {props.text}
     </div>
   );

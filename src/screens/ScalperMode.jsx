@@ -145,7 +145,7 @@ export default function ScalperMode(props){
           </div>
         ) : null}
 
-        <div style={{fontSize:10,color:T3,marginTop:10,lineHeight:1.5}}>Prices from Yahoo Finance and may be delayed. Levels are calculated from the prior session's high, low and close.</div>
+        <div style={{fontSize:10,color:T3,marginTop:10,lineHeight:1.5}}>Market data, last-updated time shown above. Levels are calculated from the prior session's high, low and close.</div>
         <div style={{background:"rgba(249,115,22,0.08)",border:"1px solid rgba(249,115,22,0.2)",borderRadius:10,padding:10,marginTop:10}}>
           <div style={{fontSize:11,color:c.warn}}>Scalping involves high risk and rapid decisions. Educational tool only, not investment advice.</div>
         </div>

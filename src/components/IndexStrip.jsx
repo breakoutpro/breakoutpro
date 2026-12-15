@@ -3,6 +3,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { buildTickerItems, formatTickerValue, formatTickerPct, stateLabel } from "../state/marketTickerModel";
 import { signedNum } from "../screens/home/homeCleanModel";
 import { useGiftNifty } from "../hooks/useGiftNifty";
+import Marquee from "./Marquee";
 
 // BreakoutPro - components/IndexStrip.jsx
 // Top index bar for Home on every device: NIFTY 50 | BANK NIFTY | SENSEX |
@@ -60,12 +61,12 @@ export default function IndexStrip(props){
           : {flex:"1 0 104px",padding:"6px 10px",boxSizing:"border-box",background:"none",border:"none",borderRight:"1px solid "+c.border,cursor:it.route ? "pointer" : "default",textAlign:"left",fontFamily:"inherit",color:c.text1};
         return (
           <button key={it.key} type="button" onClick={function(){ if(it.route) go(it.route); }} style={cell} title={it.label + (it.asOf ? " as of " + it.asOf + " IST" : "")}>
-            <div style={{fontSize:9.5,fontWeight:700,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{it.label}</div>
+            <div style={{fontSize:10,fontWeight:700,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{it.label}</div>
             <div style={{display:"flex",alignItems:"baseline",gap:6,flexWrap:wide ? "wrap" : "nowrap"}}>
               <span style={{fontSize:wide ? 14 : 13,fontWeight:800,color:has ? c.text1 : c.text3,whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{val}</span>
-              {p ? <span style={{fontSize:10.5,fontWeight:700,color:col,whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{p}</span> : null}
+              {p ? <span style={{fontSize:11,fontWeight:700,color:col,whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{p}</span> : null}
             </div>
-            <div style={{fontSize:8.5,fontWeight:700,color:it.state == "live" ? c.up : c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{sub}</div>
+            <div style={{fontSize:9,fontWeight:700,color:it.state == "live" ? c.up : c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{sub}</div>
           </button>
         );
       })}
@@ -73,31 +74,35 @@ export default function IndexStrip(props){
   );
 }
 
-// One slim horizontal line: NIFTY 50  25,921.80  -41.50 (-0.16%) | ...
-// Scrolls sideways on a narrow phone. GIFT NIFTY says "No feed" when it has no live source.
+// One slim line that scrolls by itself: NIFTY 50  25,921.80  -41.50 (-0.16%) | ...
+// Smooth endless marquee (pauses on touch so a tap opens the right index).
+// GIFT NIFTY says "No feed" when it has no live source.
 function SlimStrip(props){
   var c = useTheme().c;
   var go = props.go;
+  function cell(it, i){
+    var has = it.value != null && it.state != "unavailable" && it.state != "loading";
+    var up = it.dir == "up", down = it.dir == "down";
+    if(it.key == "VIX"){ var tmp = up; up = down; down = tmp; }
+    var col = up ? c.up : (down ? c.down : c.text2);
+    var val = has ? (it.currency ? it.currency + " " : "") + formatTickerValue(it.value) : (it.key == "GIFT" ? "No feed" : (it.state == "loading" ? "--" : "Unavailable"));
+    var p = has ? formatTickerPct(it.chgPct) : null;
+    var pts = has ? signedNum(it.chgAbs, 2) : null;
+    var chg = p ? (pts ? pts + " (" + p + ")" : p) : null;
+    return (
+      <button key={it.key} type="button" onClick={function(){ if(it.route) go(it.route); }} title={it.label + (has ? "" : " - data unavailable")}
+        style={{display:"flex",alignItems:"center",gap:7,padding:"0 14px",background:"none",border:"none",borderRight:"1px solid "+c.border,cursor:it.route ? "pointer" : "default",fontFamily:"inherit",whiteSpace:"nowrap",color:c.text1,fontVariantNumeric:"tabular-nums"}}>
+        <span style={{fontSize:11,fontWeight:800,color:c.text2}}>{it.label}</span>
+        <span style={{fontSize:12,fontWeight:800,color:has ? c.text1 : c.text3}}>{val}</span>
+        {chg ? <span style={{fontSize:11,fontWeight:700,color:col}}>{chg}</span> : null}
+      </button>
+    );
+  }
   return (
-    <div data-testid="index-strip" data-slim="true" style={{display:"flex",alignItems:"stretch",height:40,maxHeight:44,overflowX:"auto",overflowY:"hidden",WebkitOverflowScrolling:"touch",background:c.card,border:"1px solid "+c.border,borderRadius:6,boxSizing:"border-box",minWidth:0,flex:1,scrollbarWidth:"none"}}>
-      {props.items.map(function(it, i){
-        var has = it.value != null && it.state != "unavailable" && it.state != "loading";
-        var up = it.dir == "up", down = it.dir == "down";
-        if(it.key == "VIX"){ var tmp = up; up = down; down = tmp; }
-        var col = up ? c.up : (down ? c.down : c.text2);
-        var val = has ? (it.currency ? it.currency + " " : "") + formatTickerValue(it.value) : (it.key == "GIFT" ? "No feed" : (it.state == "loading" ? "--" : "Unavailable"));
-        var p = has ? formatTickerPct(it.chgPct) : null;
-        var pts = has ? signedNum(it.chgAbs, 2) : null;
-        var chg = p ? (pts ? pts + " (" + p + ")" : p) : null;
-        return (
-          <button key={it.key} type="button" onClick={function(){ if(it.route) go(it.route); }} title={it.label + (has ? "" : " - data unavailable")}
-            style={{display:"flex",alignItems:"center",gap:7,flex:"1 0 auto",padding:"0 12px",background:"none",border:"none",borderLeft:i ? "1px solid "+c.border : "none",cursor:it.route ? "pointer" : "default",fontFamily:"inherit",whiteSpace:"nowrap",color:c.text1,fontVariantNumeric:"tabular-nums"}}>
-            <span style={{fontSize:11,fontWeight:800,color:c.text2}}>{it.label}</span>
-            <span style={{fontSize:12.5,fontWeight:800,color:has ? c.text1 : c.text3}}>{val}</span>
-            {chg ? <span style={{fontSize:11,fontWeight:700,color:col}}>{chg}</span> : null}
-          </button>
-        );
-      })}
+    <div data-testid="index-strip" data-slim="true" style={{display:"flex",alignItems:"stretch",height:40,maxHeight:44,background:c.card,border:"1px solid "+c.border,borderRadius:6,boxSizing:"border-box",minWidth:0,flex:1,overflow:"hidden"}}>
+      <Marquee testid="index-marquee" estWidth={props.items.length * 200} speed={35}>
+        {props.items.map(cell)}
+      </Marquee>
     </div>
   );
 }

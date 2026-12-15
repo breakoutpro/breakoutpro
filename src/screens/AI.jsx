@@ -57,7 +57,7 @@ export default function AIScreen() {
         <div style={{ fontSize: 8, color: loading ? WARN : G }}>{loading ? "Thinking..." : "Groq Llama 3.3 - Ready"}</div>
       </div>
       <div style={{ background: "rgba(234,88,12,0.06)", borderBottom: "1px solid rgba(234,88,12,0.15)", padding: "4px 16px" }}>
-        <span style={{ fontSize: 7.5, color: WARN, fontWeight: 600 }}>! Educational Only | Not SEBI Registered Investment Advice</span>
+        <span style={{ fontSize: 8, color: WARN, fontWeight: 600 }}>! Educational Only | Not SEBI Registered Investment Advice</span>
       </div>
       <div style={{ flex: 1, overflowY: "auto", padding: 12 }}>
         {msgs.length == 0
@@ -76,7 +76,7 @@ export default function AIScreen() {
             <div key={i} style={{ marginBottom: 12, display: "flex", flexDirection: "column", alignItems: isu ? "flex-end" : "flex-start" }}>
               <div style={{ maxWidth: "88%", background: isu ? "rgba(37,99,235,0.12)" : CARD2, border: isu ? "1px solid rgba(37,99,235,0.3)" : "1px solid "+BD2, borderRadius: isu ? "16px 16px 4px 16px" : "4px 16px 16px 16px", padding: "12px 12px" }}>
                 <div style={{ fontSize: 11, color: T1, lineHeight: 1.75, whiteSpace: "pre-wrap" }}>{m.text}</div>
-                <div style={{ fontSize: 7, color: T3, marginTop:4, textAlign: "right" }}>{m.time}</div>
+                <div style={{ fontSize: 8, color: T3, marginTop:4, textAlign: "right" }}>{m.time}</div>
               </div>
             </div>
           );

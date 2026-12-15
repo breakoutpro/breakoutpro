@@ -89,7 +89,9 @@ test("routing: every rendered tab is known, so no screen mounts twice", function
   var rendered = {};
   (app.match(/\{tab=="[a-z0-9]+"/g) || []).forEach(function(m){ rendered[m.slice(7, -1)] = true; });
   Object.keys(rendered).forEach(function(id){ assert.ok(known.indexOf("\"" + id + "\"") >= 0, id + " missing from KNOWN_TABS"); });
-  assert.ok(app.indexOf("colScrollRef.current.scrollTop = 0") >= 0);
+  // A new tab opens at the top; Back restores the scroll the screen had.
+  assert.ok(app.indexOf("colScrollRef.current.scrollTop = y") >= 0);
+  assert.ok(app.indexOf("(scrollMem.current[tab] || 0) : 0") >= 0);
 });
 
 test("new Home files follow the repo rules", function(){

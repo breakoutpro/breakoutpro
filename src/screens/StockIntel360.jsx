@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
-import { searchStocks } from "../utils/searchStocks";
+import { useStockSearch } from "../market/instruments";
 import { useSmartWatch, addSmart, removeSmart } from "../hooks/useSmartWatch";
 import UpgradeModal from "../components/UpgradeModal";
+import ProChart from "../components/ProChart";
 import { Card, Stat, Grid2, CapBadge, RangeBar, Zones, NewsList, fmtPrice, fmtDay, fmtMonth, UNAVAILABLE } from "./StockIntel360Parts";
 
 // BreakoutPro - StockIntel360.jsx
@@ -11,6 +12,7 @@ import { Card, Stat, Grid2, CapBadge, RangeBar, Zones, NewsList, fmtPrice, fmtDa
 //   Key price milestones: all-time high / low, 52-week high / low
 //   Auto price rejection zones and high-demand support zones, floor pivots
 //   Stock-only news feed
+//   Pro candlestick chart (components/ProChart.jsx): 1m to 1W, volume, volume profile, levels
 // Data: /api/market?action=profile (Yahoo Finance, delayed; market cap falls back to Google
 // Finance) and /api/news?sym= (free RSS). Missing values show "Data unavailable".
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -18,11 +20,11 @@ import { Card, Stat, Grid2, CapBadge, RangeBar, Zones, NewsList, fmtPrice, fmtDa
 function Picker(props){
   var c = useTheme().c;
   var [q, setQ] = useState("");
-  var hits = q ? searchStocks(q, 8) : [];
+  var hits = useStockSearch(q, 8).hits;
   var typed = q.trim().toUpperCase();
   return (
     <Card title="Open any NSE stock">
-      <input value={q} onChange={function(e){ setQ(e.target.value); }} placeholder="Search symbol or company, e.g. TCS"
+      <input value={q} onChange={function(e){ setQ(e.target.value); }} placeholder="Search any NSE stock, e.g. MOTHERSON"
         style={{ width:"100%", boxSizing:"border-box", background:c.bg, border:"1px solid " + c.border, borderRadius:10, padding:"12px", color:c.text1, fontSize:14, fontFamily:"inherit", outline:"none" }}/>
       {hits.map(function(s){
         return <div key={s.sym} onClick={function(){ props.onPick({ sym:s.sym, name:s.name }); }}
@@ -116,6 +118,8 @@ export default function StockIntel360(props){
         </button>
         {note ? <div style={{ fontSize:11, color:c.text2, marginTop:6 }}>{note}</div> : null}
       </Card> : null}
+
+      {sym ? <ProChart symbol={sym} height={360}/> : null}
 
       {sym ? <Card title="Cap Category & Fundamentals" right={<CapBadge cap={d && d.capCategory}/>}>
         <Grid2>

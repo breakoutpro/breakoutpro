@@ -1,6 +1,5 @@
-import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
-import { getMarketStatus } from "../utils/marketStatus";
+import MarketStatusDot from "./MarketStatusDot";
 import LangSwitch from "./LangSwitch";
 import BrandLogo from "./BrandLogo";
 
@@ -14,17 +13,6 @@ export default function TopBar(props){
   var onMenu=props.onMenu||function(){};
   var setTab=props.setTab||function(){};
 
-  var [mkt, setMkt] = useState(function(){ return getMarketStatus(); });
-  useEffect(function(){
-    var id = setInterval(function(){ setMkt(getMarketStatus()); }, 30000);
-    return function(){ clearInterval(id); };
-  }, []);
-
-  var mktIsLive = mkt.status=="open" || mkt.status=="muhurat";
-  var mktIsNeutral = mkt.status=="weekend" || mkt.status=="preopen" || mkt.status=="muhurat_upcoming" || mkt.status=="holiday" || mkt.status=="postclose";
-  var mktColor = mktIsLive ? theme.c.up : (mktIsNeutral ? theme.c.text3 : theme.c.down);
-  var mktBg = mktIsLive ? "rgba(0,143,57,0.1)" : (mktIsNeutral ? theme.c.card2 : "rgba(220,38,38,0.1)");
-
   return (
     <div style={{background:BG,borderBottom:"1px solid "+BD,padding:"10px 12px"}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
@@ -37,10 +25,7 @@ export default function TopBar(props){
             </svg>
           </button>
           <BrandLogo size={26} fontSize={19} onClick={function(){setTab("home");}}/>
-          <div title={mkt.countdown} style={{display:"flex",alignItems:"center",gap:5,background:mktBg,borderRadius:20,padding:"4px 10px",flexShrink:0}}>
-            <div style={{width:6,height:6,borderRadius:"50%",background:mktColor,flexShrink:0}}/>
-            <span style={{fontSize:12,fontWeight:700,color:mktColor,whiteSpace:"nowrap"}}>{mkt.label}</span>
-          </div>
+          <MarketStatusDot/>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0,position:"relative"}}>
           {/* Scalper lives only in the bottom navigation bar (one button app-wide). */}

@@ -1,14 +1,13 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { G, DISCLAIMER } from "./utils/helpers";
-import { STOCKS } from "./data/stocks";
-import { NEWS } from "./data/news";
 import { useLiveNews } from "./hooks/useLiveNews";
 import { useMarketMood } from "./hooks/useMarketMood";
 import { MoodProvider } from "./state/sharedMood";
 import { useResponsive } from "./hooks/useResponsive";
 import { useWatchlist } from "./hooks/useWatchlist";
 import { useMarketBackgroundRun } from "./hooks/useMarketBackgroundRun";
-import { DEMO_STOCKS } from "./data/marketsStocks";
+import { useStockSearch, findInstrument } from "./market/instruments";
+import MarketStatusDot from "./components/MarketStatusDot";
 import ProvenanceBadge from "./components/ProvenanceBadge";
 import { ThemeProvider, useTheme } from "./theme/ThemeProvider";
 import BrandLogo from "./components/BrandLogo";
@@ -76,7 +75,6 @@ var DataHub         = lazy(function(){ return import("./screens/DataHub"); });
 var MarketCloseSummary = lazy(function(){ return import("./screens/MarketCloseSummary"); });
 var IPOCenterPro = lazy(function(){ return import("./screens/IPOCenterPro"); });
 var SearchScreen    = lazy(function(){ return import("./screens/SearchScreen"); });
-var StockProfile    = lazy(function(){ return import("./screens/StockProfile"); });
 var SignalsPage     = lazy(function(){ return import("./screens/SignalsPage"); });
 var OptSellAcademy  = lazy(function(){ return import("./screens/OptSellAcademy"); });
 var OptSellHub      = lazy(function(){ return import("./screens/OptSellHub"); });
@@ -98,65 +96,6 @@ function Loader() {
   return (
     <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:200,color:G,fontSize:14,fontWeight:700}}>
       Loading...
-    </div>
-  );
-}
-
-var GLOBAL_MKT = [
-  {name:"Dow Jones",val:38654.42,chg:0.82,up:true},
-  {name:"Nasdaq",val:16234.10,chg:1.24,up:true},
-  {name:"S and P 500",val:5123.67,chg:0.94,up:true},
-  {name:"Nikkei 225",val:38156.97,chg:-0.34,up:false},
-  {name:"Hang Seng",val:17823.45,chg:-0.87,up:false},
-  {name:"SGX Nifty",val:22510,chg:0.19,up:true},
-  {name:"Crude Oil",val:82.34,chg:1.23,up:true},
-  {name:"Gold",val:2312.50,chg:0.45,up:true},
-  {name:"Silver",val:27.84,chg:-0.32,up:false},
-  {name:"DXY",val:104.23,chg:-0.18,up:false},
-];
-
-var NIFTY_STOCKS = [
-  {sym:"RELIANCE",chg:1.71},{sym:"TCS",chg:-0.97},{sym:"HDFCBANK",chg:1.90},
-  {sym:"ICICIBANK",chg:2.33},{sym:"INFY",chg:-1.40},{sym:"WIPRO",chg:2.99},
-  {sym:"TATAMOTORS",chg:2.23},{sym:"MARUTI",chg:1.07},{sym:"SUNPHARMA",chg:-0.98},
-  {sym:"BAJFINANCE",chg:1.90},{sym:"SBIN",chg:2.18},{sym:"AXISBANK",chg:1.47},
-  {sym:"LT",chg:-0.95},{sym:"NTPC",chg:1.72},{sym:"ONGC",chg:2.24},
-  {sym:"ADANIENT",chg:3.24},{sym:"ITC",chg:0.34},{sym:"HUL",chg:0.18},
-  {sym:"KOTAKBANK",chg:1.12},{sym:"ASIANPAINT",chg:-0.54},
-];
-
-var GLOBAL_MKT_DATA = [
-  {name:"Dow Jones",val:38654.42,chg:0.82,up:true},
-  {name:"Nasdaq",val:16234.10,chg:1.24,up:true},
-  {name:"S and P 500",val:5123.67,chg:0.94,up:true},
-  {name:"Nikkei 225",val:38156.97,chg:-0.34,up:false},
-  {name:"Hang Seng",val:17823.45,chg:-0.87,up:false},
-  {name:"Crude Oil",val:82.34,chg:1.23,up:true},
-  {name:"Gold",val:2312.50,chg:0.45,up:true},
-  {name:"Silver",val:27.84,chg:-0.32,up:false},
-  {name:"DXY",val:104.23,chg:-0.18,up:false},
-  {name:"SGX Nifty",val:22510,chg:0.19,up:true},
-];
-
-
-function GlobalScreen() {
-  var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-
-  var DB=theme.c.bg,CB=theme.c.card,BD=theme.c.border,G2=theme.c.up,R=theme.c.down,T1=theme.c.text1,T2=theme.c.text2;
-  return (
-    <div style={{background:DB,minHeight:"100%",paddingBottom:80,padding:16,fontFamily:"Inter,Arial,sans-serif"}}>
-      <div style={{fontSize:18,fontWeight:900,color:T1,marginBottom:16}}>Global <span style={{color:theme.c.brand}}>Markets</span></div>
-      {GLOBAL_MKT_DATA.map(function(m){
-        return (
-          <div key={m.name} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:"12px 16px",marginBottom:8,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-            <span style={{fontSize:14,fontWeight:700,color:T1}}>{m.name}</span>
-            <div style={{textAlign:"right"}}>
-              <div style={{fontFamily:"monospace",fontSize:14,fontWeight:800,color:T1}}>{m.val.toLocaleString("en-IN")}</div>
-              <div style={{fontSize:12,fontWeight:700,color:m.up?G2:R}}>{m.up?"+":""}{m.chg.toFixed(2)}%</div>
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -306,7 +245,7 @@ function AppInner() {
   var liveNewsData = useLiveNews();
   var mm = useMarketMood();
   // SAFETY PATCH: watchlistAlerts engine unmounted - see notes above.
-  var LIVE_NEWS = liveNewsData.news.length > 0 ? liveNewsData.news : NEWS;
+  var LIVE_NEWS = liveNewsData.news;
   function getSess(){
     try{var s=JSON.parse(localStorage.getItem("bp_sess")||"null");if(s&&s.name&&s.phone)return s;return null;}catch(e){return null;}
   }
@@ -333,10 +272,6 @@ function AppInner() {
     return function(){ try{ window.removeEventListener("bp_brightness_change",onB); }catch(e){} };
   },[]);
   var responsive = useResponsive(); // canonical breakpoint source (Stage 2A)
-  var [nifty] = useState({ltp:22467.90,pct:1.35,up:true});
-  var [sensex] = useState({ltp:73863.45,pct:1.28,up:true});
-  var [bankNifty] = useState({ltp:48234.60,pct:0.86,up:true});
-  var [midcap] = useState({ltp:43876.20,pct:0.74,up:true});
   var [briefing,setBriefing] = useState("");
   var [briefingLoading,setBriefingLoading] = useState(false);
   var [glTab,setGlTab] = useState("gainers");
@@ -452,8 +387,7 @@ function AppInner() {
     {label:"News",id:"news"},{label:"Quiz",id:"quiz"},{label:"More",id:"more"},
   ];
 
-  var hp={nifty:nifty,sensex:sensex,bankNifty:bankNifty,midcap:midcap,
-    stocks:STOCKS,news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
+  var hp={news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
   var KNOWN_TABS = ["home","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones"];
@@ -466,9 +400,9 @@ function AppInner() {
       <ErrorBoundary key={tab}>
       <Suspense fallback={<Loader/>}>
         <AlertBanner/>
-        {tab=="home"     ? <HomeScreen mm={mm} nifty={hp.nifty} sensex={hp.sensex} bankNifty={hp.bankNifty} midcap={hp.midcap} stocks={hp.stocks} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
-        {tab=="markets"  ? <MarketsScreen stocks={STOCKS}/> : null}
-        {tab=="scan"     ? <ScannerScreen stocks={STOCKS} onStock={open360}/> : null}
+        {tab=="home"     ? <HomeScreen mm={mm} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
+        {tab=="markets"  ? <MarketsScreen setTab={setTab} onStock={open360}/> : null}
+        {tab=="scan"     ? <ScannerScreen onStock={open360}/> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){setTab("home");}} /> : null}
         {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){setTab("home");}} /> : null}
         {tab=="backtest" ? <Backtesting     setTab={setTab} onBack={function(){setTab("home");}} /> : null}
@@ -480,7 +414,6 @@ function AppInner() {
         {tab=="search"      ? <SearchScreen onBack={function(){setTab("home");}} onSelect={function(s){setSelectedStock(s);open360(s);}} /> : null}
         {tab=="stock360"    ? <StockIntel360 stock={stock360} onBack={function(){setTab(stock360Back || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
         {tab=="smartwatch"  ? <SmartWatchlist isPrem={isPrem || isAdmin} loggedIn={!!user} status={botStatus} setTab={setTab} onStock={open360} onBack={function(){setTab("more");}}/> : null}
-        {tab=="stockprofile"? <StockProfile stock={selectedStock} onBack={function(){setTab("search");}} setTab={setTab}/> : null}
         {tab=="signals"     ? <SignalsPage setTab={setTab} onBack={function(){setTab("home");}} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
         {tab=="optsell"     ? <OptSellAcademy setTab={setTab} onBack={function(){setTab("learn");}}/> : null}
         {tab=="optsellhub"  ? <OptSellHub setTab={setTab} onBack={function(){setTab("home");}}/> : null}
@@ -521,7 +454,7 @@ function AppInner() {
         {tab=="scalper"  ? <ScalperMode setTab={setTab} symbol={scalpSym} onSymbol={setScalpSym}/> : null}
         {tab=="more"     ? <MoreScreen setTab={setTab}/> : null}
         {tab=="quiz"       ? <QuizScreen setTab={setTab}/> : null}
-        {tab=="global"     ? <GlobalScreen/> : null}
+        {tab=="global"     ? <GlobalMarketsPro onBack={function(){setTab("more");}}/> : null}
         {tab=="heatmap"    ? <MarketHeatmapLive onStock={open360}/> : null}
         {tab=="fiidii"     ? <FiiScreen/> : null}
         {tab=="journal"    ? <TradingJournalHome onBack={function(){setTab("more");}}/> : null}
@@ -647,7 +580,7 @@ function AppInner() {
   // hard to read at a normal viewing distance - lg/xl/xxl (real laptop and
   // desktop monitors) get zero cap.
   var noShellCap = bp=="lg" || bp=="xl" || bp=="xxl";
-  function onSelectStock(s){ setSelectedStock(s); setTab("stockprofile"); }
+  function onSelectStock(s){ setSelectedStock(s); open360(s); }
   return (
     <div style={{width:"100%",height:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif",overflow:"hidden"}}>
       <GlobalHeader setTab={goTo} onSelectStock={onSelectStock} tab={tab} user={user} onLogout={logout}/>
@@ -657,7 +590,7 @@ function AppInner() {
             {appColumn}
           </div>
         </div>
-        {showRightPanel ? <DesktopRightSidebar setTab={goTo} liveNews={LIVE_NEWS} width={rightW} onSelectStock={onSelectStock}/> : null}
+        {showRightPanel ? <DesktopRightSidebar setTab={goTo} width={rightW} onSelectStock={onSelectStock}/> : null}
       </div>
       {tutorialOverlay}
     </div>
@@ -674,9 +607,7 @@ function GlobalHeader(props){
   var [profileOpen,setProfileOpen] = useState(false);
   var [moreOpen,setMoreOpen] = useState(false);
   var isDarkTheme = theme.c.text1=="#FFFFFF";
-  var results = query.length>0 ? DEMO_STOCKS.filter(function(s){
-    return s.sym.toLowerCase().indexOf(query.toLowerCase())>=0 || s.name.toLowerCase().indexOf(query.toLowerCase())>=0;
-  }).slice(0,8) : [];
+  var results = useStockSearch(query, 8).hits;
   function selectStock(s){
     props.onSelectStock(s);
     setQuery("");
@@ -684,13 +615,14 @@ function GlobalHeader(props){
   return (
     <div style={{height:64,flexShrink:0,display:"flex",alignItems:"center",padding:"0 20px",borderBottom:"1px solid "+BD,gap:14,background:BG}}>
       <BrandLogo size={28} fontSize={18} onClick={function(){props.setTab("home");}}/>
+      <MarketStatusDot compact={true}/>
       <div style={{position:"relative",flex:1,maxWidth:220}}>
         <input
           value={query}
           onChange={function(e){setQuery(e.target.value);}}
           onFocus={function(){setOpen(true);}}
           onBlur={function(){setTimeout(function(){setOpen(false);},150);}}
-          placeholder="Search NIFTY, BANKNIFTY, RELIANCE..."
+          placeholder="Search any NSE stock..."
           style={{width:"100%",boxSizing:"border-box",background:CARD2,border:"1px solid "+BD,borderRadius:11,padding:"8px 14px",color:T1,fontSize:13,fontFamily:"inherit"}}
         />
         {open && results.length>0 ? (
@@ -699,7 +631,7 @@ function GlobalHeader(props){
               return (
                 <div key={s.sym} onMouseDown={function(){selectStock(s);}} style={{padding:"8px 14px",cursor:"pointer",display:"flex",justifyContent:"space-between"}}>
                   <span style={{fontSize:12,fontWeight:700,color:T1}}>{s.sym}</span>
-                  <span style={{fontSize:11,color:T2}}>{s.name}</span>
+                  <span style={{fontSize:11,color:T2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",marginLeft:10}}>{s.name}</span>
                 </div>
               );
             })}
@@ -774,7 +706,6 @@ function DesktopRightSidebar(props){
   var W=props.width||320;
   var wl = useWatchlist();
   var [wlQuery,setWlQuery] = useState("");
-  var news=(props.liveNews||[]).slice(0,5);
   function Card(p){
     return (
       <div style={{background:BG,border:"1px solid "+BD,borderRadius:14,padding:12,marginBottom:12}}>
@@ -803,22 +734,17 @@ function DesktopRightSidebar(props){
         ) : filteredWl.length===0 ? (
           <div style={{fontSize:11,color:T3,padding:"6px 0"}}>No matches</div>
         ) : filteredWl.map(function(sym){
-          var s = DEMO_STOCKS.filter(function(x){return x.sym===sym;})[0];
+          var s = findInstrument(sym);
           return (
-            <div key={sym} onClick={function(){if(s){props.onSelectStock(s);}}} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:"1px solid "+BD2,cursor:s?"pointer":"default"}}>
+            <div key={sym} onClick={function(){props.onSelectStock({sym:sym,name:s?s.name:null});}} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"6px 0",borderBottom:"1px solid "+BD2,cursor:"pointer"}}>
               <span style={{fontSize:11,fontWeight:700,color:T1}}>{sym}</span>
-              {s ? <span style={{fontSize:11,fontWeight:700,color:s.chgPct>=0?UP:DOWN}}>{s.chgPct>=0?"+":""}{s.chgPct}%</span> : <span style={{fontSize:10,color:T3}}>Unavailable</span>}
+              <span style={{fontSize:10,color:T3,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{s?s.name:"Open 360"}</span>
             </div>
           );
         })}
       </Card>
       <Card title="Latest Alerts" action="All" onAction={function(){props.setTab("alerts");}}>
         <div style={{fontSize:11,color:T3}}>No alerts yet - set one up from any chart.</div>
-      </Card>
-      <Card title="Market News" action="All" onAction={function(){props.setTab("news");}}>
-        {news.length?news.map(function(n,i){
-          return <div key={i} style={{padding:"6px 0",borderBottom:i<news.length-1?"1px solid "+BD2:"none"}}><div style={{fontSize:11,color:T1,lineHeight:1.4,overflow:"hidden",textOverflow:"ellipsis",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical"}}>{n.title||n.headline||"Market update"}</div></div>;
-        }):<div style={{fontSize:11,color:T3}}>Loading market news...</div>}
       </Card>
     </div>
   );

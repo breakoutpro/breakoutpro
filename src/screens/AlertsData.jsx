@@ -1,3 +1,4 @@
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 var BG="#07111F",CARD="#101B2E",BD="#1E3A5F",BLUE="#3B82F6",BLUE2="#60A5FA",UP="#22C55E",DOWN="#EF4444",T1="#FFFFFF",T2="#94A3B8",T3="#475569";
 
 var EQ=[
@@ -199,16 +200,8 @@ function buildVoiceText(al,lang,timeframe){
 function speakAlert(al,voiceMode,timeframe){
   if(!window.speechSynthesis||voiceMode=="silent"||voiceMode=="bell")return;
   var text=buildVoiceText(al,voiceMode=="telugu"?"telugu":"english",timeframe);
-  window.speechSynthesis.cancel();
-  var u=new SpeechSynthesisUtterance(text);
-  u.lang=voiceMode=="telugu"?"te-IN":"en-IN";
-  u.rate=0.95;u.pitch=voiceMode=="male"?0.8:1.15;
-  var voices=window.speechSynthesis.getVoices();
-  if(voiceMode=="female"||voiceMode=="telugu"||voiceMode=="english"){
-    var v=voices.find(function(v){return v.name.indexOf("Female")!=-1||v.name.indexOf("Samantha")!=-1||v.name.indexOf("Zira")!=-1;});
-    if(v)u.voice=v;
-  }
-  window.speechSynthesis.speak(u);
+  // Best natural female voice for the language (src/alerts/voiceEngine.js), pitch 1.05, rate 0.95.
+  engineSpeak(text, voiceMode=="telugu"?"te":"en");
 }
 
 function playSound(){

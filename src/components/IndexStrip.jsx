@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { buildTickerItems, formatTickerValue, formatTickerPct, stateLabel } from "../state/marketTickerModel";
 import { signedNum } from "../screens/home/homeCleanModel";
+import { useGiftNifty } from "../hooks/useGiftNifty";
 
 // BreakoutPro - components/IndexStrip.jsx
 // Top index bar for Home on every device: NIFTY 50 | BANK NIFTY | SENSEX |
@@ -9,7 +10,8 @@ import { signedNum } from "../screens/home/homeCleanModel";
 // market-mood payload (props.mm from useSharedMood) through the same
 // buildTickerItems model the rest of the app uses, so every screen shows the
 // same price, % change and "as of" time.
-// GIFT NIFTY has no verified free feed: it always shows "No feed", never a number.
+// GIFT NIFTY comes from its own feed (useGiftNifty: NSE IX quote, never NIFTY spot); "No feed" when
+// no live source answers.
 // INDIA VIX colours are inverted (VIX up = red). Crude is WTI in US dollars.
 // props: mm, wide (true = grid of 6 on laptop/desktop), setTab,
 //        slim (true = ONE compact ticker line, max 44px high: name, LTP,
@@ -35,7 +37,8 @@ export default function IndexStrip(props){
     return function(){ clearInterval(id); };
   }, []);
   var failed = mm && (mm.status == "error" || mm.status == "offline") && !mm.data;
-  var items = orderedIndexItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed });
+  var gift = useGiftNifty();
+  var items = orderedIndexItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed, gift:gift });
   var wide = !!props.wide;
   var go = props.setTab || function(){};
   if(props.slim) return <SlimStrip items={items} go={go}/>;
@@ -71,7 +74,7 @@ export default function IndexStrip(props){
 }
 
 // One slim horizontal line: NIFTY 50  25,921.80  -41.50 (-0.16%) | ...
-// Scrolls sideways on a narrow phone. GIFT NIFTY says "No feed".
+// Scrolls sideways on a narrow phone. GIFT NIFTY says "No feed" when it has no live source.
 function SlimStrip(props){
   var c = useTheme().c;
   var go = props.go;

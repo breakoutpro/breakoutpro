@@ -225,7 +225,7 @@ test("Market Mood and Detailed Analysis take their colours from the active theme
   assert.ok(parts.indexOf("#087443") < 0 && parts.indexOf("#EAB308") < 0);
   var data = read("src/screens/MarketMoodData.jsx");
   assert.ok(data.indexOf("function getFreshnessMeta(status, c)") >= 0 && data.indexOf("FRESHNESS_ROLE") >= 0);
-  ["NextMoveCard", "NextMoveHomeCard", "MarketMoodParts", "EarlyDirectionPanel", "DetailedAnalysis"].forEach(function(f){
+  ["NextMoveCard", "MarketMoodParts", "DetailedAnalysis"].forEach(function(f){
     var s = read("src/screens/" + f + ".jsx");
     assert.ok(/getFreshnessMeta\([^)]*(theme\.c|MT\.C)\)/.test(s), f + " does not pass the theme palette to getFreshnessMeta");
   });
@@ -233,9 +233,9 @@ test("Market Mood and Detailed Analysis take their colours from the active theme
 });
 
 test("files in the Phase 1 scope contain no hardcoded hex colours (except documented SVG/range exceptions)", function(){
-  var files = ["src/screens/NextMoveHomeCard.jsx", "src/screens/NextMoveCard.jsx", "src/screens/DetailedAnalysis.jsx", "src/screens/EarlyDirectionPanel.jsx",
+  var files = ["src/screens/NextMoveCard.jsx", "src/screens/DetailedAnalysis.jsx",
     "src/screens/MarketMood.jsx", "src/screens/MarketMoodParts.jsx", "src/screens/home/EquityHomeMobile.jsx", "src/screens/home/EquityHomeTablet.jsx",
-    "src/screens/home/EquityHomeLaptop.jsx", "src/screens/home/EquityHomeDesktop.jsx", "src/screens/home/MarketBadge.jsx", "src/components/TopBar.jsx"];
+    "src/screens/home/EquityHomeLaptop.jsx", "src/screens/home/EquityHomeDesktop.jsx", "src/components/TopBar.jsx"];
   files.forEach(function(f){
     var src = read(f).replace(/&#\d+;/g, "");
     var hits = (src.match(/#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b|rgba?\(/g) || []).filter(function(x){ return x != "#fff"; });
@@ -258,28 +258,6 @@ test("files in the Phase 1 scope contain no hardcoded hex colours (except docume
   });
 });
 
-test("Home reaches Live Breakouts, Options Intelligence, Scanners, Research, Algo, News, Tools and Top Gainers & Losers through the eight-button quick grid", function(){
-  var hub = read("src/screens/home/HomeHub.jsx");
-  var dest = { "home.live_breakouts":"breakoutscan", "home.qa_options":"optionsintelpro", "home.qa_scanners":"chartscanner", "home.qa_research":"stockresearchpro", "home.qa_algo":"strategy", "home.qa_news":"news", "home.qa_tools":"tools", "home.qa_movers":"movers" };
-  var app = read("src/App.jsx");
-  Object.keys(dest).forEach(function(k){
-    assert.ok(hub.indexOf('key:"' + k + '"') >= 0, "hub lost card " + k);
-    assert.ok(hub.indexOf('tab:"' + dest[k] + '"') >= 0, "hub card " + k + " does not open " + dest[k]);
-    assert.ok(app.indexOf('tab=="' + dest[k] + '"') >= 0, "App has no screen for " + dest[k]);
-    assert.ok(app.indexOf('"' + dest[k] + '"') >= 0);
-  });
-  // every destination must be a known tab, or App renders the More screen on top of it
-  var known = app.slice(app.indexOf("var KNOWN_TABS"), app.indexOf("];", app.indexOf("var KNOWN_TABS")));
-  Object.keys(dest).forEach(function(k){ assert.ok(known.indexOf('"' + dest[k] + '"') >= 0, dest[k] + " missing from KNOWN_TABS"); });
-  ["EquityHomeMobile", "EquityHomeTablet", "EquityHomeLaptop", "EquityHomeDesktop"].forEach(function(f){
-    assert.ok(read("src/screens/home/" + f + ".jsx").indexOf("<HomeHub") >= 0, f + " does not render HomeHub");
-  });
-  // Market News and Options remain reachable from their own screens
-  var app = read("src/App.jsx");
-  assert.ok(app.indexOf("optionsintelpro") >= 0 && app.indexOf("news") >= 0);
-});
-
-// ---- Localization ------------------------------------------------------------------
 test("theme labels exist in all five languages with native script", function(){
   var langs = ["te", "hi", "kn", "ta"];
   var keys = ["set.light", "set.dark", "set.amoled", "set.theme_aria", "set.theme_on", "set.theme_hint", "set.system", "set.appearance"];

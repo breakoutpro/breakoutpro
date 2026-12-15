@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTheme } from "../theme/ThemeProvider";
-import { searchStocks } from "../utils/searchStocks";
+import { useStockSearch } from "../market/instruments";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 import { useSmartWatch, addSmart, removeSmart, activeSmart, FREE_LIMIT, loadTfMap, tfOf, setSmartTf } from "../hooks/useSmartWatch";
 import { loadBotSettings, saveBotSettings, useBotLog, requestBotNotifications } from "../hooks/useMarketBackgroundRun";
 import { BOT_TIMEFRAMES } from "../alerts/candleBot";
@@ -49,7 +50,7 @@ export default function SmartWatchlist(props){
   var tfMap = loadTfMap();
   var active = activeSmart(list, pro);
   var st = props.status || {};
-  var hits = q ? searchStocks(q, 6) : [];
+  var hits = useStockSearch(q, 6).hits.filter(function(h){ return !h.index; });
   var typed = q.trim().toUpperCase();
 
   function set(k, v){ var n = Object.assign({}, settings); n[k] = v; setSettings(n); saveBotSettings(n); }
@@ -64,7 +65,7 @@ export default function SmartWatchlist(props){
   }
   function askPerm(){ requestBotNotifications().then(function(p){ setPerm(p); }); }
   function testVoice(){
-    try{ var u = new SpeechSynthesisUtterance("Breakout Pro voice alerts are on. NIFTY 5-minute Doji formed. This is a test."); u.lang = "en-IN"; window.speechSynthesis.speak(u); }catch(e){}
+    engineSpeak("Breakout Pro voice alerts are on. NIFTY 5-minute Doji formed. This is a test.", "en");
   }
 
   var card = { background:c.card, border:"1px solid " + c.border, borderRadius:14, padding:"14px", marginBottom:12 };

@@ -3,6 +3,7 @@ import { sessionAt } from "../alerts/alertEngine.js";
 import { toBars, aggregate, detectSignals, signalText, eventKey, isFresh, BOT_TIMEFRAMES } from "../alerts/candleBot.js";
 import { loadSmartWatch, activeSmart } from "./useSmartWatch.js";
 import { callAlerts, getDevice } from "../alerts/alertsClient.js";
+import { speak as engineSpeak, scriptLang } from "../alerts/voiceEngine.js";
 
 // BreakoutPro - useMarketBackgroundRun.js
 // AI Candlestick and Voice Alert Bot (client side).
@@ -84,10 +85,9 @@ function saveSeen(o){
 
 function speak(text){
   try{
-    if(!window.speechSynthesis || typeof SpeechSynthesisUtterance == "undefined") return;
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-IN"; u.rate = 1;
-    window.speechSynthesis.speak(u);
+    // Language from the text's own script (Telugu, Hindi, Tamil, Kannada), else Indian English.
+    // Queued, not cancelled, so two alerts in a row are both heard.
+    engineSpeak(text, scriptLang(text) || "en", { cancel:false });
   }catch(e){}
 }
 

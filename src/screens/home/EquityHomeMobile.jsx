@@ -5,7 +5,7 @@ import IndexStrip from "../../components/IndexStrip";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
 import BrandLogo from "../../components/BrandLogo";
 import { useScannerData } from "./hooks/useScannerData";
-import { useSmartAlerts } from "../../hooks/useSmartAlerts";
+import MarketStatusDot from "../../components/MarketStatusDot";
 import { useAlertCenter } from "../../hooks/useAlertCenter";
 import LangSwitch from "../../components/LangSwitch";
 import HomeBreadthBar from "./HomeBreadthBar";
@@ -14,21 +14,20 @@ import HomeSetupsTable from "./HomeSetupsTable";
 import HomeGainLose from "./HomeGainLose";
 import HomeCprCard from "./HomeCprCard";
 import HomeOptionsMini from "./HomeOptionsMini";
-import { StatusBox } from "./ProHomeTerminal";
 
 // BreakoutPro - EquityHomeMobile.jsx
 // Mobile Home (360-430px), same clean sections as the Pro terminal
 // (Dec 2026 clean-up): header (BreakoutPro logo, search icon = the ONE
-// search, alerts, theme, language), slim one-line index ticker (name, LTP,
-// points, % only), breaking news line, slim market status / Alert Radar
-// row, breadth bar, 1-row sector strip, then Today's Breakout Setups,
+// search, alerts, theme, language) with the small market status dot,
+// slim one-line index ticker (name, LTP, points, % only), breaking news line
+// (Home only, can be hidden), breadth bar, 1-row sector strip, then Today's Breakout Setups,
 // Top Gainers / Losers, CPR Narrow Watchlist and Options Intelligence Pro
 // summary stacked. The 50-stock heatmap lives in More -> Market Heatmap.
 // The ONE Scalper button is the centre tab of the bottom navigation bar.
 // The single disclaimer line is the app shell's footer (not repeated here).
 // DATA RULES (real data only):
-//  - Indices: the ONE app-wide market feed (MoodProvider). GIFT NIFTY has
-//    no feed -> "No feed".
+//  - Indices: the ONE app-wide market feed (MoodProvider). GIFT NIFTY from
+//    /api/market?action=giftnifty (NSE IX quote); "No feed" when no live source.
 //  - Setups, movers, breadth, sectors, CPR: /api/scanner-data (shared
 //    store). Options: the real option chain. Missing -> "Data unavailable".
 // Rules: no backtick, no triple-equals, ASCII only, inline styles.
@@ -54,7 +53,6 @@ function MobileHome(props){
   var mm = props.mm;
   var onStock = function(sym){ if(props.onStock) props.onStock({sym:sym}); };
   var scan = useScannerData();
-  var radar = useSmartAlerts();
   var alertCenter = useAlertCenter();
   var armedRules = 0;
   alertCenter.rules.forEach(function(r){ if(r.enabled) armedRules++; });
@@ -65,7 +63,10 @@ function MobileHome(props){
 
       {/* HEADER */}
       <div style={{background:BG,borderBottom:"1px solid "+BD,padding:"8px 10px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:6,boxSizing:"border-box"}}>
-        <BrandLogo size={26} fontSize={17}/>
+        <div style={{display:"flex",alignItems:"center",gap:8,minWidth:0}}>
+          <BrandLogo size={26} fontSize={17}/>
+          <MarketStatusDot compact={true} fontSize={11}/>
+        </div>
         <div style={{display:"flex",alignItems:"center",gap:2}}>
           <button onClick={function(){setTab("search");}} aria-label="Search" style={iconBtn}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -89,7 +90,6 @@ function MobileHome(props){
       <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:8}}>
         <IndexStrip mm={mm} slim={true} setTab={setTab}/>
         <MarketNewsTicker compact={true} radius={8} mb={0}/>
-        <StatusBox radar={radar} slim={true}/>
         <HomeBreadthBar scan={scan} onStock={onStock} compact={true} mb={0}/>
         <HomeSectorStrip scan={scan} setTab={setTab} mb={0}/>
         <HomeSetupsTable scan={scan} onStock={onStock} setTab={setTab} rows={6}/>

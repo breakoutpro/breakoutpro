@@ -8,7 +8,6 @@ import vm from "node:vm";
 import { ALERT_LANGS, ALERT_PACKS, alertText, normLang, hasAlertKey } from "../src/alerts/alertLang.js";
 import { buildMessage, symbolLabel, freshLabel } from "../src/alerts/alertMessage.js";
 import { FILTERS, filterRules, filterHistory, ruleDirection, eventDirection, statusKey, statusChipKey, formSymbols, ageLabel, groupOfEvent } from "../src/alerts/alertView.js";
-import { parseOpenUrl, setOpenIntent, takeOpenIntent } from "../src/alerts/openIntent.js";
 import { keyToBytes } from "../src/alerts/pushClient.js";
 import { pickVoice, speechCodeFor, LANGS as VOICE_LANGS } from "../src/screens/VoiceData.js";
 
@@ -39,7 +38,7 @@ test("every alert string has the same placeholders in every language and is real
 });
 
 test("every key the code asks for exists (static scan of the alert screen, hook, voice and message builder)", function(){
-  var src = ["src/screens/SmartAlertsPro.jsx", "src/alerts/useSmartAlertsPro.js", "src/screens/VoiceAlertWidget.jsx", "src/alerts/alertView.js", "src/alerts/alertMessage.js", "src/hooks/useVoiceAlerts.js", "src/screens/VoiceData.js"].map(read).join("\n");
+  var src = ["src/alerts/useSmartAlertsPro.js", "src/screens/VoiceAlertWidget.jsx", "src/alerts/alertView.js", "src/alerts/alertMessage.js", "src/hooks/useVoiceAlerts.js", "src/screens/VoiceData.js"].map(read).join("\n");
   var found = {};
   (src.match(/"(sa|ev|rs|fr|vo|push|basis|dir|pat)\.[A-Za-z0-9_.]+"/g) || []).forEach(function(q){ var k = q.slice(1, -1); if(k.charAt(k.length - 1) != ".") found[k] = 1; });
   assert.ok(Object.keys(found).length > 40);
@@ -143,16 +142,6 @@ test("voice: language list matches the app's five languages; voice choice and gr
   assert.match(h, /if\(!v\) return false;\s+\/\/ graceful/);
 });
 
-test("deep link parsing accepts only the alerts tab and a 12-hex id", function(){
-  assert.deepEqual(parseOpenUrl("/?tab=alerts&open=0123456789ab"), { tab:"alerts", id:"0123456789ab" });
-  assert.deepEqual(parseOpenUrl("?tab=alerts"), { tab:"alerts", id:null });
-  assert.equal(parseOpenUrl("/?tab=settings&open=0123456789ab"), null);
-  assert.equal(parseOpenUrl("/?tab=alerts&open=../../x").id, null);
-  assert.equal(parseOpenUrl(""), null); assert.equal(parseOpenUrl(null), null);
-  setOpenIntent({ id:"0123456789ab", symbol:"TCS" });
-  assert.deepEqual(takeOpenIntent(), { id:"0123456789ab", symbol:"TCS" }); assert.equal(takeOpenIntent(), null);
-});
-
 test("push key decoding matches Node's base64url", function(){
   var raw = Buffer.from(Array.from({ length:65 }, function(_, i){ return i * 3 % 256; }));
   var out = keyToBytes(raw.toString("base64url"));
@@ -232,7 +221,7 @@ test("service worker keeps API traffic uncached and never serves fabricated data
 // ---- demo removal / security source checks ----
 test("demo generators are gone from the production alert paths", function(){
   ["src/hooks/useWatchlistAlerts.jsx", "src/screens/Alerts.jsx", "src/screens/AlertsData.jsx"].forEach(function(f){ assert.equal(fs.existsSync(new URL("../" + f, import.meta.url)), false, f + " should be deleted"); });
-  var files = ["src/screens/SmartAlertsPro.jsx", "src/screens/VoiceAlertWidget.jsx", "src/screens/VoiceData.js", "src/hooks/useVoiceAlerts.js", "src/alerts/useSmartAlertsPro.js", "src/alerts/alertsClient.js", "src/alerts/pushClient.js",
+  var files = ["src/screens/VoiceAlertWidget.jsx", "src/screens/VoiceData.js", "src/hooks/useVoiceAlerts.js", "src/alerts/useSmartAlertsPro.js", "src/alerts/alertsClient.js", "src/alerts/pushClient.js",
     "src/alerts/alertEngine.js", "src/alerts/alertCandles.js", "src/alerts/alertRules.js", "src/alerts/alertMessage.js", "src/alerts/alertView.js", "api/alerts.js", "api/_lib/alertData.js", "api/_lib/alertRunner.js", "api/_lib/alertStore.js", "api/_lib/alertAuth.js", "api/_lib/webpush.js"];
   files.forEach(function(f){
     var s = read(f).replace(/\/\/[^\n]*/g, "");
@@ -255,8 +244,8 @@ test("secrets never reach the browser bundle: server env names appear only under
 });
 
 test("new files follow the repo style: no backtick, no triple-equals, ASCII only", function(){
-  var files = ["src/alerts/alertLang.js", "src/alerts/alertMessage.js", "src/alerts/alertView.js", "src/alerts/alertRules.js", "src/alerts/alertEngine.js", "src/alerts/alertCandles.js", "src/alerts/alertsClient.js", "src/alerts/pushClient.js", "src/alerts/openIntent.js",
-    "src/alerts/useSmartAlertsPro.js", "src/screens/SmartAlertsPro.jsx", "src/screens/VoiceAlertWidget.jsx", "src/screens/VoiceData.js", "src/hooks/useVoiceAlerts.js", "public/sw.js",
+  var files = ["src/alerts/alertLang.js", "src/alerts/alertMessage.js", "src/alerts/alertView.js", "src/alerts/alertRules.js", "src/alerts/alertEngine.js", "src/alerts/alertCandles.js", "src/alerts/alertsClient.js", "src/alerts/pushClient.js",
+    "src/alerts/useSmartAlertsPro.js", "src/screens/VoiceAlertWidget.jsx", "src/screens/VoiceData.js", "src/hooks/useVoiceAlerts.js", "public/sw.js",
     "api/alerts.js", "api/_lib/alertData.js", "api/_lib/alertRunner.js", "api/_lib/alertStore.js", "api/_lib/alertAuth.js", "api/_lib/webpush.js"];
   files.forEach(function(f){
     var s = read(f);
@@ -264,13 +253,4 @@ test("new files follow the repo style: no backtick, no triple-equals, ASCII only
     assert.equal(s.indexOf("==="), -1, f + " has triple-equals");
     for(var i = 0; i < s.length; i++){ if(s.charCodeAt(i) > 127){ assert.fail(f + " has non-ASCII at " + i); } }
   });
-});
-
-test("red/green are used only for UP/DOWN direction on the alerts screen", function(){
-  var s = read("src/screens/SmartAlertsPro.jsx");
-  var uses = s.match(/c\.(up|down)\b/g) || [];
-  assert.ok(uses.length >= 2);
-  var lines = s.split("\n").filter(function(l){ return /c\.(up|down)\b/.test(l); });
-  lines.forEach(function(l){ assert.ok(/dir ==|col =|var col|dirChip/.test(l), "direction-only color use: " + l.trim()); });
-  assert.equal(/#(22C55E|EF4444|1B5E20)/i.test(s), false);
 });

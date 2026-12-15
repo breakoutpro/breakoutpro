@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
 import { voicePhrase, voiceTestPhrase, speechCodeFor, pickVoice } from "../screens/VoiceData";
 import { getLang } from "../i18n/translations";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 
 // BreakoutPro - useVoiceAlerts
 // ONE shared store (Settings card and Smart Alerts screen see the same switches).
 // Voice reads REAL alert events (from the user's own rules) in the app language using the
 // browser SpeechSynthesis. It speaks only while the app is open; background alerts arrive as
 // text push notifications. If no voice exists for the language the text alert still shows.
+// The best natural / Google / neural female voice for the language is chosen automatically.
 // No timers, no demo feed. Rules: no backticks, no triple-equals, ASCII only.
 
 var KEY = "bp_voice_alerts";
@@ -61,16 +63,12 @@ export function speakText(text){
   var code = speechCodeFor(getLang());
   var v = pickVoice(voices, code);
   if(!v) return false;                       // graceful: no voice for this language
-  try{
-    window.speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang = code; u.voice = v; u.rate = 1; u.pitch = 1;
-    u.onstart = function(){ store.speaking = true; emit(); };
-    u.onend = function(){ store.speaking = false; emit(); };
-    u.onerror = function(){ store.speaking = false; emit(); };
-    window.speechSynthesis.speak(u);
-    return true;
-  }catch(e){ return false; }
+  // Natural female voice, pitch 1.05, rate 0.95 (src/alerts/voiceEngine.js).
+  var r = engineSpeak(text, code, {
+    onstart:function(){ store.speaking = true; emit(); },
+    onend:function(){ store.speaking = false; emit(); }
+  });
+  return r.ok;
 }
 
 // Announce one real engine event (id-based de-duplication; respects the master switch).

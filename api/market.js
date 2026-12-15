@@ -19,6 +19,9 @@ import { analyzeSymbol } from "../src/market/intradayRadar.js";
 import { buildProfile } from "./_lib/stockProfile.js";
 import { dhanTokenStatus, refreshDhanToken } from "./_lib/dhanToken.js";
 import { cronAuthorized } from "./_lib/alertAuth.js";
+import { getInstruments } from "./_lib/instruments.js";
+import { getProCandles } from "./_lib/proCandles.js";
+import { getGiftNifty } from "./_lib/giftNifty.js";
 
 export default async function handler(req, res){
   res.setHeader("Cache-Control", "s-maxage=15, stale-while-revalidate=60");
@@ -58,6 +61,46 @@ export default async function handler(req, res){
   if(action == "snapshot" || action == "candles" || action == "yahoo" || action == "history" || action == "radar"){
     try{
       return await unifiedAction(action, q, res);
+    }catch(e){
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ ok:false, reason:"error" });
+    }
+  }
+
+  // Full NSE equity list for search (api/_lib/instruments.js). One compact list, CDN cached 12 h.
+  // items: [symbol, name, dhanSecurityId, fno 1/0, series ("" for EQ)]
+  if(action == "instruments"){
+    try{
+      var ins = await getInstruments();
+      res.setHeader("Cache-Control", ins.ok ? "public, s-maxage=43200, stale-while-revalidate=86400" : "no-store");
+      return res.status(200).json(ins);
+    }catch(e){
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ ok:false, reason:"error" });
+    }
+  }
+
+  // Pro chart candles (api/_lib/proCandles.js): symbol + tf (1m 2m 3m 4m 5m 10m 15m 30m 75m 125m 1D 1W).
+  // candles: [time, open, high, low, close, volume]; source says dhan or yahoo.
+  if(action == "procandles"){
+    try{
+      var pc = await getProCandles(q.symbol, q.tf);
+      var openNow = sessionAt(Date.now()) == "OPEN";
+      var daily = q.tf == "1D" || q.tf == "1W";
+      res.setHeader("Cache-Control", pc.ok ? ("public, s-maxage=" + (openNow ? (daily ? 60 : 15) : 300) + ", stale-while-revalidate=60") : "no-store");
+      return res.status(200).json(pc);
+    }catch(e){
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ ok:false, reason:"error" });
+    }
+  }
+
+  // GIFT NIFTY (api/_lib/giftNifty.js). Never uses NIFTY spot (^NSEI). ok:false means no live source.
+  if(action == "giftnifty"){
+    try{
+      var gn = await getGiftNifty();
+      res.setHeader("Cache-Control", gn.ok ? "public, s-maxage=20, stale-while-revalidate=40" : "s-maxage=60");
+      return res.status(200).json(gn);
     }catch(e){
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({ ok:false, reason:"error" });

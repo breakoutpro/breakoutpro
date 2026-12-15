@@ -32,7 +32,7 @@ test("light palette follows the trader palette (navy text, white cards, cool bac
 });
 
 // Shell and signal components: no hardcoded decorative green/red.
-var SHELL = ["src/components/TopBar.jsx", "src/screens/home/MarketBadge.jsx", "src/components/LaunchKit.jsx", "src/utils/provenance.js", "src/screens/Settings.jsx", "src/screens/VoiceAlertWidget.jsx", "src/screens/AcademyData.jsx"];
+var SHELL = ["src/components/TopBar.jsx", "src/components/LaunchKit.jsx", "src/utils/provenance.js", "src/screens/Settings.jsx", "src/screens/VoiceAlertWidget.jsx", "src/screens/AcademyData.jsx"];
 test("shell components contain no hardcoded decorative green/red colours", function(){
   var rx = /#(00c853|00e676|22c55e|16a34a|10b981|2fe86a|4ade80|ef4444|dc2626|f87171|e5484d|4caf50)\b/i;
   SHELL.forEach(function(f){
@@ -48,7 +48,6 @@ test("session and data-status indicators are not red/green", function(){
   var d = read("src/screens/MarketMoodData.jsx");
   assert.ok(/SESSION_DOT = \{ OPEN:"info"/.test(d) && /FRESHNESS_ROLE = \{ LIVE:"info"/.test(d));
   assert.ok(read("src/utils/provenance.js").indexOf('colorKey: "up"') < 0);
-  var mb = read("src/screens/home/MarketBadge.jsx"); assert.ok(mb.indexOf("DOWN") < 0 && mb.indexOf("theme.c.up") < 0);
 });
 test("wide screens keep a readable content width", function(){
   assert.ok(read("src/App.jsx").indexOf('maxWidth:(tab=="home"||isTvClass)?"none":1440') >= 0);

@@ -27,6 +27,20 @@ import { ToolsScreen, ChallengesScreen, SubScreen } from "./screens/InlineScreen
 var TradingJournalHome = lazy(function(){ return import("./screens/TradingJournalHome"); });
 import SplashScreen from "./screens/SplashScreen";
 import LoginScreen from "./screens/LoginScreen";
+import AuthButton from "./components/AuthButton";
+
+// Open access: Home, indices, breadth, news, search and the market screens
+// need no account. Only these screens ask a visitor to log in first; the
+// value is the line shown on the login modal.
+var LOGIN_TABS = {
+  smartwatch:"Login to use the Smart Watchlist Bot",
+  alerts:"Login to set your custom voice alerts",
+  alertcenterpro:"Login to set your custom voice alerts",
+  sub:"Login to get Breakout Pro subscription",
+  profile:"Login to see your profile",
+  referral:"Login to see your referrals",
+  settings:"Login to open your settings"
+};
 
 // Direct imports for core screens (faster - no lazy delay)
 import HomeScreen   from "./screens/Home";
@@ -235,6 +249,19 @@ function AppInner() {
   var [splash,setSplash] = useState(true);
   var [showTutorial,setShowTutorial] = useState(function(){ try{ return shouldShowTutorial(); }catch(e){ return false; } });
   var [user,setUser] = useState(saved);
+  // Latest user for navigation callbacks (history listener is set up once).
+  var userRef = useRef(saved);
+  userRef.current = user;
+  // Login modal: opened by the Login / Sign Up button or a screen in LOGIN_TABS.
+  var [loginOpen,setLoginOpen] = useState(false);
+  var [loginReason,setLoginReason] = useState(null);
+  var pendingTab = useRef(null);
+  function openLogin(t){
+    pendingTab.current = t || null;
+    setLoginReason(t && LOGIN_TABS[t] ? LOGIN_TABS[t] : null);
+    setLoginOpen(true);
+  }
+  function closeLogin(){ pendingTab.current = null; setLoginOpen(false); }
   var [tab,setTabState] = useState("home");
   // ---- Navigation with real browser history ---------------------------------
   // Every screen change pushes one history entry, so Back (the in-app arrow,
@@ -252,6 +279,7 @@ function AppInner() {
   }
   function setTab(newTab){
     if(!newTab) return;
+    if(!userRef.current && LOGIN_TABS[newTab]){ openLogin(newTab); return; }
     var cur = tabRef.current;
     if(newTab == cur) return;
     var st = navStack.current;
@@ -331,6 +359,7 @@ function AppInner() {
       var st = e && e.state;
       if(st && st.bpNewsReader) return;
       var t = st && st.tab ? st.tab : "home";
+      if(!userRef.current && LOGIN_TABS[t]) t = "home";
       var depth = st && st.depth != null ? Number(st.depth) : 0;
       navStack.current = navStack.current.slice(0, Math.max(0, depth));
       if(t == tabRef.current) return;
@@ -397,11 +426,20 @@ function AppInner() {
     if(!u.trialStart)u.trialStart=Date.now();
     setUser(u);setIsPrem(u.isPrem||u.isAdmin||false);
     try{localStorage.setItem("bp_sess",JSON.stringify(u));}catch(e){}
+    userRef.current = u;
+    setLoginOpen(false);
+    // Continue to the screen that asked for login (e.g. Smart Watchlist Bot).
+    var next = pendingTab.current;
+    pendingTab.current = null;
+    if(next) setTab(next);
   }
   function logout(){
     setUser(null);setIsPrem(false);
     try{localStorage.removeItem("bp_sess");}catch(e){}
+    userRef.current = null;
     setSidebar(false);
+    // Stay in the app; leave a screen that needs an account.
+    if(LOGIN_TABS[tabRef.current]) setTab("home");
   }
   function upgrade(plan){
     var nu=Object.assign({},user,{isPrem:true,plan:plan.id});
@@ -439,7 +477,7 @@ function AppInner() {
       <ErrorBoundary key={tab}>
       <Suspense fallback={<Loader/>}>
         <AlertBanner/>
-        {tab=="home"     ? <HomeScreen mm={mm} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}}/> : null}
+        {tab=="home"     ? <HomeScreen mm={mm} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}} onLogin={function(){openLogin(null);}}/> : null}
         {tab=="markets"  ? <MarketsScreen setTab={setTab} onStock={open360}/> : null}
         {tab=="scan"     ? <ScannerScreen onStock={open360}/> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){goBack("home");}} /> : null}
@@ -515,7 +553,8 @@ function AppInner() {
 
   if(splash) return <SplashScreen onDone={function(){setSplash(false);}}/>;
 
-  if(!user) return <LoginScreen onLogin={login}/>;
+  // No login wall: visitors see the app; the login modal opens on demand.
+  var loginModal = loginOpen ? <LoginScreen onLogin={login} onClose={closeLogin} reason={loginReason}/> : null;
 
   var tutorialOverlay = showTutorial ? <FirstRunTutorial onClose={function(){setShowTutorial(false);}}/> : null;
 
@@ -550,7 +589,7 @@ function AppInner() {
   var appColumn = (
     <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
       <div ref={colScrollRef} style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
-        {!isDesktop && tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
+        {!isDesktop && tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} user={user} onLogin={function(){openLogin(null);}} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
         {/* SAFETY PATCH: PatternAlertBanner removed with its fake data source. */}
         <OfflineBanner/>
         {renderScreen()}
@@ -580,6 +619,7 @@ function AppInner() {
         <div style={{position:"absolute",top:0,left:0,right:0,bottom:0,zIndex:200,display:"flex"}}>
           <div style={{width:260,background:theme.c.card,borderRight:"1px solid "+theme.c.border,display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
             <div style={{padding:"24px 16px",borderBottom:"1px solid "+theme.c.border2}}>
+              {user ? (
               <div style={{display:"flex",alignItems:"center",gap:12}}>
                 <div style={{width:40,height:40,borderRadius:"50%",background:"#2563EB",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:900,color:"#fff"}}>{user.name[0].toUpperCase()}</div>
                 <div>
@@ -587,6 +627,12 @@ function AppInner() {
                   <div style={{fontSize:12,color:theme.c.text3}}>{user.phone}</div>
                 </div>
               </div>
+              ) : (
+              <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:12}}>
+                <BrandLogo size={26} fontSize={17}/>
+                <AuthButton onClick={function(){setSidebar(false);openLogin(null);}}/>
+              </div>
+              )}
             </div>
             <div style={{flex:1,overflowY:"auto",overflowX:"hidden",padding:"8px 0"}}>
               {navItems.map(function(item){
@@ -600,7 +646,7 @@ function AppInner() {
             </div>
             <div style={{padding:"16px",borderTop:"1px solid "+theme.c.border2}}>
               <div style={{fontSize:12,color:theme.c.text3,marginBottom:12,lineHeight:1.6}}>! {DISCLAIMER}</div>
-              <button style={{width:"100%",boxSizing:"border-box",background:"rgba(220,38,38,0.08)",border:"1px solid rgba(220,38,38,0.3)",borderRadius:10,padding:"12px",color:theme.c.down,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}} onClick={logout}>Logout</button>
+              {user ? <button style={{width:"100%",boxSizing:"border-box",background:"rgba(220,38,38,0.08)",border:"1px solid rgba(220,38,38,0.3)",borderRadius:10,padding:"12px",color:theme.c.down,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}} onClick={logout}>Logout</button> : null}
             </div>
           </div>
           <div style={{flex:1,background:"rgba(0,0,0,0.3)"}} onClick={function(){setSidebar(false);}}></div>
@@ -610,7 +656,7 @@ function AppInner() {
   );
 
   // MOBILE / TABLET: render the app column as-is (unchanged mobile UI).
-  if(!isDesktop) return <>{appColumn}{tutorialOverlay}</>;
+  if(!isDesktop) return <>{appColumn}{tutorialOverlay}{loginModal}</>;
 
   // LAPTOP and above: premium full-width workstation around the app column.
   // No max-width cap, no centering - the shell fills the entire browser
@@ -623,7 +669,7 @@ function AppInner() {
   function onSelectStock(s){ setSelectedStock(s); open360(s); }
   return (
     <div style={{width:"100%",height:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif",overflow:"hidden"}}>
-      <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} onLogout={logout}/>
+      <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} onLogout={logout} onLogin={function(){openLogin(null);}}/>
       <div style={{flex:1,width:"100%",maxWidth:noShellCap?"none":shellMax,margin:noShellCap?0:"0 auto",display:"grid",gridTemplateColumns:showRightPanel?"minmax(0, 1fr) "+rightW+"px":"minmax(0, 1fr)",gap:shellGap,padding:(shellPad/2)+"px "+shellPad+"px",boxSizing:"border-box",minHeight:0}}>
         <div ref={shellScrollRef} style={{minWidth:0,height:"100%",overflowY:"auto",overflowX:"hidden",background:theme.c.bg}}>
           <div style={{zoom:isTvClass?zoomLevel:undefined,width:"100%"}}>
@@ -633,6 +679,7 @@ function AppInner() {
         {showRightPanel ? <DesktopRightSidebar setTab={setTab} width={rightW} onSelectStock={onSelectStock}/> : null}
       </div>
       {tutorialOverlay}
+      {loginModal}
     </div>
   );
 }
@@ -717,6 +764,7 @@ function GlobalHeader(props){
       <button onClick={function(){theme.setTheme(isDarkTheme?"light":"dark");}} title={isDarkTheme?"Switch to Light":"Switch to Dark"} style={{background:"none",border:"1px solid "+BD,borderRadius:8,width:30,height:30,cursor:"pointer",color:T1,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center"}}>{isDarkTheme?"\u2600":"\u263E"}</button>
       <LangSwitch height={30} fontSize={12}/>
       <button onClick={function(){props.setTab("alerts");}} title="Alerts" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128276;</button>
+      {!props.user ? <AuthButton onClick={props.onLogin}/> : (
       <div style={{position:"relative"}}>
         <button
           onClick={function(){setProfileOpen(function(p){return !p;});}}
@@ -736,6 +784,7 @@ function GlobalHeader(props){
           </div>
         ) : null}
       </div>
+      )}
     </div>
   );
 }

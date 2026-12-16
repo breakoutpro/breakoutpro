@@ -4,6 +4,7 @@ import { useMarketMood } from "../../hooks/useMarketMood";
 import { useScannerData } from "./hooks/useScannerData";
 import MarketStatusDot from "../../components/MarketStatusDot";
 import LangSwitch from "../../components/LangSwitch";
+import AuthButton from "../../components/AuthButton";
 import IndexStrip from "../../components/IndexStrip";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
 import HomeBreadthBar from "./HomeBreadthBar";
@@ -87,7 +88,7 @@ function Terminal(props){
     <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:"8px 12px 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
       <div style={{display:"flex",gap:8,marginBottom:6,alignItems:"stretch",minWidth:0}}>
         <IndexStrip mm={mm} slim={true} setTab={setTab}/>
-        {tablet ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot compact={true} fontSize={11}/><LangSwitch/></div> : null}
+        {tablet ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot compact={true} fontSize={11}/><LangSwitch/>{!props.user && props.onLogin ? <AuthButton height={28} fontSize={11} onClick={props.onLogin}/> : null}</div> : null}
       </div>
       <MarketNewsTicker radius={6} mb={6}/>
       <HomeBreadthBar scan={scan} radius={6} mb={6} onStock={onStock}/>

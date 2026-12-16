@@ -2,6 +2,8 @@ import { useTheme } from "../theme/ThemeProvider";
 import MarketStatusDot from "./MarketStatusDot";
 import LangSwitch from "./LangSwitch";
 import BrandLogo from "./BrandLogo";
+import AuthButton from "./AuthButton";
+import { useResponsive } from "../hooks/useResponsive";
 
 
 export default function TopBar(props){
@@ -12,6 +14,9 @@ export default function TopBar(props){
   var isDark = theme.c.text1=="#FFFFFF";
   var onMenu=props.onMenu||function(){};
   var setTab=props.setTab||function(){};
+  // Signed out: the profile icon becomes a Login / Sign Up button that opens the login modal.
+  var guest = !props.user && !!props.onLogin;
+  var narrow = useResponsive().breakpoint=="xs";
 
   return (
     <div style={{background:BG,borderBottom:"1px solid "+BD,padding:"10px 12px"}}>
@@ -38,12 +43,14 @@ export default function TopBar(props){
             </svg>
             <div style={{position:"absolute",top:1,right:1,width:5,height:5,borderRadius:"50%",background:BLUE,border:"1px solid "+BG}}/>
           </button>
+          {guest ? <AuthButton short={narrow} height={26} fontSize={11} onClick={props.onLogin}/> : (
           <button onClick={function(){setTab("profile");}} style={{background:"none",border:"none",padding:4,cursor:"pointer"}}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2" strokeLinecap="round">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
               <circle cx="12" cy="7" r="4"/>
             </svg>
           </button>
+          )}
         </div>
       </div>
     </div>

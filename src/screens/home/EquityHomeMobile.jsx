@@ -8,6 +8,8 @@ import { useScannerData } from "./hooks/useScannerData";
 import MarketStatusDot from "../../components/MarketStatusDot";
 import { useAlertCenter } from "../../hooks/useAlertCenter";
 import LangSwitch from "../../components/LangSwitch";
+import AuthButton from "../../components/AuthButton";
+import { useResponsive } from "../../hooks/useResponsive";
 import HomeBreadthBar from "./HomeBreadthBar";
 import HomeSectorStrip from "./HomeSectorStrip";
 import HomeSetupsTable from "./HomeSetupsTable";
@@ -56,6 +58,9 @@ function MobileHome(props){
   var alertCenter = useAlertCenter();
   var armedRules = 0;
   alertCenter.rules.forEach(function(r){ if(r.enabled) armedRules++; });
+  // Signed out: a Login / Sign Up button sits at the right end of the header.
+  var guest = !props.user && !!props.onLogin;
+  var narrow = useResponsive().breakpoint=="xs";
   var iconBtn = {background:"none",border:"none",width:36,height:36,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",position:"relative"};
 
   return (
@@ -83,6 +88,7 @@ function MobileHome(props){
             )}
           </button>
           <LangSwitch/>
+          {guest ? <span style={{marginLeft:4,display:"flex"}}><AuthButton short={narrow} height={28} fontSize={11} onClick={props.onLogin}/></span> : null}
         </div>
       </div>
 

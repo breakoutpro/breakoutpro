@@ -40,8 +40,10 @@ export function publicStatus(env){
 // HMAC, so nobody can make the endpoint draw a Breakout Pro poster with words we did not pick.
 export function signingSecret(env){
   env = env || process.env;
-  var base = String(env.SESSION_SECRET || env.CRON_SECRET || "");
-  if(base.length < 16) return "";
+  // Use the first secret that is long enough (a short SESSION_SECRET must not block CRON_SECRET).
+  var base = "";
+  [env.SESSION_SECRET, env.CRON_SECRET].forEach(function(v){ v = String(v || ""); if(!base && v.length >= 16) base = v; });
+  if(!base) return "";
   return crypto.createHmac("sha256", base).update("bp-social-poster-v1").digest("base64url");
 }
 export function signPayload(obj, env){

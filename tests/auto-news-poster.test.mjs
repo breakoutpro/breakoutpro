@@ -85,6 +85,11 @@ test("signed poster links refuse changed content", function(){
   var other = Buffer.from(JSON.stringify({ k:"news", s:{ headline:"Fake", tone:"good", sym:"TCS" } })).toString("base64url");
   assert.equal(verifyPayload(other, s.sig, SECRET_ENV), null);
   assert.equal(signPayload(p, {}), null);
+  // A short SESSION_SECRET falls back to a long CRON_SECRET.
+  var env2 = { SESSION_SECRET:"short", CRON_SECRET:"cron-secret-0123456789abcdef" };
+  var s2 = signPayload(p, env2);
+  assert.ok(s2 && s2.sig);
+  assert.deepEqual(verifyPayload(s2.d, s2.sig, env2), p);
 });
 
 test("rate limits: social accounts only get high-priority or manual posts, and caps hold", async function(){

@@ -67,18 +67,27 @@ test("one Scalper button: navigation only, none on Home or the mobile top bar", 
   assert.ok(app.indexOf("background:BLUE,border:\"1px solid \"+BLUE,boxShadow") < 0, "no oversized Scalper pill");
 });
 
-test("Home: clean layout - no hero search, no heatmaps, slim strip, sector strip, 3 columns", function(){
+test("Home: Market Intelligence layout - strip + news, search header, 3 intelligence cards, 6 tiles, no price tables", function(){
   ["src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx"].forEach(function(f){
     var s = read(f);
-    ["HomeSectorStrip", "HomeSetupsTable", "HomeGainLose", "HomeCprCard", "HomeOptionsMini", "MarketNewsTicker", "HomeBreadthBar"].forEach(function(n){
+    ["MarketNewsTicker", "HomeHub"].forEach(function(n){
       assert.ok(s.indexOf("<" + n) >= 0, f + " needs " + n);
     });
     assert.ok(s.indexOf("<IndexStrip mm={mm} slim={true}") >= 0, f + " uses the slim strip");
-    assert.ok(!/HomeHeroSearch|HomeNiftyHeatmap|HomeSectorHeatmap|HomeTopMovers|QUICK_CHIPS/.test(s), f + " still has the hero search or heatmaps");
+    assert.ok(!/<HomeSetupsTable|<HomeGainLose|<HomeCprCard|<HomeOptionsMini|<HomeSectorStrip|<HomeNiftyHeatmap|QUICK_CHIPS/.test(s), f + " still has the old price tables or heatmaps");
     assert.ok(s.indexOf("SEBI-registered") < 0, f + " repeats the disclaimer");
   });
-  assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("repeat(3, minmax(0, 1fr))") >= 0);
-  assert.ok(read("src/screens/MarketHeatmapLive.jsx").indexOf("<HomeNiftyHeatmap") >= 0, "heatmap moved to More");
+  var hub = read("src/screens/home/HomeHub.jsx");
+  ["<HomeIntelHeader", "<HomeBreakoutRadar", "<HomeOptionsPulse", "<HomeVoiceCopilot", "<HomeQuickTiles"].forEach(function(n){
+    assert.ok(hub.indexOf(n) >= 0, "HomeHub needs " + n);
+  });
+  assert.ok(hub.indexOf("repeat(3, minmax(0, 1fr))") >= 0, "3 cards across on laptop / desktop");
+  var tiles = read("src/screens/home/HomeQuickTiles.jsx");
+  assert.ok(!/Chartink|Sensibull|Opstra|StockEdge|Moneycontrol|TradingView|Varsity|Zerodha/.test(tiles), "tiles show Breakout Pro's own names only");
+  ["\"scan\"", "\"fiidii\"", "\"news\"", "\"chart\"", "\"academy\"", "onOptions"].forEach(function(r){ assert.ok(tiles.indexOf(r) >= 0, "tile route " + r); });
+  assert.ok(read("src/screens/home/HomeVoiceCopilot.jsx").indexOf("go(\"smartwatch\")") >= 0, "voice card goes through the login-gated bot tab");
+  assert.ok(read("src/App.jsx").indexOf("smartwatch:\"Login to use the Smart Watchlist Bot\"") >= 0);
+  assert.ok(read("src/screens/MarketHeatmapLive.jsx").indexOf("<HomeNiftyHeatmap") >= 0, "heatmap lives in More");
   assert.ok(read("src/App.jsx").indexOf("<MarketHeatmapLive onStock={open360}/>") >= 0);
   assert.ok(read("src/screens/Guardian.jsx").indexOf("not SEBI-registered investment advice") < 0);
 });
@@ -99,7 +108,9 @@ test("new Home files follow the repo rules", function(){
    "src/screens/home/HomeNiftyHeatmap.jsx", "src/screens/home/HomeSectorStrip.jsx", "src/screens/home/HomeSetupsTable.jsx",
    "src/screens/home/HomeGainLose.jsx", "src/screens/home/HomeOptionsMini.jsx", "src/screens/home/homeCleanModel.js",
    "src/screens/MarketHeatmapLive.jsx", "src/components/IndexStrip.jsx", "src/screens/home/HomeCprCard.jsx",
-   "src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx"].forEach(function(f){
+   "src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx", "src/screens/home/HomeHub.jsx",
+   "src/screens/home/HomeIntelHeader.jsx", "src/screens/home/HomeBreakoutRadar.jsx", "src/screens/home/HomeOptionsPulse.jsx",
+   "src/screens/home/HomeVoiceCopilot.jsx", "src/screens/home/HomeQuickTiles.jsx", "src/screens/home/homeHubModel.js"].forEach(function(f){
     var s = read(f);
     assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii");
     assert.ok(s.indexOf("\u0060") < 0, f + " backtick");

@@ -4,34 +4,27 @@ import { useSharedMood } from "../../state/sharedMood";
 import IndexStrip from "../../components/IndexStrip";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
 import BrandLogo from "../../components/BrandLogo";
-import { useScannerData } from "./hooks/useScannerData";
 import MarketStatusDot from "../../components/MarketStatusDot";
 import { useAlertCenter } from "../../hooks/useAlertCenter";
 import LangSwitch from "../../components/LangSwitch";
 import AuthButton from "../../components/AuthButton";
 import { useResponsive } from "../../hooks/useResponsive";
-import HomeBreadthBar from "./HomeBreadthBar";
-import HomeSectorStrip from "./HomeSectorStrip";
-import HomeSetupsTable from "./HomeSetupsTable";
-import HomeGainLose from "./HomeGainLose";
-import HomeCprCard from "./HomeCprCard";
-import HomeOptionsMini from "./HomeOptionsMini";
+import HomeHub from "./HomeHub";
 
 // BreakoutPro - EquityHomeMobile.jsx
-// Mobile Home (360-430px), same clean sections as the Pro terminal
-// (Dec 2026 clean-up): header (BreakoutPro logo, search icon = the ONE
-// search, alerts, theme, language) with the small market status dot,
-// slim one-line index ticker (name, LTP, points, % only), breaking news line
-// (Home only, can be hidden), breadth bar, 1-row sector strip, then Today's Breakout Setups,
-// Top Gainers / Losers, CPR Narrow Watchlist and Options Intelligence Pro
-// summary stacked. The 50-stock heatmap lives in More -> Market Heatmap.
+// Mobile Home (360-430px), Market Intelligence Home (Dec 2026 redesign):
+// header (BreakoutPro logo, search icon, alerts, theme, language, Login /
+// Sign Up when signed out) with the small market status dot, slim one-line
+// index ticker (NIFTY 50, BANK NIFTY, SENSEX, INDIA VIX, GIFT NIFTY, CRUDE
+// OIL), the clickable breaking news line, then the shared HomeHub body
+// stacked: Intelligence Search Header + 4 mood badges, Live Breakout Radar,
+// Options & Smart Money Pulse, 24x7 Voice Co-Pilot, 6 Quick Access tiles.
+// No raw price tables: Breakout Pro is analysis and education, not a broker.
 // The ONE Scalper button is the centre tab of the bottom navigation bar.
 // The single disclaimer line is the app shell's footer (not repeated here).
-// DATA RULES (real data only):
-//  - Indices: the ONE app-wide market feed (MoodProvider). GIFT NIFTY from
-//    /api/market?action=giftnifty (NSE IX quote); "No feed" when no live source.
-//  - Setups, movers, breadth, sectors, CPR: /api/scanner-data (shared
-//    store). Options: the real option chain. Missing -> "Data unavailable".
+// DATA RULES (real data only): indices from the ONE app-wide market feed
+// (MoodProvider); radar / breadth / CPR from /api/scanner-data; options from
+// the real option chain; FII / DII from NSE. Missing -> "Data unavailable".
 // Rules: no backtick, no triple-equals, ASCII only, inline styles.
 
 export default function EquityHomeMobile(props){
@@ -53,8 +46,6 @@ function MobileHome(props){
   var BG = c.bg, BD = c.border, RED = c.down, T1 = c.text1;
   var setTab = props.setTab || function(){};
   var mm = props.mm;
-  var onStock = function(sym){ if(props.onStock) props.onStock({sym:sym}); };
-  var scan = useScannerData();
   var alertCenter = useAlertCenter();
   var armedRules = 0;
   alertCenter.rules.forEach(function(r){ if(r.enabled) armedRules++; });
@@ -92,16 +83,11 @@ function MobileHome(props){
         </div>
       </div>
 
-      {/* INDEX STRIP */}
-      <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:8}}>
+      {/* INDEX STRIP + NEWS + MARKET INTELLIGENCE */}
+      <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:10}}>
         <IndexStrip mm={mm} slim={true} setTab={setTab}/>
         <MarketNewsTicker compact={true} radius={8} mb={0}/>
-        <HomeBreadthBar scan={scan} onStock={onStock} compact={true} mb={0}/>
-        <HomeSectorStrip scan={scan} setTab={setTab} mb={0}/>
-        <HomeSetupsTable scan={scan} onStock={onStock} setTab={setTab} rows={6}/>
-        <HomeGainLose scan={scan} onStock={onStock} rows={6}/>
-        <HomeCprCard scan={scan} layout="table" radius={6} mb={0} max={5}/>
-        <HomeOptionsMini onOptions={props.onOptions}/>
+        <HomeHub variant="mobile" mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem}/>
       </div>
     </div>
   );

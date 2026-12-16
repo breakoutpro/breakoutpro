@@ -39,3 +39,22 @@ export function Section(p){
 export function Chip(p){
   return <span style={{fontSize:9,fontWeight:800,color:p.color,border:"1px solid "+p.color,borderRadius:4,padding:"1px 5px",whiteSpace:"nowrap"}}>{p.text}</span>;
 }
+
+// Intelligence card shell for the Market Intelligence Home: roomy padding,
+// an accent stripe, a title with a short sub line and an optional right node.
+// props: title, sub, accent (colour), right (node), children, testid
+export function HubCard(p){
+  var c = useTheme().c;
+  return (
+    <div data-testid={p.testid} style={{background:c.card,border:"1px solid "+c.border,borderTop:"3px solid "+(p.accent || c.blue),borderRadius:12,padding:"14px 16px",boxSizing:"border-box",width:"100%",minWidth:0,display:"flex",flexDirection:"column",gap:10}}>
+      <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:8}}>
+        <div style={{minWidth:0}}>
+          <div style={{fontSize:14,fontWeight:800,color:c.text1,lineHeight:1.3}}>{p.title}</div>
+          {p.sub ? <div style={{fontSize:11,color:c.text2,marginTop:2}}>{p.sub}</div> : null}
+        </div>
+        {p.right ? <div style={{flexShrink:0}}>{p.right}</div> : null}
+      </div>
+      {p.children}
+    </div>
+  );
+}

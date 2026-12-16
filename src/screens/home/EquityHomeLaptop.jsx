@@ -1,10 +1,10 @@
 import ProHomeTerminal from "./ProHomeTerminal";
 
 // BreakoutPro - EquityHomeLaptop.jsx
-// Thin wrapper: Laptop uses the shared Pro terminal Home (same theme, same
+// Thin wrapper: Laptop uses the shared Market Intelligence Home (same theme, same
 // features as Laptop/Desktop/Tablet). All logic lives in ProHomeTerminal.jsx.
 // Rules: no backtick, no triple-equals, ASCII.
 
 export default function EquityHomeLaptop(props){
-  return <ProHomeTerminal variant="laptop" setTab={props.setTab} onScalp={props.onScalp} onStock={props.onStock} onOptions={props.onOptions} user={props.user} onLogin={props.onLogin}/>;
+  return <ProHomeTerminal variant="laptop" setTab={props.setTab} onScalp={props.onScalp} onStock={props.onStock} onOptions={props.onOptions} user={props.user} onLogin={props.onLogin} isPrem={props.isPrem}/>;
 }

@@ -7,19 +7,22 @@
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import { readFileSync } from "fs";
-import { ImageResponse } from "@vercel/og";
+import path from "path";
 import { displaySym, fmtPrice, fmtPct, DISCLAIMER_EN } from "./captions.js";
 
 export var SIZE = 1080;
 var BG = "#050505", CARD = "#101318", BORDER = "#20242D", T1 = "#FFFFFF", T2 = "#A0A7B4", T3 = "#6B7280";
 var UP = "#22C55E", DOWN = "#EF4444", BLUE = "#3B82F6", GOLD = "#F5B700";
 
+// Vercel runs these files as CommonJS (no import.meta), so fonts are read from the project root,
+// where vercel.json includeFiles puts them next to the function.
+function readFont(file){ return readFileSync(path.join(process.cwd(), "api", "_lib", "social", "fonts", file)); }
 var fontCache = null;
 function fonts(){
   if(fontCache) return fontCache;
   fontCache = [
-    { name:"Geist", data:readFileSync(new URL("./fonts/Geist-Bold.ttf", import.meta.url)), weight:700, style:"normal" },
-    { name:"Geist", data:readFileSync(new URL("./fonts/Geist-Black.ttf", import.meta.url)), weight:900, style:"normal" }
+    { name:"Geist", data:readFont("Geist-Bold.ttf"), weight:700, style:"normal" },
+    { name:"Geist", data:readFont("Geist-Black.ttf"), weight:900, style:"normal" }
   ];
   return fontCache;
 }
@@ -173,8 +176,11 @@ export function wrapPosterTree(wrap, now){
 }
 
 // Renders a tree to PNG bytes (Buffer).
+// @vercel/og is loaded only when a poster is drawn, so the cron and JSON paths never depend on it.
+var ogMod = null;
 export async function renderPng(tree){
-  var img = new ImageResponse(tree, { width:SIZE, height:SIZE, fonts:fonts() });
+  if(!ogMod) ogMod = await import("@vercel/og");
+  var img = new ogMod.ImageResponse(tree, { width:SIZE, height:SIZE, fonts:fonts() });
   var ab = await img.arrayBuffer();
   return Buffer.from(ab);
 }

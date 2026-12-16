@@ -8,5 +8,9 @@
   "crons": [
     { "path": "/api/cron/renew-dhan-token", "schedule": "0 2 * * *" },
     { "path": "/api/cron/renew-dhan-token", "schedule": "0 14 * * *" }
-  ]
+  ],
+  "functions": {
+    "api/social/news-poster.js": { "maxDuration": 60, "includeFiles": "api/_lib/social/fonts/**" },
+    "api/cron/auto-news-poster.js": { "maxDuration": 60, "includeFiles": "api/_lib/social/fonts/**" }
+  }
 }

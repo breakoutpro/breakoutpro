@@ -1,0 +1,41 @@
+# BreakoutPro - auto news poster schedule (api/cron/auto-news-poster.js).
+# Vercel Hobby crons can run only once a day, so this free GitHub Actions schedule calls the run
+# every 30 minutes from 9:00 AM to 9:00 PM IST (03:30 to 15:30 UTC). GitHub may start a run a few
+# minutes late when it is busy; the server still looks only at that run's own 30-minute slot.
+# The server posts NOTHING until AUTO_POST_ENABLED=true and the Telegram / webhook keys are set
+# in Vercel, so this schedule is safe to have on before that.
+# Needs one repository secret: CRON_SECRET (the same value as CRON_SECRET in Vercel).
+# Optional repository variable: ALERTS_APP_URL (default https://www.breakoutpro.in).
+name: Auto news poster
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+    - cron: "0,30 4-14 * * *"
+    - cron: "0,30 15 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: auto-news-poster
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run the auto news poster
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.ALERTS_APP_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET is not set in this repository's secrets"; exit 0; fi
+          URL="${APP_URL:-https://www.breakoutpro.in}/api/cron/auto-news-poster"
+          code=$(curl -sS -o out.json -w "%{http_code}" --max-time 120 \
+            -H "Authorization: Bearer $CRON_SECRET" "$URL" || echo "000")
+          echo "HTTP $code"
+          head -c 600 out.json || true
+          echo
+          if [ "$code" != "200" ]; then exit 1; fi

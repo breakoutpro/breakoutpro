@@ -178,7 +178,7 @@ function MoreScreen(props) {
       {id:"settings",   label:"Settings",           sub:"Alerts, notifications, preferences"},
       {id:"referral",   label:"Refer & Earn",       sub:"Invite friends, unlock Premium"},
       {id:"share",      label:"Share Posters",      sub:"Create shareable market posters"},
-      {id:"studio",     label:"Social Media Studio", sub:"Auto-generate branded posters to share"},
+      {id:"studio",     label:"Social Studio",       sub:"Auto news posters, preview, download, Post Now"},
       {id:"newsstudio", label:"AI News Studio",       sub:"Real headlines, AI sentiment, shareable cards"},
       {id:"academy",    label:"Trading Academy",       sub:"Structured lessons, quizzes, real progress tracking"},
       {id:"aimentor",   label:"AI Mentor",              sub:"Ask trading questions, offline rule-based answers"},
@@ -504,7 +504,7 @@ function AppInner() {
         {tab=="briefing" ? <AIBriefing/> : null}
         {tab=="alerts"   ? <AlertsScreen setTab={setTab}/> : null}
         {tab=="settings"  ? <SettingsScreen user={user} isPrem={isPrem} isAdmin={isAdmin} setTab={setTab} onLogout={logout}/> : null}
-        {tab=="studio"    ? <SocialStudio setTab={setTab}/> : null}
+        {tab=="studio"    ? <SocialStudio setTab={setTab} isAdmin={isAdmin}/> : null}
         {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){goBack("more");}}/> : null}
         {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);goBack("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
         {tab=="aimentor"  ? <AIMentor onBack={function(){goBack("more");}} onOpenModule={function(){setTab("academy");}} onOpenLibrary={function(){setTab("academy");}} onOpenPractice={function(){setTab("academy");}}/> : null}

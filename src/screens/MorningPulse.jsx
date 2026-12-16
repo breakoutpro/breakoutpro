@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { nowT } from "../utils/helpers";
-import { getMarketStatus, GLOBAL, INDICES, MARKET_SUMMARY, STOCKS_WATCH } from "./PulseData";
+import { getMarketStatus, usePulseIndices, fmtNum, fmtPct } from "./PulseData";
+import { useScannerData } from "./home/hooks/useScannerData";
+import { useSharedMood } from "../state/sharedMood";
 import PulseOverview from "./PulseOverview";
 import PulseIndexDetail from "./PulseIndexDetail";
 
@@ -81,10 +83,18 @@ export default function MorningPulse(props){
   }
 
 
-  var summary=MARKET_SUMMARY;
-  var [selIdx,setSelIdx]=useState(null);
+  // Live sources only: index rows (quote store + GIFT NIFTY feed), breadth and
+  // movers from the shared scanner store, global cues from the shared mood feed.
+  var rows=usePulseIndices();
+  var scan=useScannerData();
+  var mm=useSharedMood();
+  var breadth=scan.breadth&&scan.breadth.total>0?scan.breadth:null;
+  var globalItems=mm&&mm.data&&mm.data.global&&mm.data.global.status!="UNAVAILABLE"&&mm.data.global.items?mm.data.global.items:[];
+  var volWatch=(scan.movers||[]).filter(function(m){return typeof m.volRatio=="number"&&m.volRatio>=1.5;}).sort(function(a,b){return b.volRatio-a.volRatio;}).slice(0,5);
+  var [selKey,setSelKey]=useState(null);
+  var selIdx=selKey?rows.filter(function(r){return r.key==selKey;})[0]:null;
 
-  if(selIdx) return <PulseIndexDetail idx={selIdx} onBack={function(){setSelIdx(null);}}/>;
+  if(selIdx) return <PulseIndexDetail idx={selIdx} onBack={function(){setSelKey(null);}}/>;
 
   return (
     <div style={{background:DB,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:80}}>
@@ -111,31 +121,35 @@ export default function MorningPulse(props){
         <div style={{background:CB,border:"1px solid rgba(0,143,57,0.18)",borderRadius:16,padding:"16px",marginBottom:12}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
             <span style={{fontSize:12,fontWeight:800,color:T1}}>Indices</span>
-            <span style={{fontSize:12,color:summary.sentimentPct>=50?G2:R,fontWeight:700}}>{summary.sentiment} {summary.sentimentPct}%</span>
+            <span style={{fontSize:12,color:T2,fontWeight:700}}>{breadth?"NIFTY 50 breadth":"Breadth: Data unavailable"}</span>
           </div>
           <div style={{display:"flex",gap:8,overflowX:"auto",WebkitOverflowScrolling:"touch",marginBottom:12}}>
-            {INDICES.map(function(x){
+            {rows.map(function(x){
               return (
-                <div key={x.label} onClick={function(){setSelIdx(x);}} style={{background:"rgba(255,255,255,0.04)",border:"1px solid "+(x.up?"rgba(0,230,118,0.2)":"rgba(239,68,68,0.2)"),borderRadius:12,padding:"12px 12px",minWidth:115,flexShrink:0,cursor:"pointer"}}>
+                <div key={x.key} onClick={function(){setSelKey(x.key);}} style={{background:theme.c.card2,border:"1px solid "+BD,borderRadius:12,padding:"10px 12px",minWidth:115,flexShrink:0,cursor:"pointer"}}>
                   <div style={{fontSize:12,color:T2,marginBottom:4,fontWeight:600}}>{x.label}</div>
-                  <div style={{fontSize:16,fontWeight:800,color:T1,fontFamily:"monospace",marginBottom:4}}>{x.ltp.toLocaleString("en-IN",{maximumFractionDigits:2})}</div>
+                  {x.ltp!=null?<div style={{fontSize:16,fontWeight:800,color:T1,fontFamily:"monospace",marginBottom:4}}>{fmtNum(x.ltp)}</div>:<div style={{fontSize:12,color:T2,marginBottom:4}}>Data unavailable</div>}
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                    <span style={{fontSize:12,fontWeight:700,color:x.up?G2:R}}>{x.up?"+":""}{x.pct}%</span>
+                    <span style={{fontSize:12,fontWeight:700,color:x.up==null?T2:(x.up?G2:R)}}>{x.pct!=null?fmtPct(x.pct):""}</span>
                     <span style={{fontSize:12,color:T3}}>&#8250;</span>
                   </div>
                 </div>
               );
             })}
           </div>
-          {/* breadth bar */}
-          <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
-            <span style={{fontSize:12,color:G2,fontWeight:700}}>Adv {summary.advances}</span>
-            <span style={{fontSize:12,color:R,fontWeight:700}}>Dec {summary.declines}</span>
-          </div>
-          <div style={{height:5,borderRadius:3,overflow:"hidden",display:"flex"}}>
-            <div style={{width:(summary.advances/(summary.advances+summary.declines)*100)+"%",background:G2}}></div>
-            <div style={{flex:1,background:R}}></div>
-          </div>
+          {/* breadth bar - advancing / declining NIFTY 50 stocks from the shared scanner store */}
+          {breadth?(
+            <div>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+                <span style={{fontSize:12,color:G2,fontWeight:700}}>Adv {breadth.adv}</span>
+                <span style={{fontSize:12,color:R,fontWeight:700}}>Dec {breadth.dec}</span>
+              </div>
+              <div style={{height:5,borderRadius:3,overflow:"hidden",display:"flex",background:theme.c.card2}}>
+                <div style={{width:(breadth.adv/breadth.total*100)+"%",background:G2}}></div>
+                <div style={{width:(breadth.dec/breadth.total*100)+"%",background:R}}></div>
+              </div>
+            </div>
+          ):null}
         </div>
 
         {/* TABS */}
@@ -157,23 +171,22 @@ export default function MorningPulse(props){
         {/* GLOBAL TAB */}
         {tab=="global"?(
           <div>
-            <div style={{background:"rgba(59,130,246,0.08)",border:"1px solid rgba(59,130,246,0.2)",borderRadius:14,padding:12,marginBottom:12}}>
-              <div style={{fontSize:12,fontWeight:700,color:BLUE,marginBottom:4}}>Overnight Global Summary</div>
-              <div style={{fontSize:12,color:T1,lineHeight:1.7}}>US markets closed positive. Tech stocks led gains. FII buying expected to continue. Dollar index slightly down which is positive for emerging markets like India.</div>
-            </div>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-              {GLOBAL.map(function(g){
-                return (
-                  <div key={g.label} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:"12px 12px"}}>
-                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
-                      <span style={{fontSize:12,color:T2,fontWeight:600}}>{g.label}</span>
-                      <span style={{fontSize:12,fontWeight:700,color:g.col}}>{g.chg}</span>
+            {globalItems.length?(
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                {globalItems.map(function(g){
+                  return (
+                    <div key={g.name} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:"12px 12px"}}>
+                      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+                        <span style={{fontSize:12,color:T2,fontWeight:600}}>{g.name}</span>
+                        <span style={{fontSize:12,fontWeight:700,color:g.chgPct==null?T2:(g.chgPct>=0?G2:R)}}>{fmtPct(g.chgPct)}</span>
+                      </div>
+                      <div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"monospace"}}>{fmtNum(g.ltp)}</div>
+                      {g.freshness?<div style={{fontSize:11,color:T3,marginTop:2}}>{g.freshness}</div>:null}
                     </div>
-                    <div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"monospace"}}>{g.val}</div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            ):<div style={{fontSize:12,color:T2,padding:"16px 0",textAlign:"center"}}>{!mm||mm.status=="loading"?"Loading...":"Data unavailable"}</div>}
           </div>
         ):null}
 
@@ -181,20 +194,21 @@ export default function MorningPulse(props){
         {tab=="stocks"?(
           <div>
             <div style={{background:"rgba(37,99,235,0.08)",border:"1px solid rgba(37,99,235,0.2)",borderRadius:14,padding:12,marginBottom:12}}>
-              <div style={{fontSize:12,fontWeight:700,color:BLUE,marginBottom:4}}>Stocks to Watch Today</div>
-              <div style={{fontSize:12,color:T2}}>Educational analysis only. Not buy/sell advice. Always do your own research.</div>
+              <div style={{fontSize:12,fontWeight:700,color:BLUE,marginBottom:4}}>Unusual Volume (NIFTY 50)</div>
+              <div style={{fontSize:12,color:T2}}>Stocks trading at 1.5x or more of their 15-session average volume. Educational only, not buy/sell advice.</div>
             </div>
-            {STOCKS_WATCH.map(function(s){
+            {volWatch.length?volWatch.map(function(s){
+              var up=typeof s.chgPct=="number"?s.chgPct>=0:null;
               return (
-                <div key={s.sym} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:16,marginBottom:8,borderLeft:"3px solid "+s.color}}>
-                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-                    <div style={{fontSize:16,fontWeight:900,color:T1}}>{s.sym}</div>
-                    <span style={{background:s.color+"22",color:s.color,borderRadius:20,padding:"4px 12px",fontSize:12,fontWeight:700}}>{s.type}</span>
+                <div key={s.sym} style={{background:CB,border:"1px solid "+BD,borderRadius:14,padding:12,marginBottom:8,borderLeft:"3px solid "+BLUE}}>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+                    <div style={{fontSize:15,fontWeight:900,color:T1}}>{s.sym}</div>
+                    <span style={{background:theme.c.blueSoft,color:BLUE,borderRadius:20,padding:"2px 10px",fontSize:12,fontWeight:700}}>{s.volRatio.toFixed(2)}x vol</span>
                   </div>
-                  <div style={{fontSize:12,color:T2,lineHeight:1.6}}>{s.reason}</div>
+                  <div style={{fontSize:12,color:T2,lineHeight:1.6}}>LTP {fmtNum(s.ltp)} <span style={{color:up==null?T2:(up?G2:R),fontWeight:700}}>{fmtPct(s.chgPct)}</span>{s.date?" - session "+s.date:""}</div>
                 </div>
               );
-            })}
+            }):<div style={{fontSize:12,color:T2,padding:"16px 0",textAlign:"center"}}>{scan.state=="loading"?"Loading...":(scan.state=="ok"?"No NIFTY 50 stock at 1.5x volume right now.":"Data unavailable")}</div>}
             <div style={{background:"rgba(249,115,22,0.06)",border:"1px solid rgba(249,115,22,0.15)",borderRadius:10,padding:12,marginTop:4}}>
               <div style={{fontSize:12,color:theme.c.warn}}>These are educational observations only. Not SEBI registered advice.</div>
             </div>

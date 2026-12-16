@@ -2,7 +2,7 @@
 // Expiry Intelligence Smart Alerts: notification center + history + enable/disable.
 // Educational observation only. SEBI-safe. Rules: no backtick, no triple-equals, ASCII.
 import { useState, useEffect } from "react";
-import { EXPIRY_ALERT_TYPES, loadAlertPrefs, saveAlertPrefs, loadAlertHistory, clearAlertHistory, markAllRead, requestPushPermission, simulateAlert } from "./ExpiryAlertsData";
+import { EXPIRY_ALERT_TYPES, loadAlertPrefs, saveAlertPrefs, loadAlertHistory, clearAlertHistory, markAllRead, requestPushPermission } from "./ExpiryAlertsData";
 
 import { useTheme } from "../theme/ThemeProvider";
 var BG="#050505",CARD="#101318",CARD2="#0B0E13",BD="#1B2330",BD2="#141821";
@@ -89,7 +89,6 @@ export default function ExpiryAlerts(props){
               <div style={{fontSize:32,marginBottom:12}} dangerouslySetInnerHTML={{__html:"&#128276;"}}/>
               <div style={{fontSize:14,fontWeight:700,color:T2}}>No alerts yet</div>
               <div style={{fontSize:12,color:T3,marginTop:4,lineHeight:1.5}}>Expiry observation alerts will appear here when detected by the engine.</div>
-              <button onClick={function(){simulateAlert();}} style={{marginTop:16,background:"rgba(79,140,255,0.1)",border:"1px solid "+BLUE,borderRadius:10,padding:"8px 16px",color:BLUE,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Preview a Sample Alert</button>
             </div>
           )}
         </div>

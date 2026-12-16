@@ -1,261 +1,122 @@
 import { useState, useEffect } from "react";
 import { nowT } from "../utils/helpers";
-import CommodityDetail from "./CommodityDetail";
 import { useResponsive } from "../hooks/useResponsive";
-import { genSpark } from "../utils/genSpark";
-import MiniChart from "../components/MiniChart";
+import { useSharedMood } from "../state/sharedMood";
 
 import { useTheme } from "../theme/ThemeProvider";
-var BG="#07111F",CARD="#101B2E",BD="#1E3A5F";
-var BLUE="#3B82F6",BLUE2="#60A5FA";
-var UP="#1B5E20",DOWN="#EF4444",T1="#FFFFFF",T2="#94A3B8",T3="#475569";
 
-var COMM_BASE=[
-  {sym:"GOLD",      ltp:71245, pct:0.45, up:true,  unit:"10g",  color:T2},
-  {sym:"SILVER",    ltp:87654, pct:0.82, up:true,  unit:"kg",   color:"#C0C0C0"},
-  {sym:"CRUDEOIL",  ltp:6823,  pct:-0.34,up:false, unit:"bbl",  color:"#78716C"},
-  {sym:"NATURALGAS",ltp:243,   pct:1.20, up:true,  unit:"mmbtu",color:"#22D3EE"},
-];
+// BreakoutPro - CommodityHome.jsx
+// Commodity home. Only real quotes are shown:
+//  - Crude Oil (WTI) and the global factors: the shared market-mood feed
+//    (/api/market-mood-data "global" group, Yahoo, delayed).
+//  - Natural Gas (NYMEX): the same feed's macro.natGas quote.
+//  - MCX Gold / Silver: no verified MCX quote source is connected, so these
+//    say "Data unavailable" (api/market?action=commodities passes through an
+//    undocumented provider shape that has not been verified).
+// No simulated prices, sparklines, alerts, setups or events.
+// Rules: no backtick, no triple-equals, ASCII only.
 
-var ALERTS=[
-  {sym:"GOLD",      type:"Breakout",   msg:"Broke above 71,500 resistance",color:UP},
-  {sym:"SILVER",    type:"Breakdown",  msg:"Below 87,200 support level",   color:DOWN},
-  {sym:"CRUDEOIL",  type:"Support Break",msg:"Testing 6,800 key support", color:DOWN},
-  {sym:"NATURALGAS",type:"Volume Spike",msg:"2x average volume detected", color:T2},
-];
-
-var NEWS=[
-  {tag:"OPEC",  title:"OPEC+ meeting today, output decision expected", impact:"high"},
-  {tag:"US",    title:"US Crude Inventory data due tonight 8:30 PM",   impact:"high"},
-  {tag:"USD",   title:"Dollar Index movement key for Gold direction",  impact:"medium"},
-];
-
-var GLOBAL=[
-  {label:"Dollar Index", val:"104.2", chg:"-0.1%",up:false},
-  {label:"Brent Crude",  val:"$82.4", chg:"+0.6%",up:true},
-  {label:"US Markets",   val:"Mixed", chg:"",      up:true},
-  {label:"Gold Futures", val:"$2,312",chg:"+0.3%", up:true},
-];
-
-var EVENTS=[
-  {time:"6:30 PM",label:"US CPI Data",      color:DOWN},
-  {time:"8:00 PM",label:"Fed Speech",       color:T2},
-  {time:"9:00 PM",label:"OPEC Announcement",color:BLUE},
-  {time:"10:30 PM",label:"Inventory Data",  color:T2},
-];
-
-var SETUPS=[
-  {sym:"GOLD",     icon:"AU",action:"Buy",  level:71550,conf:83,color:UP},
-  {sym:"CRUDEOIL", icon:"CR",action:"Sell", level:6820, conf:79,color:DOWN},
-];
-
-var OI_DATA=[
-  {sym:"GOLD",     signal:"Long Build-up",  color:UP},
-  {sym:"SILVER",   signal:"Short Covering", color:UP},
-  {sym:"CRUDEOIL", signal:"Heavy Selling",  color:DOWN},
-];
+function num(v){ return typeof v == "number" && isFinite(v) ? v : null; }
+function fmt(v){ return v == null ? "--" : v.toLocaleString("en-IN", { maximumFractionDigits:2 }); }
+function pct(v){ return v == null ? "" : (v >= 0 ? "+" : "") + v.toFixed(2) + "%"; }
 
 export default function CommodityHome(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
   var responsive = useResponsive();
-  DOWN=theme.c.down; T2=theme.c.text2; T3=theme.c.text3;
-  T1=theme.c.text1; UP=theme.c.up; BLUE=theme.c.blue; BG=theme.c.bg; CARD=theme.c.card; BD=theme.c.border;
+  var DOWN=theme.c.down, T2=theme.c.text2, T3=theme.c.text3, T1=theme.c.text1, UP=theme.c.up;
+  var BG=theme.c.bg, CARD=theme.c.card, CARD2=theme.c.card2, BD=theme.c.border;
 
   var setTab=props.setTab||function(){};
   var greeting=props.greeting||"Good Evening";
-  var [comms,setComms]=useState(function(){return COMM_BASE.map(function(c){return Object.assign({},c,{spark:genSpark(c.ltp)});});});
   var [time,setTime]=useState(new Date());
-  var [selComm,setSelComm]=useState(null);
+  var mm = useSharedMood();
 
   useEffect(function(){
-    // SAFETY PATCH: fake commodity price ticking (Math.random) removed -
-    // this screen's prices are demo/simulated. Clock update kept (real).
-    var t=setInterval(function(){
-      setTime(new Date());
-    },3000);
+    var t=setInterval(function(){ setTime(new Date()); },3000);
     return function(){clearInterval(t);};
   },[]);
 
   var timeStr=nowT(time);
+  var data = mm && mm.data ? mm.data : null;
+  var gItems = data && data.global && data.global.status != "UNAVAILABLE" && data.global.items ? data.global.items : [];
+  var crude = gItems.filter(function(g){ return g.name == "Crude Oil (WTI)"; })[0] || null;
+  var ng = data && data.macro && data.macro.natGas ? data.macro.natGas : null;
+  var loading = !mm || mm.status == "loading";
 
-  if(selComm) return <CommodityDetail comm={selComm} onBack={function(){setSelComm(null);}}/>;
+  var comms = [
+    { sym:"GOLD", unit:"MCX, 10g", ltp:null, chgPct:null },
+    { sym:"SILVER", unit:"MCX, kg", ltp:null, chgPct:null },
+    { sym:"CRUDE OIL", unit:"WTI, USD/bbl", ltp:crude ? num(crude.ltp) : null, chgPct:crude ? num(crude.chgPct) : null, fresh:crude ? crude.freshness : null },
+    { sym:"NATURAL GAS", unit:"NYMEX, USD/mmbtu", ltp:ng ? num(ng.ltp) : null, chgPct:ng ? num(ng.chgPct) : null, fresh:ng ? ng.freshness : null }
+  ];
+  var factors = gItems.filter(function(g){ return g.name != "Crude Oil (WTI)"; });
 
   return(
     <div style={{background:BG,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:80}}>
 
       {/* Header */}
-      <div style={{background:BG,padding:"12px 16px",borderBottom:"1px solid "+BD}}>
-        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
-          <span style={{fontSize:12,fontWeight:800,color:BLUE,background:"rgba(37,99,235,0.12)",border:"1px solid rgba(37,99,235,0.3)",padding:"4px 8px",borderRadius:5,letterSpacing:0.5}}>DEMO DATA</span>
-          <span style={{fontSize:12,color:T3}}>Simulated commodity prices for preview. Not live market values.</span>
-        </div>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+      <div style={{background:BG,padding:"12px 12px",borderBottom:"1px solid "+BD}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
           <div style={{display:"flex",alignItems:"center",gap:12}}>
             <button onClick={function(){
               try{var s=JSON.parse(localStorage.getItem("bp_settings")||"{}");s.homeOverride="equity";localStorage.setItem("bp_settings",JSON.stringify(s));}catch(e){}
               setTab("home");
-            }} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:14,cursor:"pointer",flexShrink:0}}>&#8592;</button>
+            }} style={{background:CARD2,border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:14,cursor:"pointer",flexShrink:0}}>&#8592;</button>
             <div>
               <div style={{fontSize:12,color:T2}}>{greeting}</div>
               <div style={{fontSize:16,fontWeight:800,color:T1}}>{props.user&&props.user.name?props.user.name:"Trader"}</div>
             </div>
           </div>
-          <div style={{textAlign:"right"}}>
-            <div style={{fontFamily:"monospace",fontSize:12,fontWeight:600,color:T2}}>{timeStr}</div>
-            <div style={{fontSize:12,color:BLUE,fontWeight:700}}>MCX LIVE</div>
-          </div>
-        </div>
-        <div style={{background:"rgba(37,99,235,0.08)",border:"1px solid rgba(37,99,235,0.25)",borderRadius:12,padding:"8px 16px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-          <div style={{display:"flex",alignItems:"center",gap:8}}>
-            <div style={{width:6,height:6,borderRadius:"50%",background:BLUE,boxShadow:"none"}}></div>
-            <span style={{fontSize:12,fontWeight:700,color:BLUE}}>MCX Commodity Live</span>
-          </div>
-          <span style={{fontSize:12,color:T3}}>3:30 PM - 11:30 PM</span>
+          <div style={{fontFamily:"monospace",fontSize:12,fontWeight:600,color:T2}}>{timeStr}</div>
         </div>
       </div>
 
-      <div style={{padding:"12px 16px 0",display:"grid",gridTemplateColumns:responsive.isMobile?"1fr":"repeat(auto-fit, minmax(320px, 1fr))",gap:"0 16px",alignItems:"start"}}>
+      <div style={{padding:"12px 12px 0",display:"grid",gridTemplateColumns:responsive.isMobile?"1fr":"repeat(auto-fit, minmax(320px, 1fr))",gap:"0 16px",alignItems:"start"}}>
 
-        {/* 1. AI Commodity Summary */}
-        <div style={{background:CARD,border:"1px solid rgba(234,88,12,0.25)",borderRadius:18,padding:16,marginBottom:12}}>
-          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
-            <div style={{width:32,height:32,borderRadius:10,background:""+BLUE+"",display:"flex",alignItems:"center",justifyContent:"center"}}>
-              <span style={{fontSize:12,fontWeight:900,color:"#fff"}}>AI</span>
-            </div>
-            <span style={{fontSize:12,fontWeight:800,color:T1}}>AI Commodity Summary</span>
-          </div>
-          {[["BLUE","Bullish above Rs 71,500",UP],["CRUDE","Weak below Rs 6,850",DOWN],["NATURALGAS","Sideways movement",BLUE]].map(function(r){
-            return (
-              <div key={r[0]} style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
-                <div style={{width:8,height:8,borderRadius:"50%",background:r[2],flexShrink:0}}></div>
-                <span style={{fontSize:12,fontWeight:700,color:T1}}>{r[0]}</span>
-                <span style={{fontSize:12,color:T2}}>{r[1]}</span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* MCX Live Prices */}
-        <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8,marginBottom:8}}>MCX LIVE PRICES</div>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
-          {comms.map(function(c){
-            return(
-              <div key={c.sym} onClick={function(){setSelComm(c);}} style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:"12px 16px",position:"relative",overflow:"hidden",cursor:"pointer"}}>
-                <div style={{position:"absolute",top:0,left:0,right:0,height:2,background:""+c.color+""}}></div>
-                <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
-                  <div><div style={{fontSize:12,fontWeight:700,color:c.color}}>{c.sym}</div><div style={{fontSize:12,color:T3}}>{c.unit}</div></div>
-                  <span style={{fontSize:12,fontWeight:700,color:c.up?UP:DOWN}}>{c.up?"+":""}{c.pct.toFixed(2)}%</span>
-                </div>
-                <div style={{fontFamily:"monospace",fontSize:16,fontWeight:800,color:T1,marginBottom:4}}>Rs{c.ltp.toLocaleString("en-IN")}</div>
-                <MiniChart d={c.spark} col={c.color} w={100} h={26}/>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* 2. Top Commodity Alerts */}
-        <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:"12px 16px",marginBottom:12}}>
-          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
-            <span style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8}}>TOP COMMODITY ALERTS</span>
-            <span style={{fontSize:12,fontWeight:800,color:BLUE,background:"rgba(37,99,235,0.12)",border:"1px solid rgba(37,99,235,0.3)",padding:"4px 8px",borderRadius:5}}>SAMPLE</span>
-          </div>
-          {ALERTS.map(function(a,i){
-            return (
-              <div key={i} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 0",borderBottom:i<ALERTS.length-1?"1px solid "+BD:"none"}}>
-                <div style={{width:4,height:30,borderRadius:2,background:a.color,flexShrink:0}}></div>
-                <div style={{flex:1}}>
-                  <div style={{fontSize:12,fontWeight:700,color:T1}}>{a.sym} <span style={{color:a.color}}>{a.type}</span></div>
-                  <div style={{fontSize:12,color:T2}}>{a.msg}</div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* 3. High Impact News */}
-        <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:"12px 16px",marginBottom:12}}>
-          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
-            <span style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8}}>HIGH IMPACT NEWS</span>
-            <span style={{fontSize:12,fontWeight:800,color:BLUE,background:"rgba(37,99,235,0.12)",border:"1px solid rgba(37,99,235,0.3)",padding:"4px 8px",borderRadius:5}}>SAMPLE</span>
-          </div>
-          {NEWS.map(function(n,i){
-            return (
-              <div key={i} style={{display:"flex",gap:8,marginBottom:i<NEWS.length-1?10:0,alignItems:"flex-start"}}>
-                <span style={{background:(n.impact=="high"?DOWN:BLUE)+"18",color:n.impact=="high"?DOWN:BLUE,borderRadius:6,padding:"4px 8px",fontSize:12,fontWeight:700,flexShrink:0}}>{n.tag}</span>
-                <span style={{fontSize:12,color:T1,lineHeight:1.5}}>{n.title}</span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* 4. Global Factors */}
-        <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:"12px 16px",marginBottom:12}}>
-          <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8,marginBottom:12}}>GLOBAL FACTORS</div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-            {GLOBAL.map(function(g){
-              return (
-                <div key={g.label} style={{background:"rgba(255,255,255,0.03)",border:"1px solid "+BD,borderRadius:10,padding:"8px 12px"}}>
-                  <div style={{fontSize:12,color:T3,marginBottom:4}}>{g.label}</div>
-                  <div style={{fontSize:12,fontWeight:700,color:T1}}>{g.val}</div>
-                  {g.chg?<div style={{fontSize:12,fontWeight:600,color:g.up?UP:DOWN}}>{g.chg}</div>:null}
+        {/* Prices */}
+        <div>
+          <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8,marginBottom:8}}>COMMODITY PRICES</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
+            {comms.map(function(c){
+              var up = c.chgPct != null ? c.chgPct >= 0 : null;
+              return(
+                <div key={c.sym} style={{background:CARD,border:"1px solid "+BD,borderRadius:14,padding:"10px 12px"}}>
+                  <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+                    <div><div style={{fontSize:12,fontWeight:700,color:T1}}>{c.sym}</div><div style={{fontSize:11,color:T3}}>{c.unit}</div></div>
+                    {up != null ? <span style={{fontSize:12,fontWeight:700,color:up?UP:DOWN}}>{pct(c.chgPct)}</span> : null}
+                  </div>
+                  {c.ltp != null ? (
+                    <div>
+                      <div style={{fontFamily:"monospace",fontSize:16,fontWeight:800,color:T1}}>{fmt(c.ltp)}</div>
+                      {c.fresh ? <div style={{fontSize:11,color:T3}}>{c.fresh}</div> : null}
+                    </div>
+                  ) : <div style={{fontSize:12,color:T2}}>{loading && c.unit.indexOf("MCX") < 0 ? "Loading..." : "Data unavailable"}</div>}
                 </div>
               );
             })}
           </div>
         </div>
 
-        {/* 5. Tonight Events */}
-        <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:"12px 16px",marginBottom:12}}>
-          <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8,marginBottom:12}}>TONIGHT EVENTS</div>
-          {EVENTS.map(function(e,i){
-            return (
-              <div key={i} style={{display:"flex",alignItems:"center",gap:12,marginBottom:i<EVENTS.length-1?8:0}}>
-                <div style={{background:e.color+"15",border:"1px solid "+e.color+"33",borderRadius:8,padding:"4px 8px",minWidth:58,textAlign:"center"}}>
-                  <span style={{fontSize:12,fontWeight:700,color:e.color}}>{e.time}</span>
-                </div>
-                <span style={{fontSize:12,color:T1}}>{e.label}</span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* 6. AI Trade Setup */}
-        <div style={{background:CARD,border:"1px solid rgba(37,99,235,0.25)",borderRadius:16,padding:"12px 16px",marginBottom:12}}>
-          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
-            <div style={{width:24,height:24,borderRadius:7,background:""+BLUE+"",display:"flex",alignItems:"center",justifyContent:"center"}}>
-              <span style={{fontSize:12,fontWeight:900,color:"#fff"}}>AI</span>
+        {/* Global Factors */}
+        <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:"12px 12px",marginBottom:12}}>
+          <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8,marginBottom:8}}>GLOBAL FACTORS</div>
+          {factors.length ? (
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              {factors.map(function(g){
+                var up = g.chgPct != null ? g.chgPct >= 0 : null;
+                return (
+                  <div key={g.name} style={{background:CARD2,border:"1px solid "+BD,borderRadius:10,padding:"8px 10px"}}>
+                    <div style={{fontSize:12,color:T3,marginBottom:2}}>{g.name}</div>
+                    <div style={{fontSize:12,fontWeight:700,color:T1}}>{fmt(num(g.ltp))}</div>
+                    {up != null ? <div style={{fontSize:12,fontWeight:600,color:up?UP:DOWN}}>{pct(g.chgPct)}</div> : null}
+                  </div>
+                );
+              })}
             </div>
-            <span style={{fontSize:12,fontWeight:700,color:BLUE,letterSpacing:0.5}}>AI TRADE SETUP</span>
-          </div>
-          {SETUPS.map(function(s){
-            return (
-              <div key={s.sym} style={{display:"flex",justifyContent:"space-between",alignItems:"center",background:"rgba(255,255,255,0.03)",borderRadius:10,padding:"8px 12px",marginBottom:8}}>
-                <div>
-                  <div style={{fontSize:12,fontWeight:700,color:T1}}>{s.sym}</div>
-                  <div style={{fontSize:12,color:s.color,fontWeight:600}}>{s.action} {s.action=="Buy"?"above":"below"} Rs{s.level.toLocaleString("en-IN")}</div>
-                </div>
-                <div style={{background:s.color+"18",border:"1px solid "+s.color+"33",borderRadius:8,padding:"4px 12px"}}>
-                  <span style={{fontSize:12,fontWeight:800,color:s.color}}>{s.conf}%</span>
-                </div>
-              </div>
-            );
-          })}
-          <div style={{fontSize:12,color:T3,marginTop:4}}>Educational analysis only. Not investment advice.</div>
+          ) : <div style={{fontSize:12,color:T2}}>{loading ? "Loading..." : "Data unavailable"}</div>}
         </div>
 
-        {/* 7. OI & Sentiment */}
-        <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:"12px 16px",marginBottom:16}}>
-          <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8,marginBottom:12}}>COMMODITY OI and SENTIMENT</div>
-          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-            {OI_DATA.map(function(o){
-              return <div key={o.sym} style={{background:o.color+"12",border:"1px solid "+o.color+"33",borderRadius:8,padding:"4px 12px"}}><span style={{fontSize:12,fontWeight:700,color:o.color}}>{o.sym}: {o.signal}</span></div>;
-            })}
-          </div>
-        </div>
-
-        <div style={{background:"rgba(249,115,22,0.06)",border:"1px solid rgba(249,115,22,0.15)",borderRadius:10,padding:12,marginBottom:12}}>
-          <div style={{fontSize:12,color:theme.c.warn,lineHeight:1.7}}>This is AI-generated market analysis for educational purposes only. It is not investment advice. Please do your own research before trading.</div>
-        </div>
+        <div style={{fontSize:12,color:theme.c.warn,lineHeight:1.6,marginBottom:12}}>Educational purposes only. Not investment advice. International quotes are delayed and in USD; they are not MCX prices.</div>
 
       </div>
     </div>

@@ -1,46 +1,11 @@
 // BreakoutPro - priceActionZones.js
 // Smart Price Action Zones: a real swing-high/low clustering algorithm applied
-// to historical (demo) candle data. This computes zones from whatever data it
-// is given - it does not pre-script an outcome. Educational, historical
+// to real historical candles (the screen passes /api/market procandles data).
+// It computes zones from whatever data it is given - it does not pre-script an outcome. Educational, historical
 // analysis only - never a prediction, never a signal.
 // Rules: no backtick, no triple-equals, ASCII.
 
-// Deterministic seeded RNG so the same symbol always shows the same demo
-// candle history (no flicker on re-render), matching the convention already
-// used by genSpark.js elsewhere in this app.
-function seededRandom(seed){
-  var s = seed;
-  return function(){
-    s = (s * 9301 + 49297) % 233280;
-    return s / 233280;
-  };
-}
-
-function seedFromSymbol(sym){
-  var h = 0;
-  for(var i=0;i<sym.length;i++){ h = ((h<<5)-h+sym.charCodeAt(i))|0; }
-  return Math.abs(h % 100000) + 1;
-}
-
-// Generates a demo OHLC candle series. Educational/demo only - not live data.
-export function generateDemoCandles(basePrice, count, sym){
-  var rnd = seededRandom(seedFromSymbol(sym||"DEMO"));
-  var candles = [];
-  var p = basePrice;
-  for(var i=0;i<count;i++){
-    var open = p;
-    var change = (rnd()-0.5) * basePrice * 0.012;
-    var close = open + change;
-    var high = Math.max(open,close) + rnd()*basePrice*0.004;
-    var low = Math.min(open,close) - rnd()*basePrice*0.004;
-    var vol = 0.5 + rnd()*1.5;
-    candles.push({o:parseFloat(open.toFixed(2)), h:parseFloat(high.toFixed(2)), l:parseFloat(low.toFixed(2)), c:parseFloat(close.toFixed(2)), vol:vol});
-    p = close;
-  }
-  return candles;
-}
-
-// A candle is a swing high if its high is the max within `window` candles on
+// A candle is a swing high if its high is the max within "window" candles on
 // either side (and similarly for swing low). This is a standard, honest
 // definition - not tuned to produce a particular result.
 function findSwings(candles, window){
@@ -109,7 +74,7 @@ function computeRespectRate(zonePrice, touchIdxs, candles, isResistance){
     });
     if(!broke) respected++;
   });
-  if(counted === 0) return null;
+  if(counted == 0) return null;
   return Math.round((respected/counted)*100);
 }
 
@@ -214,7 +179,7 @@ function computeVWAP(candles){
     sumPV += typical * c.vol;
     sumV += c.vol;
   });
-  if(sumV === 0) return null;
+  if(sumV == 0) return null;
   return parseFloat((sumPV/sumV).toFixed(2));
 }
 

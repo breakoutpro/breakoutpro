@@ -122,18 +122,3 @@ export function fireExpiryAlert(alert){
   return true;
 }
 
-// ---- DEMO / SIMULATION (for testing the pipeline; observation-based) ----
-export function simulateAlert(){
-  var samples=[
-    {type:"gamma_blast", symbol:"NIFTY", detail:"Sharp gamma-driven move observed near 24500"},
-    {type:"gamma_flip", symbol:"BANKNIFTY", detail:"Dealer gamma polarity change observed at 52000"},
-    {type:"writers_trap", symbol:"NIFTY", detail:"Call writers under pressure observed at 24600"},
-    {type:"call_wall_shift", symbol:"NIFTY", detail:"Call wall shifted from 24500 to 24700"},
-    {type:"put_wall_shift", symbol:"BANKNIFTY", detail:"Put wall shifted from 51000 to 51500"},
-    {type:"max_pain_change", symbol:"NIFTY", detail:"Max pain moved to 24450"},
-    {type:"iv_crush", symbol:"NIFTY", detail:"Implied volatility dropped sharply post-event"},
-    {type:"short_covering", symbol:"BANKNIFTY", detail:"Short covering behaviour observed in OI"}
-  ];
-  var s=samples[Math.floor(Math.random()*samples.length)];
-  fireExpiryAlert(s);
-}

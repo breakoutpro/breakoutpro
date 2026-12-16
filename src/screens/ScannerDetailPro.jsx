@@ -1,16 +1,21 @@
 import { useState } from "react";
-import { getScannerDetail } from "./ScannerDetailData";
+import { getScannerDetail, liveScanResults, hasLiveSource } from "./ScannerDetailData";
+import { useScannerData } from "./home/hooks/useScannerData";
+import { useSharedMood } from "../state/sharedMood";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 // BreakoutPro - ScannerDetailPro.jsx
-// Professional Market Intelligence dashboard for each scanner. 10 sections, rich cards.
+// Market Intelligence page for each scanner. Matches and metrics come from the
+// shared scanner store (NIFTY 50 daily candles) and the shared mood feed (VIX);
+// a scanner with no live source says "Data unavailable".
 // Educational only. SEBI-safe. Rules: no backtick, no triple-equals, ASCII.
 
 var BG="#050505",CARD="#101318",CARD2="#0B0E13",BD="#1B2330",BD2="#141821";
 var UP="#22C55E",DOWN="#EF4444",BLUE="#3B82F6";
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472";
 
-function scoreColor(v){ return v>=70?UP:v>=45?T2:DOWN; }
+function fmtPx(v){ return typeof v=="number" ? v.toLocaleString("en-IN",{maximumFractionDigits:2}) : "--"; }
 
 export default function ScannerDetailPro(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
@@ -21,11 +26,26 @@ export default function ScannerDetailPro(props){
 
   var it=props.item;
   var d=getScannerDetail(it.id);
+  var scan=useScannerData();
+  var mm=useSharedMood();
+  var results=liveScanResults(it.id, scan);      // null = no live source / not loaded
+  var live=hasLiveSource(it.id);
+  var withVol=(results||[]).filter(function(r){ return r.volRatio!=null; });
+  var avgRvol=withVol.length ? withVol.reduce(function(a,r){ return a+r.volRatio; },0)/withVol.length : null;
+  var nUp=(results||[]).filter(function(r){ return r.chgPct!=null && r.chgPct>0; }).length;
+  var nDn=(results||[]).filter(function(r){ return r.chgPct!=null && r.chgPct<0; }).length;
+  var metrics=results ? [{k:"Detected",v:String(results.length)},{k:"Avg RVOL",v:avgRvol!=null?avgRvol.toFixed(2)+"x":"--"},{k:"Up",v:String(nUp)},{k:"Down",v:String(nDn)}] : [];
+  var br=scan.breadth&&scan.breadth.total>0?scan.breadth:null;
+  var allVol=(scan.movers||[]).filter(function(m){ return typeof m.volRatio=="number"; });
+  var mktRvol=allVol.length ? allVol.reduce(function(a,m){ return a+m.volRatio; },0)/allVol.length : null;
+  var vix=mm&&mm.data&&mm.data.indices&&mm.data.indices.VIX&&typeof mm.data.indices.VIX.ltp=="number" ? mm.data.indices.VIX.ltp : null;
+  var bm=scan.benchmark&&typeof scan.benchmark.chgPct=="number" ? scan.benchmark.chgPct : null;
+  var noneText=!live ? "Data unavailable - no live source is connected for this scanner yet." : (scan.state=="loading" ? "Loading..." : (scan.state=="ok" ? "No NIFTY 50 stock matches right now." : "Data unavailable"));
   var [copilot,setCopilot]=useState(false);
 
   function speak(txt){
-    try{ if(!window.speechSynthesis)return; window.speechSynthesis.cancel();
-      var u=new SpeechSynthesisUtterance(txt); u.lang="en-IN"; u.rate=0.95; window.speechSynthesis.speak(u);
+    try{
+      engineSpeak(txt);
     }catch(e){}
   }
   function Sec(p){ return <div style={{marginBottom:16}}><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}><span style={{fontSize:12,fontWeight:800,color:T1,letterSpacing:0.3}}>{p.t}</span>{p.right}</div>{p.children}</div>; }
@@ -47,46 +67,31 @@ export default function ScannerDetailPro(props){
         <Sec t="SCANNER SUMMARY">
           <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12}}>
             <div style={{fontSize:12,color:T1,lineHeight:1.65}}>{d.summary}</div>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:8,marginTop:12}}>
-              {d.metrics.map(function(m,i){
+            {metrics.length?<div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:8,marginTop:12}}>
+              {metrics.map(function(m,i){
                 return <div key={i} style={{background:CARD2,borderRadius:16,padding:"8px 4px",textAlign:"center"}}><div style={{fontSize:12,color:T3}}>{m.k}</div><div style={{fontSize:12,fontWeight:800,color:T1,marginTop:4}}>{m.v}</div></div>;
               })}
-            </div>
+            </div>:null}
           </div>
         </Sec>
 
         {/* 2. LIVE DETECTION LIST - rich cards */}
-        <Sec t={"LIVE DETECTION ("+d.results.length+")"}>
-          <div style={{fontSize:12,color:T3,marginBottom:8,marginTop:-4}}>Educational detection. Tap a stock for full company detail. Not a buy or sell list.</div>
-          {d.results.map(function(s){
+        <Sec t={"LIVE DETECTION"+(results?" ("+results.length+")":"")}>
+          <div style={{fontSize:12,color:T3,marginBottom:8,marginTop:-4}}>NIFTY 50 stocks, daily candles. Tap a stock for full detail. Not a buy or sell list.</div>
+          {results&&results.length?results.map(function(s){
+            var up=s.chgPct!=null?s.chgPct>=0:null;
             return (
-              <div key={s.sym} onClick={function(){if(props.onStock)props.onStock(s);}} style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12,marginBottom:8,cursor:"pointer"}}>
-                {/* top row */}
-                <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
-                  <div>
-                    <div style={{fontSize:14,fontWeight:800,color:T1}}>{s.sym}</div>
-                    <div style={{fontSize:12,color:T2,marginTop:4}}>{s.sector} &#8226; {s.mcap}</div>
-                  </div>
-                  <div style={{textAlign:"right"}}>
-                    <div style={{fontSize:14,fontWeight:800,color:s.up?UP:DOWN,fontFamily:"monospace"}}>Rs {s.ltp}</div>
-                    <div style={{fontSize:12,fontWeight:700,color:s.up?UP:DOWN}}>{s.up?"+":""}{s.pct}% &#8226; {s.trend}</div>
-                  </div>
-                </div>
-                {/* metrics row */}
-                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:8}}>
-                  <Metric k="Volume" v={s.vol}/>
-                  <Metric k="RVOL" v={s.rvol+"x"} hot={s.rvol>=2}/>
-                  <Metric k="Sector" v={s.sector}/>
-                </div>
-                {/* scores */}
-                <div style={{display:"flex",gap:8}}>
-                  <Score k="Strength" v={s.strength}/>
-                  <Score k="Liquidity" v={s.liquidity}/>
-                  <Score k="Volatility" v={s.volatility}/>
+              <div key={s.sym} onClick={function(){if(props.onStock)props.onStock(s);}} style={{background:CARD,border:"1px solid "+BD,borderRadius:14,padding:"10px 12px",marginBottom:6,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+                <div style={{fontSize:14,fontWeight:800,color:T1}}>{s.sym}</div>
+                <div style={{display:"flex",gap:12,alignItems:"center",fontSize:12}}>
+                  {s.volRatio!=null?<span style={{color:s.volRatio>=2?BLUE:T2}}>RVOL {s.volRatio.toFixed(2)}x</span>:null}
+                  {s.rsi14!=null&&it.id=="rsi"?<span style={{color:T2}}>RSI {s.rsi14.toFixed(1)}</span>:null}
+                  <span style={{fontFamily:"monospace",fontWeight:800,color:T1}}>Rs {fmtPx(s.ltp)}</span>
+                  {up!=null?<span style={{fontWeight:700,color:up?UP:DOWN}}>{up?"+":""}{s.chgPct.toFixed(2)}%</span>:null}
                 </div>
               </div>
             );
-          })}
+          }):<div style={{background:CARD,border:"1px solid "+BD,borderRadius:14,padding:12,fontSize:12,color:T2}}>{noneText}</div>}
         </Sec>
 
         {/* 3. AI DEEP ANALYSIS */}
@@ -99,34 +104,9 @@ export default function ScannerDetailPro(props){
         {/* 4. LIVE TECHNICAL METRICS */}
         <Sec t="LIVE TECHNICAL METRICS">
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-            {[["Market Trend","Positive",UP],["Breadth","Adv > Dec",UP],["India VIX","13.8 Calm",T1],["Avg RVOL","1.8x",BLUE]].map(function(m,i){
+            {[["NIFTY 50 (1D)",bm!=null?(bm>=0?"+":"")+bm.toFixed(2)+"%":"Data unavailable",bm==null?T2:(bm>=0?UP:DOWN)],["Breadth (NIFTY 50)",br?br.adv+" adv / "+br.dec+" dec":"Data unavailable",T1],["India VIX",vix!=null?vix.toFixed(2):"Data unavailable",T1],["Avg RVOL (NIFTY 50)",mktRvol!=null?mktRvol.toFixed(2)+"x":"Data unavailable",BLUE]].map(function(m,i){
               return <div key={i} style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12}}><div style={{fontSize:12,color:T2}}>{m[0]}</div><div style={{fontSize:14,fontWeight:800,color:m[2],marginTop:4}}>{m[1]}</div></div>;
             })}
-          </div>
-        </Sec>
-
-        {/* 5. RELATED NEWS */}
-        <Sec t="RELATED NEWS">
-          <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,overflow:"hidden"}}>
-            {d.news.map(function(n,i){
-              return (
-                <div key={i} style={{padding:"12px 12px",borderBottom:i<d.news.length-1?"1px solid "+BD2:"none"}}>
-                  <div style={{fontSize:12,color:T1,lineHeight:1.45,marginBottom:4}}>{n.head}</div>
-                  <div style={{fontSize:12,color:T3}}>{n.src} &#8226; {n.time}</div>
-                </div>
-              );
-            })}
-          </div>
-        </Sec>
-
-        {/* 6. HISTORICAL DETECTION PERFORMANCE */}
-        <Sec t="HISTORICAL DETECTION PERFORMANCE">
-          <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12}}>
-            <div style={{display:"flex",gap:12,marginBottom:8}}>
-              <div style={{flex:1,background:CARD2,borderRadius:16,padding:"12px 12px"}}><div style={{fontSize:12,color:T3}}>Follow-through Rate</div><div style={{fontSize:16,fontWeight:800,color:UP,marginTop:4}}>{d.performance.rate}</div></div>
-              <div style={{flex:1,background:CARD2,borderRadius:16,padding:"12px 12px"}}><div style={{fontSize:12,color:T3}}>Avg Move</div><div style={{fontSize:16,fontWeight:800,color:T1,marginTop:4}}>{d.performance.avg}</div></div>
-            </div>
-            <div style={{fontSize:12,color:T3,lineHeight:1.5}}>{d.performance.note}</div>
           </div>
         </Sec>
 
@@ -170,38 +150,6 @@ export default function ScannerDetailPro(props){
           </div>
         </div>
       ):null}
-    </div>
-  );
-}
-
-function Metric(props){
-  var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-  BLUE=theme.c.blue; 
-  // Theme-sourced overrides - shadow the module-level hardcoded fallbacks above.
-  var CARD2 = theme.c.card2, BLUE=theme.c.blue, T3 = theme.c.text3; T1=theme.c.text1;
-
-  return (
-    <div style={{background:CARD2,borderRadius:16,padding:"8px 8px"}}>
-      <div style={{fontSize:12,color:T3}}>{props.k}</div>
-      <div style={{fontSize:12,fontWeight:700,color:props.hot?BLUE:T1,marginTop:4}}>{props.v}</div>
-    </div>
-  );
-}
-function Score(props){
-  var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-  // Theme-sourced overrides - shadow the module-level hardcoded fallbacks above.
-  var T3 = theme.c.text3;
-
-  var c=scoreColor(props.v);
-  return (
-    <div style={{flex:1}}>
-      <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
-        <span style={{fontSize:12,color:T3}}>{props.k}</span>
-        <span style={{fontSize:12,fontWeight:800,color:c}}>{props.v}</span>
-      </div>
-      <div style={{height:4,background:"rgba(255,255,255,0.06)",borderRadius:2}}>
-        <div style={{height:4,width:props.v+"%",background:c,borderRadius:2}}></div>
-      </div>
     </div>
   );
 }

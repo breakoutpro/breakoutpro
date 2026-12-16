@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { useQuotes } from "../market/useQuotes";
 // BreakoutPro - WatchlistPage.jsx
 // User watchlist: add up to 20 stocks or indices, see alerts.
 // Pure black, green/red direction, blue buttons. Rules: no backtick, no triple-equals, ASCII.
@@ -23,12 +24,11 @@ function loadWL(){
 }
 function saveWL(arr){ try{ localStorage.setItem("bp_watchlist",JSON.stringify(arr)); }catch(e){} }
 
-// Deterministic mock price for display (real data via dataService later).
-function mockPrice(sym){
-  var h=0; for(var i=0;i<sym.length;i++){ h=(h*31+sym.charCodeAt(i))%100000; }
-  var base=200+(h%3000);
-  var pct=((h%900)/100)-4.5;
-  return { ltp:base.toFixed(2), pct:pct.toFixed(2), up:pct>=0 };
+// Live price from the shared quote store; null fields when no quote answered.
+function livePrice(q){
+  var px = q && typeof q.price=="number" ? q.price : null;
+  var pct = q && typeof q.changePct=="number" ? q.changePct : null;
+  return { ltp:px, pct:pct, up:pct!=null ? pct>=0 : null, status:q ? q.status : "UNAVAILABLE" };
 }
 
 export default function WatchlistPage(props){
@@ -43,6 +43,8 @@ export default function WatchlistPage(props){
   var [q,setQ]=useState("");
 
   useEffect(function(){ saveWL(wl); },[wl]);
+  var syms = wl.map(function(s){ return typeof s=="string" ? s : s.sym; });
+  var quotes = useQuotes(syms).quotes;
 
   function add(sym){
     if(wl.indexOf(sym)!=-1) return;
@@ -68,11 +70,6 @@ export default function WatchlistPage(props){
           <div style={{fontSize:12,color:T2}}>{wl.length} of {MAX} added</div>
         </div>
         <button onClick={function(){setAdding(!adding);}} style={{background:adding?"rgba(255,255,255,0.08)":"rgba(59,130,246,0.15)",border:"1px solid "+(adding?BD:"rgba(59,130,246,0.4)"),borderRadius:9,padding:"8px 12px",color:adding?T2:BLUE,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>{adding?"Close":"+ Add"}</button>
-      </div>
-
-      <div style={{padding:"12px 16px 0",display:"flex",alignItems:"center",gap:8}}>
-        <span style={{fontSize:12,fontWeight:800,color:BLUE,background:"rgba(37,99,235,0.12)",border:"1px solid rgba(37,99,235,0.3)",padding:"4px 8px",borderRadius:5,letterSpacing:0.5}}>DEMO DATA</span>
-        <span style={{fontSize:12,color:T3}}>Simulated prices for preview. Not live market values.</span>
       </div>
 
       {adding?(
@@ -104,16 +101,16 @@ export default function WatchlistPage(props){
         ):(
           <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,overflow:"hidden"}}>
             {wl.map(function(sym,i){
-              var m=mockPrice(sym);
+              var m=livePrice(quotes[sym]);
               return (
                 <div key={sym} style={{display:"flex",alignItems:"center",padding:"12px 12px",borderBottom:i<wl.length-1?"1px solid "+BD:"none"}}>
-                  <div onClick={function(){if(props.onStock)props.onStock({sym:sym,ltp:m.ltp,up:m.up,chgPct:parseFloat(m.pct)});}} style={{flex:1,cursor:"pointer"}}>
+                  <div onClick={function(){if(props.onStock)props.onStock(m.ltp!=null?{sym:sym,ltp:m.ltp,up:m.up,chgPct:m.pct}:{sym:sym});}} style={{flex:1,cursor:"pointer"}}>
                     <div style={{fontSize:14,fontWeight:700,color:T1}}>{sym}</div>
                     <div style={{fontSize:12,color:T2,marginTop:4}}>Alerts active</div>
                   </div>
                   <div style={{textAlign:"right",marginRight:12}}>
-                    <div style={{fontSize:14,fontWeight:800,color:m.up?UP:DOWN,fontFamily:"monospace"}}>Rs {m.ltp}</div>
-                    <div style={{fontSize:12,fontWeight:700,color:m.up?UP:DOWN}}>{m.up?"+":""}{m.pct}%</div>
+                    {m.ltp!=null?<div style={{fontSize:14,fontWeight:800,color:m.up==null?T1:(m.up?UP:DOWN),fontFamily:"monospace"}}>Rs {m.ltp.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</div>:<div style={{fontSize:12,color:T2}}>Data unavailable</div>}
+                    {m.pct!=null?<div style={{fontSize:12,fontWeight:700,color:m.up?UP:DOWN}}>{m.up?"+":""}{m.pct.toFixed(2)}%</div>:null}
                   </div>
                   <button onClick={function(){remove(sym);}} style={{background:"none",border:"none",color:T3,fontSize:16,cursor:"pointer",padding:4}}>&#215;</button>
                 </div>

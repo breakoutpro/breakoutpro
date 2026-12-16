@@ -1,8 +1,11 @@
-import { INDEX_DETAIL, VIX_DETAIL } from "./MarketsTopData";
+import { INDEX_DETAIL, VIX_DETAIL, vixBand } from "./MarketsTopData";
+import { useGiftNifty } from "../hooks/useGiftNifty";
+import { useQuotes } from "../market/useQuotes";
 
 import { useTheme } from "../theme/ThemeProvider";
 // BreakoutPro - MarketsTopDetail.jsx
-// Detail pages for index constituents, India VIX.
+// Detail pages for GIFT NIFTY and India VIX. Header values are live (GIFT NIFTY feed,
+// shared quote store); with no answer the header says "Data unavailable".
 // Pure black, green/red only for direction. Rules: no backtick, no triple-equals, ASCII.
 
 var BG="#050505",CARD="#101318",CARD2="#0B0E13",BD="#1B2330";
@@ -25,14 +28,19 @@ function Shell(props){
         </div>
         {props.val?(
           <div style={{textAlign:"right"}}>
-            <div style={{fontSize:16,fontWeight:900,fontFamily:"monospace",color:props.up?UP:DOWN}}>{props.val}</div>
-            <div style={{fontSize:12,fontWeight:700,color:props.up?UP:DOWN}}>{props.chg}</div>
+            <div style={{fontSize:props.noDir&&!props.chg?12:16,fontWeight:900,fontFamily:"monospace",color:props.noDir?T2:(props.up?UP:DOWN)}}>{props.val}</div>
+            <div style={{fontSize:12,fontWeight:700,color:props.noDir?T2:(props.up?UP:DOWN)}}>{props.chg}</div>
           </div>
         ):null}
       </div>
       <div style={{padding:"16px"}}>{props.children}</div>
     </div>
   );
+}
+function isNum(v){ return typeof v == "number" && isFinite(v); }
+function hdr(ltp, pct){
+  if(!isNum(ltp)) return { val:"Data unavailable", chg:"", up:true, noDir:true };
+  return { val:ltp.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}), chg:isNum(pct) ? (pct>0?"+":"")+pct.toFixed(2)+"%" : "", up:!isNum(pct) || pct>=0, noDir:!isNum(pct) };
 }
 function H(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
@@ -47,34 +55,17 @@ export function IndexDetailPage(props){
   var CARD = theme.c.card, T2 = theme.c.text2, T3 = theme.c.text3; T1=theme.c.text1; UP=theme.c.up;
 
   var d=INDEX_DETAIL[props.idxKey];
-  if(!d) return <Shell title="Index" onBack={props.onBack}><div style={{color:T2,fontSize:12}}>No data.</div></Shell>;
+  var gift=useGiftNifty();
+  if(!d) return <Shell title="Index" onBack={props.onBack}><div style={{color:T2,fontSize:12}}>Data unavailable</div></Shell>;
+  var h=hdr(gift ? gift.ltp : null, gift ? gift.chgPct : null);
   return (
-    <Shell title={d.title} sub="Index" val={d.val} chg={d.chg} up={d.up} onBack={props.onBack}>
+    <Shell title={d.title} sub="Index - NSE IX" val={h.val} chg={h.chg} up={h.up} noDir={h.noDir} onBack={props.onBack}>
       <div style={{fontSize:12,fontWeight:800,color:T2,letterSpacing:0.6,marginBottom:8}}>WHAT IS THIS INDEX</div>
       <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12}}>
         <div style={{fontSize:12,color:T1,lineHeight:1.6}}>{d.about}</div>
       </div>
-      {d.stocks.length>0?(
-        <div>
-          <H>TOP STOCKS IN THIS INDEX</H>
-          <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,overflow:"hidden"}}>
-            <div style={{display:"flex",fontSize:12,color:T3,fontWeight:700,padding:"8px 12px",borderBottom:"1px solid "+BD}}>
-              <span style={{flex:1}}>STOCK</span><span style={{width:60,textAlign:"right"}}>WEIGHT</span><span style={{width:64,textAlign:"right"}}>CHANGE</span>
-            </div>
-            {d.stocks.map(function(s,i){
-              return (
-                <div key={i} onClick={function(){if(props.onStock)props.onStock(s);}} style={{display:"flex",alignItems:"center",padding:"12px 12px",borderBottom:i<d.stocks.length-1?"1px solid "+BD:"none",cursor:"pointer"}}>
-                  <span style={{flex:1,fontSize:12,fontWeight:700,color:T1}}>{s.sym}</span>
-                  <span style={{width:60,textAlign:"right",fontSize:12,color:T2,fontFamily:"monospace"}}>{s.w}</span>
-                  <span style={{width:64,textAlign:"right",fontSize:12,fontWeight:700,color:s.up?UP:DOWN}}>{s.chg}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ):null}
       <div style={{background:"rgba(249,115,22,0.06)",border:"1px solid rgba(249,115,22,0.15)",borderRadius:10,padding:12,marginTop:16}}>
-        <div style={{fontSize:12,color:theme.c.warn}}>Educational only. Weights are indicative. Not investment advice.</div>
+        <div style={{fontSize:12,color:theme.c.warn}}>Educational only. Not investment advice.</div>
       </div>
     </Shell>
   );
@@ -88,9 +79,13 @@ export function VIXDetailPage(props){
   var CARD = theme.c.card, BLUE=theme.c.blue, T2 = theme.c.text2, T3 = theme.c.text3; T1=theme.c.text1; UP=theme.c.up;
 
   var d=VIX_DETAIL;
+  var vq=useQuotes(["VIX"]).quotes.VIX || null;
+  var vltp=vq && isNum(vq.price) ? vq.price : null;
+  var h=hdr(vltp, vq ? vq.changePct : null);
+  var band=vixBand(vltp);
   function toneColor(t){return t=="calm"?BLUE:t=="normal"?UP:t=="warn"?BLUE:DOWN;}
   return (
-    <Shell title="India VIX" sub="Volatility Index" val={d.val} chg={d.chg} up={d.up} onBack={props.onBack}>
+    <Shell title="India VIX" sub="Volatility Index" val={h.val} chg={h.chg} up={h.up} noDir={h.noDir} onBack={props.onBack}>
       <div style={{fontSize:12,fontWeight:800,color:T2,letterSpacing:0.6,marginBottom:8}}>WHAT IS INDIA VIX</div>
       <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12}}>
         <div style={{fontSize:12,color:T1,lineHeight:1.6}}>{d.what}</div>
@@ -101,7 +96,7 @@ export function VIXDetailPage(props){
         {d.reading.map(function(r,i){
           return (
             <div key={i} style={{padding:"12px 12px",borderBottom:i<d.reading.length-1?"1px solid "+BD:"none"}}>
-              <div style={{fontSize:12,fontWeight:800,color:toneColor(r.tone),marginBottom:4}}>{r.range}</div>
+              <div style={{fontSize:12,fontWeight:800,color:toneColor(r.tone),marginBottom:4}}>{r.range}{band && band.range==r.range ? "  (now)" : ""}</div>
               <div style={{fontSize:12,color:T2,lineHeight:1.5}}>{r.mean}</div>
             </div>
           );

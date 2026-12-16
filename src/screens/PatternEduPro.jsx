@@ -5,6 +5,7 @@ import PatternChartEngine from "./PatternChartEngine";
 import { getChartSpec, ANIMATED_IDS } from "./PatternChartData";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 // BreakoutPro - PatternEduPro.jsx
 // Premium interactive pattern education: animated chart, success/failed, R/R, voice, quiz.
 // Pure black, subtle green/red. Rules: no backtick, no triple-equals, ASCII only.
@@ -18,10 +19,7 @@ function biasColor(b){ return b=="Bullish"?UP:b=="Bearish"?DOWN:T2; }
 function speak(text){
   try{
     if(typeof window=="undefined"||!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    var u=new SpeechSynthesisUtterance(text);
-    u.lang="en-IN"; u.rate=0.95;
-    window.speechSynthesis.speak(u);
+    engineSpeak(text);
   }catch(e){}
 }
 

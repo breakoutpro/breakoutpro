@@ -2,6 +2,7 @@ import { useState } from "react";
 import { getLesson, LESSON_ORDER } from "./OptSellLessonData";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 // BreakoutPro - OptSellLessonPage.jsx
 // Full premium lesson page: objectives, concepts, examples, AI, quiz, next/prev, bookmark.
 // Educational only. Rules: no backtick, no triple-equals, ASCII only.
@@ -47,9 +48,9 @@ export default function OptSellLessonPage(props){
   var [showResult,setShowResult]=useState(false);
 
   function speak(){
-    try{ if(!window.speechSynthesis)return; window.speechSynthesis.cancel();
+    try{
       var txt=d.title+". "+d.explanation+" "+d.concepts.map(function(c){return c.h+". "+c.p;}).join(" ");
-      var u=new SpeechSynthesisUtterance(txt); u.lang="en-IN"; u.rate=0.95; window.speechSynthesis.speak(u);
+      engineSpeak(txt);
     }catch(e){}
   }
   function share(){

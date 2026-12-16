@@ -1,17 +1,17 @@
 import { useState, useEffect } from "react";
-import { ALL_NSE_STOCKS } from "../data/marketsStocks";
 import { useWatchlist } from "../hooks/useWatchlist";
 import { useTheme } from "../theme/ThemeProvider";
 import { useQuotes } from "../market/useQuotes";
 import QuoteBadge from "../market/QuoteBadge";
 import { t } from "../i18n/translations";
+import { useStockSearch, findInstrument } from "../market/instruments";
 // SAFETY PATCH: useWatchlistAlerts removed - fabricated candle-based pattern
 // detection was firing real OS notifications on simulated data. See audit.
 
 var BG="#07111F",CARD="#101B2E",BD="#1E3A5F",BLUE="#3B82F6",BLUE2="#60A5FA",UP="#1B5E20",DOWN="#EF4444",T1="#FFFFFF",T2="#94A3B8",T3="#475569";
 
-// Only symbol and sector come from the static list; prices come from the live data layer (src/market).
-var ALL_STOCKS = ALL_NSE_STOCKS.map(function(s){ return {sym:s.sym, sect:s.sect}; });
+// Names come from the full NSE instrument list (src/market/instruments.js, every listed stock);
+// prices come only from the live data layer (src/market). No price is stored in this file.
 
 // Stable module-level reference - this screen's own historical first-run
 // seed, preserved exactly as before via the hook's optional customDefault.
@@ -32,15 +32,11 @@ export default function Watchlist(props) {
   var [search, setSearch] = useState("");
   var [showAdd, setShowAdd] = useState(false);
   var live = useQuotes(list);
+  var srch = useStockSearch(search, 25);
   var stocks = list.map(function(sym){
-    var base = ALL_STOCKS.find(function(s){return s.sym==sym;});
-    return { sym:sym, sect: base ? base.sect : "", q: live.quotes[sym] };
+    var base = findInstrument(sym);
+    return { sym:sym, sect: base ? base.name : "", q: live.quotes[sym] };
   });
-
-  // SAFETY PATCH: continuous Math.random price-ticking removed - these
-  // values are demo/simulated (ALL_NSE_STOCKS is a static local dataset,
-  // not a live feed) and must not animate as if live. See disclosure
-  // banner added to the render below.
 
   function addStock(sym) {
     wl.add(sym);
@@ -52,8 +48,8 @@ export default function Watchlist(props) {
     wl.remove(sym);
   }
 
-  var filtered = ALL_STOCKS.filter(function(s){
-    return s.sym.toLowerCase().indexOf(search.toLowerCase())!=-1 && list.indexOf(s.sym)==-1;
+  var filtered = srch.hits.filter(function(s){ return list.indexOf(s.sym)==-1; }).map(function(s){
+    return { sym:s.sym, sect:s.name + (s.fno ? " - F&O" : "") };
   });
 
   return (
@@ -82,12 +78,12 @@ export default function Watchlist(props) {
             <input
               value={search}
               onChange={function(e){setSearch(e.target.value);}}
-              placeholder="Search stocks, NIFTY, BLUE..."
+              placeholder={"Search any NSE stock" + (srch.count ? " (" + srch.count.toLocaleString("en-IN") + ")" : "") + " or index"}
               style={{width:"100%",background:"rgba(255,255,255,0.05)",border:"1px solid "+BD,borderRadius:10,padding:"12px 12px",color:T1,fontSize:12,fontFamily:"inherit",outline:"none",boxSizing:"border-box",marginBottom:12}}
             />
             <div style={{maxHeight:240,overflowY:"auto"}}>
               {filtered.length==0?(
-                <div style={{textAlign:"center",padding:"16px 0",fontSize:12,color:T3}}>No matches or already added</div>
+                <div style={{textAlign:"center",padding:"16px 0",fontSize:12,color:T3}}>{!search ? "Type a stock name or symbol" : (srch.failed ? "Stock list unavailable right now. Only indices can be searched." : (!srch.ready ? "Loading NSE stock list..." : "No matches or already added"))}</div>
               ):filtered.slice(0,15).map(function(s){
                 return (
                   <div key={s.sym} onClick={function(){addStock(s.sym);}} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 12px",borderRadius:8,cursor:"pointer",marginBottom:4,background:"rgba(255,255,255,0.03)"}}>

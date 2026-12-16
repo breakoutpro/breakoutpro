@@ -1,6 +1,7 @@
 import { getStrategy, payoffAt } from "./OptSellData";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 // BreakoutPro - OptSellStrategy.jsx
 // Strategy detail page with interactive SVG payoff graph. Educational only.
 // Pure black, green positive / red risk. Rules: no backtick, no triple-equals, ASCII.
@@ -63,9 +64,8 @@ export default function OptSellStrategy(props){
 
   var s=getStrategy(props.id);
   function speak(){
-    try{ if(!window.speechSynthesis)return; window.speechSynthesis.cancel();
-      var u=new SpeechSynthesisUtterance(s.name+". "+s.overview+" Market condition: "+s.condition+" "+s.greeks);
-      u.lang="en-IN"; u.rate=0.95; window.speechSynthesis.speak(u);
+    try{
+      engineSpeak(s.name+". "+s.overview+" Market condition: "+s.condition+" "+s.greeks);
     }catch(e){}
   }
   function Row(p){ return <div style={{display:"flex",justifyContent:"space-between",padding:"12px 12px",borderBottom:p.last?"none":"1px solid "+BD2}}><span style={{fontSize:12,color:p.c||T2,fontWeight:600}}>{p.k}</span><span style={{fontSize:12,color:T1,fontWeight:600,textAlign:"right",maxWidth:190}}>{p.v}</span></div>; }

@@ -1,15 +1,15 @@
 import { useState, useRef, useEffect } from "react";
-import { DEMO_LABEL, NIFTY50_DEMO, BANKNIFTY_DEMO, EDUCATIONAL_TEXT, generateInsight } from "./MarketHeatmapData";
+import { EDUCATIONAL_TEXT, generateInsight } from "./MarketHeatmapData";
+import { useScannerData } from "./home/hooks/useScannerData";
 import { useMarketHeatmapBookmarks } from "../hooks/useMarketHeatmapBookmarks";
 import { useTheme } from "../theme/ThemeProvider";
 
 // BreakoutPro - MarketHeatmapPro.jsx
-// Reuses the existing real /api/market-mood-data endpoint (already used
-// by Market Mood) for real sector data where it exists - not a duplicate
-// API. Nifty 50 / Bank Nifty constituent-level tiles and the Financial/
-// Energy sectors have no real data source anywhere in this app, so they
-// use fixed illustrative figures, clearly and permanently labeled
-// "Educational / Demo Heatmap" - never Math.random, never live.
+// Live sources only:
+//  - Nifty 50 tiles: the shared scanner store (daily candles, all NIFTY 50 stocks).
+//  - Bank Nifty tiles: /api/scanner-data?sector=BANK (main Bank Nifty constituents).
+//  - Sectors: /api/market-mood-data sector indices plus the scanner's sector indices.
+// Nothing is filled in when a source does not answer.
 // Rules: no backtick, no triple-equals, ASCII only.
 
 var CARD="#101318",BD="#20242D";
@@ -71,6 +71,9 @@ export default function MarketHeatmapPro(props){
   var [search, setSearch] = useState("");
   var [sectorStatus, setSectorStatus] = useState("loading");
   var [sectorItems, setSectorItems] = useState([]);
+  var [bankStatus, setBankStatus] = useState("idle");
+  var [bankItems, setBankItems] = useState([]);
+  var scan = useScannerData();
 
   var abortRef = useRef(null);
   var mountedRef = useRef(true);
@@ -78,6 +81,7 @@ export default function MarketHeatmapPro(props){
   useEffect(function(){
     mountedRef.current = true;
     if(view=="sectors" && sectorStatus=="loading" && sectorItems.length==0){ loadSectors(); }
+    if(view=="banknifty" && bankStatus=="idle"){ loadBank(); }
     return function(){ mountedRef.current=false; if(abortRef.current){ try{abortRef.current.abort();}catch(e){} } };
   }, [view]);
 
@@ -104,9 +108,29 @@ export default function MarketHeatmapPro(props){
       });
   }
 
-  var demoItems = view=="nifty50" ? NIFTY50_DEMO : view=="banknifty" ? BANKNIFTY_DEMO : [];
-  var realDisplay = applyFilterSort(sectorItems, filter, search);
-  var demoDisplay = applyFilterSort(demoItems, filter, search);
+  function loadBank(){
+    setBankStatus("loading");
+    fetch("/api/scanner-data?sector=BANK")
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(!mountedRef.current) return;
+        var rows = d && d.ok && d.stocks ? d.stocks.filter(function(x){ return typeof x.chgPct=="number"; }) : [];
+        setBankItems(rows.map(function(x){ return { sym:x.sym, chgPct:x.chgPct }; }));
+        setBankStatus(rows.length ? "ok" : "empty");
+      })
+      .catch(function(){ if(mountedRef.current) setBankStatus("error"); });
+  }
+
+  // Sector list: mood-feed sectors first, then scanner sector indices not already present.
+  var secNames = sectorItems.map(function(x){ return String(x.name).toUpperCase(); });
+  var sectorAll = sectorItems.concat((scan.sectors || []).filter(function(x){
+    return typeof x.chgPct=="number" && secNames.indexOf(String(x.sym).toUpperCase()) < 0;
+  }).map(function(x){ return { name:x.sym, chgPct:x.chgPct }; }));
+  var stockItems = view=="nifty50" ? (scan.movers || []).filter(function(m){ return typeof m.chgPct=="number"; }).map(function(m){ return { sym:m.sym, chgPct:m.chgPct }; })
+    : (view=="banknifty" ? bankItems : []);
+  var stockState = view=="nifty50" ? scan.state : bankStatus;
+  var realDisplay = applyFilterSort(sectorAll, filter, search);
+  var demoDisplay = applyFilterSort(stockItems, filter, search);
   var viewId = "view_"+view;
   var saved = bookmarks.isBookmarked(viewId);
 
@@ -116,7 +140,7 @@ export default function MarketHeatmapPro(props){
         <button onClick={onBack} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>
         <div>
           <div style={{fontSize:18,fontWeight:800,color:T1}}>Market Heatmap Pro</div>
-          <div style={{fontSize:12,color:T2}}>Real sector data where available, demo elsewhere</div>
+          <div style={{fontSize:12,color:T2}}>Latest-session % change from live market data</div>
         </div>
       </div>
 
@@ -134,12 +158,6 @@ export default function MarketHeatmapPro(props){
           </div>
           <span onClick={function(){bookmarks.toggleBookmark(viewId);}} style={{fontSize:18,color:saved?T2:T3,cursor:"pointer",minWidth:44,minHeight:44,display:"flex",alignItems:"center",justifyContent:"center"}}>{saved?"\u2605":"\u2606"}</span>
         </div>
-
-        {(view=="nifty50"||view=="banknifty") ? (
-          <div style={{background:"rgba(37,99,235,0.08)",border:"1px solid rgba(37,99,235,0.2)",borderRadius:8,padding:"8px 12px",marginBottom:16,display:"inline-block"}}>
-            <span style={{fontSize:12,fontWeight:700,color:T2}}>{DEMO_LABEL.toUpperCase()}</span>
-          </div>
-        ) : null}
 
         <div style={{display:"flex",gap:8,marginBottom:16,flexWrap:"wrap"}}>
           <input value={search} onChange={function(e){setSearch(e.target.value);}} placeholder="Search symbol..." style={{flex:1,minWidth:140,background:CARD,border:"1px solid "+BD,borderRadius:16,padding:"8px 12px",color:T1,fontSize:12,fontFamily:"inherit"}}/>
@@ -159,7 +177,6 @@ export default function MarketHeatmapPro(props){
               <div>
                 {realDisplay.length>0 ? (
                   <div>
-                    <div style={{fontSize:12,color:BLUE,marginBottom:8}}>Real, live sector data (via the same source used by Market Mood):</div>
                     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
                       {realDisplay.map(function(it){ return <Tile key={it.name} item={it}/>; })}
                     </div>
@@ -167,17 +184,13 @@ export default function MarketHeatmapPro(props){
                 ) : (
                   <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:24,textAlign:"center",color:T3,fontSize:12,marginBottom:16}}>No real sector data available right now.</div>
                 )}
-                <div style={{background:"rgba(37,99,235,0.08)",border:"1px solid rgba(37,99,235,0.2)",borderRadius:8,padding:"8px 12px",marginBottom:12,display:"inline-block"}}>
-                  <span style={{fontSize:12,fontWeight:700,color:T2}}>FINANCIAL / ENERGY - {DEMO_LABEL.toUpperCase()}</span>
-                </div>
-                <div style={{fontSize:12,color:T3,marginBottom:12}}>No real data source exists for these two sectors in Breakout Pro.</div>
               </div>
             )}
           </div>
         ) : (
           <div>
             {demoDisplay.length==0 ? (
-              <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:24,textAlign:"center",color:T3,fontSize:12}}>No entries match your search.</div>
+              <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:24,textAlign:"center",color:T3,fontSize:12}}>{stockItems.length ? "No entries match your search." : (stockState=="loading"||stockState=="idle" ? "Loading..." : "Data unavailable")}</div>
             ) : (
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
                 {demoDisplay.map(function(it){ return <Tile key={it.sym} item={it}/>; })}

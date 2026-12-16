@@ -1,54 +1,39 @@
 // BreakoutPro - RangeIntelligence.jsx
 // Multi-Timeframe Split View Candlestick Station (Angel One style) for
-// NIFTY / BANK NIFTY / SENSEX / FINNIFTY, built on real data already
-// flowing through api/market-mood-data.js (mm.data.indices.* and
-// mm.data.indexHistory.*).
+// NIFTY / BANK NIFTY / SENSEX / FINNIFTY and any NSE stock.
 //
-// DATA HONESTY - read before changing anything:
-// - "1D" (Daily) mode plots REAL daily high/low/close candles from
-//   mm.data.indexHistory[SYM].candles (last ~10 real sessions). That feed
-//   has no per-day OPEN, so each daily candle's open is CALCULATED as the
-//   previous session's close (disclosed in-UI). Every H/L/C is real.
-// - 5m / 10m / 15m / 1H: NO verified intraday tick/bar feed exists in this
-//   codebase (confirmed - only one daily H/L/C per session is fetched).
-//   These render a deterministic, seeded "INTERACTIVE PATTERN PREVIEW"
-//   path anchored to REAL open/prevClose/ltp and clamped inside the REAL
-//   day high/low, disclosed with a persistent banner. Never Math.random(),
-//   never labeled LIVE. The final (forming) candle always closes exactly
-//   at the real live price.
-// - "Range Channel" single-view mode draws zero candles - a pure real-data
-//   channel of today's high/low/CPR, same numbers as the Range Summary.
-// - Stock search: ALL_NSE_STOCKS/DEMO_STOCKS (src/data/marketsStocks.js) is
-//   a STATIC, hardcoded reference list (ltp/chgPct only - no open/high/low/
-//   prevClose, and its own filename says DEMO). It is fine as the searchable
-//   SYMBOL UNIVERSE (names/tickers don't go stale), but it is NOT a live
-//   per-stock feed. Selecting an equity therefore shows its reference price
-//   labeled EDUCATIONAL DEMO and an honest NOT AVAILABLE state for the
-//   chart/CPR/range analytics - it never fabricates a candle path or S/R
-//   levels from a frozen demo number pretending to be a live session. Only
-//   NIFTY / BANK NIFTY / SENSEX / FINNIFTY have a real live feed
-//   (mm.data.indices) and get the full split-view charting engine.
-// - F&O Option Scalper split view (layoutMode "fno"): there is NO live
-//   option-chain / per-strike premium feed anywhere in this codebase. This
-//   mode does NOT invent a realistic-looking "live" option LTP. Instead:
-//   strikes are CALCULATED from the real spot LTP (rounded to the index's
-//   real strike step - 50 for NIFTY/FINNIFTY, 100 for BANKNIFTY/SENSEX), and
-//   each option premium candle = REAL intrinsic value (max(spot-strike,0) or
-//   max(strike-spot,0), driven by the same real/preview spot path) plus a
-//   disclosed, deterministic (seeded, never Math.random) synthetic time-value
-//   component that decays across the session to approximate theta. Every
-//   option pane is permanently tagged "SIM PREMIUM" (never "LIVE" or
-//   "PREVIEW") and carries a DEMO provenance badge, and the info panel
-//   spells out that this is an illustrative premium model, not a broker
-//   quote - a trader must not scalp real capital off these numbers.
+// WHERE EVERY NUMBER COMES FROM:
+// - Candles (every timeframe: 1m 3m 5m 10m 15m 75m and 1D) are REAL OHLC
+//   candles from /api/market?action=procandles (api/_lib/proCandles.js:
+//   Dhan intraday / historical candles, Yahoo's chart feed as the server's
+//   backup). Intraday timeframes refresh every 20 s while NSE is open (same
+//   cadence as the Pro chart); daily candles are cached for 10 minutes.
+//   Fetches are shared per symbol+timeframe, so the single view and the
+//   Multi-TF panes never ask twice for the same series. While a series is
+//   loading or the server has none, the pane says so and draws nothing.
+// - Volume bars are drawn only when the server reports real volume
+//   (stocks); index candles carry none and draw none.
+// - Index CMP / day high / low / open / prev close: mm.data.indices.* (the
+//   shared market-mood feed). Stock CMP / day high / low / open / prev
+//   close: the shared quote store (src/market/useQuotes.js); if the quote
+//   has no day high/low yet, the latest real daily candle supplies them.
+//   CPR, the range summary and S1/R1 are calculated from those same
+//   real session numbers (identical formulas for indices and stocks).
+// - Candlestick patterns: src/utils/candlePatterns.js over the real
+//   candles; the forming candle is left out while the market is open.
+// - "Range Channel" chart mode draws the real candles with today's
+//   high/low/CPR levels, same numbers as the Range Summary.
 //
-// No second data pipeline, no fabricated fallbacks. Rules: no backtick
-// literals, ASCII only.
+// Nothing on this screen is simulated: there is no per-strike option
+// premium candle feed, so there is no option-premium view.
+// Rules: no backtick literals, ASCII only.
 
 import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
-import { ALL_NSE_STOCKS } from "../../data/marketsStocks";
-import ProvenanceBadge from "../../components/ProvenanceBadge";
+import { useStockSearch } from "../../market/instruments";
+import { useQuotes } from "../../market/useQuotes";
+import { badgeText } from "../../market/QuoteBadge";
+import { getMarketStatus } from "../../utils/marketStatus";
 import PatternInfoModal from "../../components/PatternInfoModal";
 import { t as tx, useLang, termHelp } from "../../i18n/translations";
 import { detectCandlePatterns, summarizePatterns, ALL_PATTERN_NAMES } from "../../utils/candlePatterns";
@@ -72,77 +57,41 @@ var QUICK_PICKS = [
   { key:"SBIN", kind:"equity", label:"SBIN" }
 ];
 
-// Combined searchable universe: 4 real indices + every symbol in the
-// static equity reference list. Search itself is real (it matches real
-// ticker/company names) - only the resulting equity PRICE data is demo.
-var SEARCH_UNIVERSE = INSTRUMENTS.map(function(i){
-  return { key:i.key, kind:"index", label:i.label, sub:"Index" };
-}).concat(ALL_NSE_STOCKS.map(function(s){
-  return { key:s.sym, kind:"equity", label:s.sym, sub:s.name || s.sect || "Equity" };
-}));
-
-function searchSymbols(query, limit){
+// Search results: the 4 charted indices first, then any NSE stock from the
+// full instrument list (src/market/instruments.js). No prices live here.
+function toSearchItems(query, hits, limit){
   var q = (query||"").trim().toUpperCase();
   if(!q) return [];
-  var starts = [], contains = [];
-  for(var i=0;i<SEARCH_UNIVERSE.length;i++){
-    var item = SEARCH_UNIVERSE[i];
-    var hay = (item.key + " " + (item.sub||"")).toUpperCase();
-    if(item.key.toUpperCase().indexOf(q)==0) starts.push(item);
-    else if(hay.indexOf(q)>=0) contains.push(item);
+  var out = [];
+  for(var i=0;i<INSTRUMENTS.length;i++){
+    var ins = INSTRUMENTS[i];
+    if(ins.key.indexOf(q)>=0 || ins.label.toUpperCase().indexOf(q)>=0) out.push({ key:ins.key, kind:"index", label:ins.label, sub:"Index" });
   }
-  return starts.concat(contains).slice(0, limit||8);
-}
-function findEquity(sym){
-  for(var i=0;i<ALL_NSE_STOCKS.length;i++){ if(ALL_NSE_STOCKS[i].sym==sym) return ALL_NSE_STOCKS[i]; }
-  return null;
+  for(var j=0;j<hits.length;j++){
+    var h = hits[j];
+    if(h.index) continue;
+    out.push({ key:h.sym, kind:"equity", label:h.sym, sub:h.name || "Equity" });
+  }
+  return out.slice(0, limit||8);
 }
 
+// Screen timeframes. Every key is a timeframe the procandles API serves
+// (api/_lib/proCandles.js TF_SPEC); there is no 60 minute candle there, so
+// the hourly slot is the real 75 minute candle (NSE's 5 x 75 min session).
 var TIMEFRAMES = [
-  { key:"1m", label:"1m", minutes:1, kind:"preview" },
-  { key:"3m", label:"3m", minutes:3, kind:"preview" },
-  { key:"5m", label:"5m", minutes:5, kind:"preview" },
-  { key:"10m", label:"10m", minutes:10, kind:"preview" },
-  { key:"15m", label:"15m", minutes:15, kind:"preview" },
-  { key:"1h", label:"1H", minutes:60, kind:"preview" },
+  { key:"1m", label:"1m", minutes:1, kind:"intraday" },
+  { key:"3m", label:"3m", minutes:3, kind:"intraday" },
+  { key:"5m", label:"5m", minutes:5, kind:"intraday" },
+  { key:"10m", label:"10m", minutes:10, kind:"intraday" },
+  { key:"15m", label:"15m", minutes:15, kind:"intraday" },
+  { key:"75m", label:"75m", minutes:75, kind:"intraday" },
   { key:"1D", label:"1D", minutes:375, kind:"daily" }
 ];
-var SPLIT_TF_KEYS = ["5m", "10m", "15m", "1h"];
-// Full chart-first timeframe row for the SINGLE view selector - every
-// timeframe Range Intelligence Single Mode must support (1m/3m/5m/10m/
-// 15m/1H/1D), all reading the exact same candlesByTf pipeline and the
-// exact same pattern-detection engine (candlePatterns.js) - no separate
-// engine or calculation per timeframe (Multi-TF keeps its own
-// SPLIT_TF_KEYS set above, unchanged).
-var SINGLE_TF_KEYS = ["1m", "3m", "5m", "10m", "15m", "1h", "1D"];
-
-// Scalper timeframes for the F&O Option Scalper split view - shorter bars
-// than the Multi-TF view since option premiums move faster than the spot.
-var FNO_TIMEFRAMES = [
-  { key:"1m", label:"1m", minutes:1, kind:"preview" },
-  { key:"3m", label:"3m", minutes:3, kind:"preview" },
-  { key:"5m", label:"5m", minutes:5, kind:"preview" },
-  { key:"15m", label:"15m", minutes:15, kind:"preview" }
-];
-function fnoTfByKey(key){
-  for(var i=0;i<FNO_TIMEFRAMES.length;i++){ if(FNO_TIMEFRAMES[i].key==key) return FNO_TIMEFRAMES[i]; }
-  return FNO_TIMEFRAMES[2];
-}
-
-// Real strike step per index (NSE convention) - used to CALCULATE strikes
-// from the real spot LTP. Never a guessed/hardcoded strike number.
-var STRIKE_STEP = { NIFTY:50, FINNIFTY:50, BANKNIFTY:100, SENSEX:100 };
-function buildStrikeLadder(symKey, spot){
-  var step = STRIKE_STEP[symKey] || 50;
-  var atm = Math.round(spot/step) * step;
-  return {
-    step:step,
-    atm:atm,
-    ceStrike: atm,          // ATM Call
-    peStrike: atm - step,   // near OTM Put
-    itmCeStrike: atm - step*4 // deeper ITM Call
-  };
-}
+var SPLIT_TF_KEYS = ["5m", "10m", "15m", "75m"];
+// Full timeframe row for the SINGLE view selector - every timeframe reads
+// the same real candle pipeline and the same pattern-detection engine
+// (candlePatterns.js).
+var SINGLE_TF_KEYS = ["1m", "3m", "5m", "10m", "15m", "75m", "1D"];
 
 var CHART_MODES = ["Candlestick", "Line", "Area", "Range Channel"];
 
@@ -230,29 +179,158 @@ function fmtCountdown(s){
   var m = Math.floor(s/60), sec = s%60;
   return (m<10?"0":"")+m+":"+(sec<10?"0":"")+sec;
 }
-var SESSION_START_MIN = 9*60 + 15;
-// Real trading-session clock label for an absolute minute-of-day value,
-// e.g. 555 -> "09:15". Used for every intraday X-axis label - never a raw
-// sequence index.
-function clockLabel(absMin){
-  var h = Math.floor(absMin/60) % 24;
-  var m = Math.round(absMin) % 60;
-  var pad = function(n){ return (n<10?"0":"")+n; };
-  return pad(h)+":"+pad(m);
+// ---------------------------------------------------------------------
+// Real candles: /api/market?action=procandles&symbol=SYM&tf=TF
+// Response { ok, source, volumeAvailable, candles:[[timeSec,o,h,l,c,v]...] }.
+// One shared cache + in-flight promise per symbol|timeframe, so every pane
+// and view reading the same series shares a single request.
+// ---------------------------------------------------------------------
+var CANDLE_POLL_MS = 20000;          // intraday refresh while NSE is open (same as ProChart)
+var CANDLE_TTL_INTRADAY = 20000;
+var CANDLE_TTL_DAILY = 600000;       // daily candles: 10 minutes
+var INTRADAY_KEEP = 300;             // newest candles kept per intraday series
+var DAILY_KEEP = 250;                // about one year of sessions
+var _candleCache = {};
+var NO_CANDLES = [];
+var _candleInflight = {};
+
+function isNum(v){ return typeof v=="number" && isFinite(v); }
+function istDayOf(tsSec){ return Math.floor((tsSec + 19800) / 86400); }
+function pad2(n){ return (n<10?"0":"")+n; }
+var MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function istParts(tsSec){
+  var d = new Date((tsSec + 19800) * 1000);
+  return { day:pad2(d.getUTCDate()), mon:MONTHS_SHORT[d.getUTCMonth()], year:d.getUTCFullYear(), hh:pad2(d.getUTCHours()), mm:pad2(d.getUTCMinutes()) };
 }
 
-// ---------------------------------------------------------------------
-// Deterministic seeded generator (Math.sin based - NOT Math.random).
-// Anchored to real open -> real ltp, clamped within real high/low.
-// ---------------------------------------------------------------------
-function seeded(n){
-  var x = Math.sin(n) * 43758.5453;
-  return x - Math.floor(x);
+// Server answer -> chart candles { i, ts, o, h, l, c, volume?, daily, label }.
+// Intraday labels are the IST clock ("10:45") for the latest session and
+// "15 Dec 10:45" for earlier sessions; daily labels are "15 Dec". Volume is
+// attached only when the server reports real volume for the series.
+function toRangeCandles(j, tf){
+  if(!j || !j.ok || !Array.isArray(j.candles)) return [];
+  var daily = tf=="1D";
+  var rows = [];
+  j.candles.forEach(function(r){
+    if(!Array.isArray(r) || r.length<5) return;
+    if(!isNum(r[0]) || !isNum(r[1]) || !isNum(r[2]) || !isNum(r[3]) || !isNum(r[4])) return;
+    rows.push(r);
+  });
+  var keep = daily ? DAILY_KEEP : INTRADAY_KEEP;
+  if(rows.length>keep) rows = rows.slice(rows.length-keep);
+  if(!rows.length) return [];
+  var lastDay = istDayOf(rows[rows.length-1][0]);
+  var withVol = !!j.volumeAvailable;
+  return rows.map(function(r, i){
+    var p = istParts(r[0]);
+    var label = daily ? (p.day+" "+p.mon) : (istDayOf(r[0])==lastDay ? (p.hh+":"+p.mm) : (p.day+" "+p.mon+" "+p.hh+":"+p.mm));
+    var c = { i:i, ts:r[0], o:r[1], h:Math.max(r[2], r[1], r[4]), l:Math.min(r[3], r[1], r[4]), c:r[4], daily:daily, label:label };
+    if(withVol && isNum(r[5]) && r[5]>=0) c.volume = r[5];
+    return c;
+  });
+}
+
+function candleSig(arr){
+  if(!arr.length) return "0";
+  var z = arr[arr.length-1];
+  return arr.length+":"+arr[0].ts+":"+z.ts+":"+z.o+":"+z.h+":"+z.l+":"+z.c+":"+(z.volume==null?"":z.volume);
+}
+
+// Cached fetch. force=true skips the TTL (used by the live poll). A failed
+// refresh keeps the last good series instead of blanking the chart.
+function loadRangeCandles(sym, tf, force){
+  var k = sym+"|"+tf;
+  var hit = _candleCache[k];
+  var ttl = tf=="1D" ? CANDLE_TTL_DAILY : CANDLE_TTL_INTRADAY;
+  if(!force && hit && Date.now()-hit.at < ttl) return Promise.resolve(hit.val);
+  if(_candleInflight[k]) return _candleInflight[k];
+  var p = fetch("/api/market?action=procandles&symbol="+encodeURIComponent(sym)+"&tf="+encodeURIComponent(tf))
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      var arr = toRangeCandles(j, tf);
+      if(!arr.length) return hit ? hit.val : { state:"unavailable", candles:[], source:null };
+      if(hit && hit.sig==candleSig(arr)){ hit.at = Date.now(); return hit.val; }
+      var val = { state:"ok", candles:arr, source:j.source || null, volume:!!j.volumeAvailable };
+      _candleCache[k] = { at:Date.now(), sig:candleSig(arr), val:val };
+      return val;
+    })
+    .catch(function(){ return hit ? hit.val : { state:"unavailable", candles:[], source:null }; })
+    .then(function(v){ delete _candleInflight[k]; return v; });
+  _candleInflight[k] = p;
+  return p;
+}
+
+// Hook: real candles for one symbol across the given timeframes.
+// Returns { [tf]: { state:"loading"|"ok"|"unavailable", candles, source } }.
+// Intraday series refresh every 20 s, only while NSE is open and the tab
+// is visible.
+function useRangeCandles(sym, tfs){
+  var key = sym ? sym+"#"+tfs.join(",") : "";
+  var [store, setStore] = useState({});
+  useEffect(function(){
+    if(!key) return;
+    var list = tfs.slice();
+    var alive = true;
+    function pull(force, onlyIntraday){
+      list.forEach(function(tf){
+        if(onlyIntraday && tf=="1D") return;
+        loadRangeCandles(sym, tf, force).then(function(v){
+          if(!alive) return;
+          setStore(function(prev){
+            if(prev[sym+"|"+tf]==v) return prev;
+            var next = Object.assign({}, prev);
+            next[sym+"|"+tf] = v;
+            return next;
+          });
+        });
+      });
+    }
+    pull(false, false);
+    var hasIntraday = list.some(function(tf){ return tf!="1D"; });
+    var timer = hasIntraday ? setInterval(function(){
+      try{ if(typeof document!="undefined" && document.hidden) return; }catch(e){}
+      if(getMarketStatus().status!="open") return;
+      pull(true, true);
+    }, CANDLE_POLL_MS) : null;
+    return function(){ alive = false; if(timer) clearInterval(timer); };
+    // eslint-disable-next-line
+  }, [key]);
+  // Same object between renders until a series actually changes, so the
+  // pattern detection downstream does not rerun on every clock tick.
+  return useMemo(function(){
+    var out = {};
+    tfs.forEach(function(tf){
+      var k = sym+"|"+tf;
+      var c = _candleCache[k];
+      out[tf] = store[k] || (c ? c.val : { state: sym ? "loading" : "unavailable", candles:NO_CANDLES, source:null });
+    });
+    return out;
+    // eslint-disable-next-line
+  }, [store, key]);
+}
+
+// Session numbers for a stock, in the same shape as mm.data.indices.*:
+// the live quote first; the latest real daily candle fills a missing day
+// high/low/open, the one before it a missing previous close.
+function equitySession(q, daily){
+  var last = daily && daily.length ? daily[daily.length-1] : null;
+  var prev = daily && daily.length>1 ? daily[daily.length-2] : null;
+  var ltp = q && isNum(q.price) ? q.price : (last ? last.c : null);
+  if(ltp==null) return null;
+  var qHL = q && isNum(q.high) && isNum(q.low);
+  var high = qHL ? q.high : (last ? last.h : null);
+  var low = qHL ? q.low : (last ? last.l : null);
+  if(high!=null) high = Math.max(high, ltp);
+  if(low!=null) low = Math.min(low, ltp);
+  return {
+    ltp:ltp, high:high, low:low,
+    open: q && isNum(q.open) ? q.open : (last ? last.o : null),
+    prevClose: q && isNum(q.prevClose) ? q.prevClose : (prev ? prev.c : null)
+  };
 }
 
 // Standard 9-period EMA over an array of {c:...} candles - pure real
-// arithmetic on whatever closes are already plotted (real daily closes, or
-// the disclosed preview/SIM series). Computed once over the FULL series so
+// arithmetic on the real closes being plotted. Computed once over the FULL series so
 // the line stays continuous as the visible zoom/pan window slides, exactly
 // like a real charting library.
 function computeEMA(arr, period){
@@ -267,177 +345,10 @@ function computeEMA(arr, period){
   }
   return out;
 }
-function generatePreviewCandles(anchor, count, seedBase, minutesPerCandle){
-  var open = anchor.open!=null ? anchor.open : anchor.prevClose;
-  var ltp = anchor.ltp;
-  var high = anchor.high;
-  var low = anchor.low;
-  if(open==null || ltp==null || high==null || low==null || count<1) return [];
-  var range = Math.max(0.01, high-low);
-  function clampPrice(v){ return Math.max(low, Math.min(high, v)); }
-  // Rounding precision scales with the day's real range instead of a flat
-  // 2 decimals: at NIFTY/BANKNIFTY/SENSEX/FINNIFTY price levels (ranges in
-  // the tens-hundreds) 2 decimals is already fine, but for a much smaller
-  // reference price/range a flat 0.01 step is a coarse chunk of the whole
-  // range and can quantize an intended small body down to 0.00 - which is
-  // what was inflating the wick/body RATIO (not the wick itself) for very
-  // low-priced instruments. This keeps every price realistic for its own
-  // scale without changing anything for the app's real (index-level) feed.
-  var pxDecimals = range<2 ? 4 : (range<20 ? 3 : 2);
-  var pxMul = Math.pow(10, pxDecimals);
-  function roundPx(v){ return Math.round(v*pxMul)/pxMul; }
-
-  // Multi-phase organic market path - replaces the old sine-wave oscillator
-  // (which made every bar the same height, like a barcode, and made the 9
-  // EMA wiggle erratically). Real charts move in distinct phases: an
-  // impulsive trend leg, a pullback/consolidation base, then a secondary
-  // breakout or reversal rally back to the real live price. Everything
-  // below is still deterministic (seeded, never Math.random) and every
-  // candle is still hard-clamped inside today's real high/low.
-  var wp0 = open;
-  var wp1 = clampPrice(open + (seeded(seedBase*3.1)-0.5) * range * 0.9);   // phase 1 impulse target
-  var wp2 = clampPrice(wp1 + (seeded(seedBase*5.7)-0.5) * range * 0.5);    // phase 2 pullback/base
-  var wp3 = ltp;                                                          // phase 3 lands on the real price
-  var b1 = Math.max(1, Math.round(count * (0.32 + seeded(seedBase*2.1)*0.14)));   // ~32-46% of bars
-  var b2 = Math.max(b1+1, Math.min(count-1, Math.round(count * (0.62 + seeded(seedBase*4.4)*0.14)))); // ~62-76%
-
-  var out = [];
-  var prevClose = open;
-  for(var i=0;i<count;i++){
-    var phase, segStart, segEnd, from, to, bodyScale, wickScale;
-    if(i < b1){
-      // Phase 1: directional trending impulse - consecutive same-bias bars.
-      phase=0; segStart=0; segEnd=b1; from=wp0; to=wp1; bodyScale=0.11; wickScale=1.08;
-    } else if(i < b2){
-      // Phase 2: pullback / consolidation base - tight bodies, small range.
-      phase=1; segStart=b1; segEnd=b2; from=wp1; to=wp2; bodyScale=0.045; wickScale=0.72;
-    } else {
-      // Phase 3: secondary breakout/reversal rally back to the real price.
-      phase=2; segStart=b2; segEnd=count; from=wp2; to=wp3; bodyScale=0.10; wickScale=1.0;
-    }
-    var segLen = Math.max(1, segEnd-segStart);
-    var localProgress = (i - segStart + 1) / segLen;
-    var target = from + (to-from) * localProgress;
-    // Real price distribution: most bars are ordinary, but a seeded "burst"
-    // factor occasionally expands a trend-phase bar into a marubozu-style
-    // wide-body impulse bar, or shrinks a consolidation bar into a tight
-    // doji - varied body sizes instead of a uniform staircase.
-    var burst = seeded(seedBase + i*9.17);
-    var burstMult = phase==1 ? (burst>0.85 ? 0.35 : 1) : (burst>0.82 ? 1.8 : (burst<0.15 ? 0.4 : 1));
-    var noise = (seeded(seedBase + i*3.113) - 0.5) * range * bodyScale * burstMult;
-    var close = clampPrice(target + noise);
-    var body = Math.abs(close-prevClose);
-    // TOTAL wick budget (both sides combined) is drawn from a distribution
-    // that targets real-market proportions, independent of the day's whole
-    // range: ~80% of candles total wick <=1.0x body, ~15% land 1.0x-1.5x,
-    // ~3.5% land 1.5x-2.0x, and only ~1.5% (rare) reach 2.0x-3.0x - that
-    // last sliver is what still lets a genuine Hammer/Shooting-Star-shaped
-    // bar occur occasionally for the (unmodified) pattern detector to find,
-    // without making long wicks the norm. refBody floors a near-zero real
-    // body to a small, fixed fraction of the day's range purely so a true
-    // doji-like bar still gets a believable small range instead of
-    // collapsing to zero height - the floor itself is tiny on purpose so it
-    // can never become a hidden source of exaggerated wicks.
-    var wickRoll = seeded(seedBase + i*7.71);
-    var totalWickFactor =
-      wickRoll>0.985 ? (2.0 + (wickRoll-0.985)*66.7) :  // ~1.5% of bars: 2.0x-3.0x body
-      wickRoll>0.95  ? (1.5 + (wickRoll-0.95)*14.3)  :  // ~3.5% of bars: 1.5x-2.0x body
-      wickRoll>0.80  ? (1.0 + (wickRoll-0.80)*3.33)  :  // ~15% of bars: 1.0x-1.5x body
-                        (0.1 + wickRoll*1.125);          // ~80% of bars: 0.1x-1.0x body
-    var refBody = Math.max(body, range*0.004);
-    var totalWick = Math.min(totalWickFactor * refBody * wickScale, range*0.22);
-    // Split the total wick budget between the top and bottom of the candle.
-    // A uniform 0-1 split fraction naturally produces mostly-balanced bars
-    // with an occasional heavily one-sided bar (the shape a genuine Hammer
-    // or Shooting Star needs) without a separate special-cased generator.
-    var skewUp = seeded(seedBase + i*11.31);
-    var wickUp = totalWick * skewUp;
-    var wickDown = totalWick * (1-skewUp);
-    var barHigh = clampPrice(Math.max(prevClose, close) + wickUp);
-    var barLow = clampPrice(Math.min(prevClose, close) - wickDown);
-    // Illustrative-only volume (no real volume feed exists) - deterministic
-    // from the same seed + how large the candle's real move was, normalized
-    // 0..1. Only ever drawn on preview-mode panes, which already carry the
-    // persistent PREVIEW disclosure.
-    var volRaw = 0.22 + 0.78*seeded(seedBase + i*5.47) * (0.4 + Math.abs(close-prevClose)/range);
-    out.push({
-      i:i, o:roundPx(prevClose), h:roundPx(Math.max(barHigh,prevClose,close)),
-      l:roundPx(Math.min(barLow,prevClose,close)), c:roundPx(close),
-      t: SESSION_START_MIN + i*minutesPerCandle,
-      label: clockLabel(SESSION_START_MIN + i*minutesPerCandle),
-      vol: Math.max(0.08, Math.min(1, volRaw))
-    });
-    prevClose = close;
-  }
-  if(out.length){
-    var last = out[out.length-1];
-    last.c = roundPx(ltp);
-    last.h = roundPx(Math.max(last.h, last.c));
-    last.l = roundPx(Math.min(last.l, last.c));
-  }
-  return out;
-}
-
-// ---------------------------------------------------------------------
-// Option premium SIMULATION (never a live option-chain feed - none exists
-// in this codebase). Every bar's REAL component is the intrinsic value,
-// driven by the same spot candle path already anchored to real
-// open/prevClose/ltp/high/low. The extrinsic (time-value) component is a
-// disclosed, deterministic (seeded, never Math.random) approximation that
-// decays across the session to loosely mimic theta - it is NOT a quoted
-// premium and must never be shown without the SIM PREMIUM tag.
-// ---------------------------------------------------------------------
-function generateOptionPremiumCandles(spotCandles, strike, optType, spotAnchor, seedBase){
-  if(!spotCandles || spotCandles.length<1) return [];
-  var n = spotCandles.length;
-  var spotSpan = Math.max(1, (spotAnchor.high||0) - (spotAnchor.low||0));
-  var atmRef = spotAnchor.ltp!=null ? spotAnchor.ltp : strike;
-  var distFromAtm = Math.abs(strike - atmRef);
-  // Near-the-money strikes carry more time value; far strikes (deep ITM or
-  // far OTM) carry less - a standard, disclosed simplification.
-  var extrinsicCap = Math.max(1, spotSpan * 0.35) * Math.max(0.12, 1 - (distFromAtm / Math.max(1, spotSpan*4)));
-  function intr(v){ return optType=="CE" ? Math.max(0, v-strike) : Math.max(0, strike-v); }
-  var out = [];
-  for(var i=0;i<n;i++){
-    var sc = spotCandles[i];
-    var progress = (i+1)/n;
-    var decay = Math.max(0.2, 1 - progress*0.65); // theta-style decay across the session
-    var noise = (seeded(seedBase + i*4.21) - 0.5) * extrinsicCap * 0.3;
-    var extrO = Math.max(0, extrinsicCap*decay + noise);
-    var extrC = Math.max(0, extrinsicCap*decay*(1 - progress*0.05) + noise*0.8);
-    var o = Math.max(0.05, intr(sc.o) + extrO);
-    var c = Math.max(0.05, intr(sc.c) + extrC);
-    var hIntr = optType=="CE" ? intr(sc.h) : intr(sc.l);
-    var lIntr = optType=="CE" ? intr(sc.l) : intr(sc.h);
-    var h = Math.max(o, c, hIntr + extrO*0.9);
-    var l = Math.max(0.05, Math.min(o, c, lIntr*0.6 + extrC*0.7));
-    out.push({
-      i:i, o:Math.round(o*100)/100, h:Math.round(Math.max(h,o,c)*100)/100,
-      l:Math.round(Math.max(0.05, Math.min(l,o,c))*100)/100, c:Math.round(c*100)/100,
-      t: sc.t, label: sc.label
-    });
-  }
-  return out;
-}
-
-// Real daily candles - no per-candle calendar date is exposed by the data
-// source, so sessions are labeled by relative offset ("S-3" = 3 sessions
-// ago) rather than fabricating a date.
-function buildDailyCandles(hist){
-  if(!hist || !hist.candles || hist.candles.length<2) return [];
-  var arr = hist.candles;
-  var out = [];
-  for(var i=1;i<arr.length;i++){
-    var prev = arr[i-1], cur = arr[i];
-    if(cur.h==null || cur.l==null || cur.c==null) continue;
-    out.push({ i:i-1, o:prev.c, h:Math.max(cur.h, prev.c, cur.c), l:Math.min(cur.l, prev.c, cur.c), c:cur.c, label: i==arr.length-1 ? "Today" : ("S-"+(arr.length-1-i)) });
-  }
-  return out;
-}
 
 // ---------------------------------------------------------------------
 // detectPattern(candles) - thin wrapper kept for the existing call sites
-// (the header pattern pill for each timeframe/F&O pane). ALL real
+// (the header pattern pill for each timeframe pane). ALL real
 // detection logic now lives in one reusable module (src/utils/
 // candlePatterns.js) instead of being duplicated here - this just asks
 // that module for the pattern belonging to the LAST candle in the given
@@ -518,7 +429,7 @@ var CANDLE_CONFIRMATION_NO_PATTERN_NOTE = "Waiting for a confirmed price-action 
 // CandleChart - TradingView-style pane: right price ruler, bottom time
 // ruler, CPR band + High/Low lines, mouse wheel zoom, drag pan, touch pan
 // + pinch-zoom, crosshair with floating OHLC tooltip. Y-axis auto-scales
-// from the VISIBLE slice only. `compact` shrinks paddings/fonts so the
+// from the VISIBLE slice only. "compact" shrinks paddings/fonts so the
 // same component works as a 2x2 split-view pane at ~190px tall.
 // ---------------------------------------------------------------------
 // ---------------------------------------------------------------------
@@ -562,25 +473,11 @@ function defaultVisibleCount(chW, padL, padR, candlesLen, rightMarginOverride){
 
 // ---------------------------------------------------------------------
 // Chart-local helpers for the candle inspector (readout + axis tags).
-// They only FORMAT fields that already exist on a candle - nothing is ever
-// derived, guessed or invented:
-//   * c.ts (epoch seconds, when a real provider supplies it) -> exact IST
-//     date and (for intraday) time. IST has no DST, so +05:30 is exact.
-//   * c.t / c.label ("09:15", the session-clock label of a preview candle)
-//     -> shown with "IST" since that clock is the NSE session clock.
-//   * daily candles carry only a relative label ("Today", "S-3") because
-//     the data source exposes no calendar date - shown as sessions-ago text,
-//     never as a made-up date.
-// Volume is shown only when a real numeric c.volume exists; the preview
-// series' illustrative c.vol (0..1 bar height) is NOT a volume and is never
-// printed as one.
+// They only FORMAT fields that already exist on a candle: c.ts (epoch
+// seconds from the candle feed) -> exact IST date and, for intraday, time
+// (IST has no DST, so +05:30 is exact). Volume is shown only when the
+// candle carries real volume.
 // ---------------------------------------------------------------------
-var MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-function istParts(tsSec){
-  var d = new Date((tsSec + 19800) * 1000);
-  var pad = function(n){ return (n<10?"0":"")+n; };
-  return { day:pad(d.getUTCDate()), mon:MONTHS_SHORT[d.getUTCMonth()], year:d.getUTCFullYear(), hh:pad(d.getUTCHours()), mm:pad(d.getUTCMinutes()) };
-}
 function candleTimeText(c, short){
   if(!c) return "";
   if(typeof c.ts=="number" && isFinite(c.ts)){
@@ -588,12 +485,7 @@ function candleTimeText(c, short){
     if(c.daily) return p.day+" "+p.mon+(short ? "" : " "+p.year);
     return p.day+" "+p.mon+(short ? "" : " "+p.year)+" "+p.hh+":"+p.mm+(short ? "" : " IST");
   }
-  if(c.t!=null && c.label) return short ? c.label : (c.label+" IST");
-  var lab = c.label ? String(c.label) : "";
-  if(lab=="Today") return short ? "Today" : "Today (latest session)";
-  var m = /^S-(\d+)$/.exec(lab);
-  if(m) return short ? lab : (m[1]+(m[1]=="1" ? " session ago (" : " sessions ago (")+lab+")");
-  return lab;
+  return c.label ? String(c.label) : "";
 }
 function candleVolumeText(c){
   if(c && typeof c.volume=="number" && isFinite(c.volume) && c.volume>=0) return c.volume.toLocaleString("en-IN");
@@ -606,7 +498,6 @@ function CandleChart(props){
   var candles = props.candles || [];
   var mode = props.mode || "Candlestick";
   var dayHigh = props.dayHigh, dayLow = props.dayLow, cpr = props.cpr, ltp = props.ltp;
-  var isPreview = props.isPreview;
   var compact = !!props.compact;
   // fill: the chart stretches to exactly fill its (flex/grid) parent's real
   // box via CSS 100%/100% + preserveAspectRatio="none", instead of a fixed
@@ -616,7 +507,6 @@ function CandleChart(props){
   // which is how the chart canvas expands to fill all remaining viewport
   // height instead of a guessed calc(100vh - Npx).
   var fill = !!props.fill;
-  var previewLabel = props.previewLabel || "PREVIEW";
 
   var svgRef = useRef(null);
   var wrapRef = useRef(null);
@@ -664,8 +554,8 @@ function CandleChart(props){
 
   var chW = measuredW>0 ? Math.round(measuredW) : (compact ? 320 : 900);
   var chH = props.height || (measuredH>0 ? Math.round(measuredH) : (compact ? 200 : 340));
-  // padT reserves a top band for the PREVIEW / SIM PREMIUM badge so it never
-  // sits on candles or price labels.
+  // padT keeps a small top band free so the highest candle never touches
+  // the readout overlay.
   var padL = 6, padR = compact ? 52 : 62, padT = compact ? 20 : 24, padB = compact ? 18 : 26;
   var marginPx = props.rightMargin!=null ? props.rightMargin : tierConfigFor(chW).rightMargin;
   var plotW = chW - padL - padR;
@@ -759,7 +649,7 @@ function CandleChart(props){
     return padT + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
   }
   // When the visible series is too SHORT to naturally fill the pane at a
-  // normal, un-stretched candle spacing (e.g. a 1H timeframe with only a
+  // normal, un-stretched candle spacing (e.g. a 75m timeframe with only a
   // handful of bars for the day), candles are spaced at their natural
   // width and right-aligned - newest candle near the right edge, blank
   // chart area on the left - instead of being stretched thin across the
@@ -1102,7 +992,7 @@ function CandleChart(props){
   var PILL_H = 15;
   var pillY = levelLines.map(function(l){ return yFor(l.v); });
   var pillOn = levelLines.map(function(l,i){ return pillY[i]>=padT-6 && pillY[i]<=padT+plotH+6; });
-  // Keep every pill (CMP included) fully below the PREVIEW badge band and above
+  // Keep every pill (CMP included) fully below the top band and above
   // the x-axis; the level line itself still sits on the exact price.
   pillY = pillY.map(function(y){ return Math.max(padT+7, Math.min(padT+plotH-7, y)); });
   (function(){
@@ -1139,7 +1029,7 @@ function CandleChart(props){
   // real-pixel tier used to pick the default count above: body = slot width
   // minus the tier's target gap, so the gap stays a clean 2-2.5px at any
   // density, and a zoom ceiling still stops a lightly-populated pane (e.g.
-  // 1H with only a handful of visible bars) from stretching candles into
+  // 75m with only a handful of visible bars) from stretching candles into
   // giant blocks. At the default window (see slotFor above) the
   // slot is the tier's own natural width instead of plotW/count, so a
   // short series keeps normal-looking candles with blank space on the
@@ -1152,13 +1042,19 @@ function CandleChart(props){
   // stays 1px and full-length, so it reads clearly at every density.
   var barW = Math.max(1.5, Math.min(sizingTier.ceiling, slotW * (sizingTier.body / naturalSlot)));
 
-  // Illustrative volume histogram - lower slice of the same plot area.
-  // Only ever shown on preview-mode panes (already carrying the PREVIEW
-  // disclosure); real daily candles have no volume field and draw none.
+  // Volume histogram - lower slice of the same plot area, scaled to the
+  // largest REAL volume in the visible window. Drawn only when the candles
+  // carry real volume (index candles have none and draw none).
   var volBandH = plotH * 0.12;
   var volBaseY = padT + plotH;
+  var visMaxVol = 0;
+  for(var vv=0; vv<visible.length; vv++){
+    var vVal = visible[vv].volume;
+    if(typeof vVal=="number" && isFinite(vVal) && vVal>visMaxVol) visMaxVol = vVal;
+  }
   function volBarHeight(v){
-    return Math.max(1, (v==null?0:v) * volBandH);
+    if(!(visMaxVol>0) || typeof v!="number" || !isFinite(v)) return 0;
+    return Math.max(1, (v/visMaxVol) * volBandH);
   }
 
   var inPlot = [];
@@ -1194,7 +1090,6 @@ function CandleChart(props){
         <span style={{color:hoveredPattern?hoveredPatternColor:theme.c.text3,fontWeight:700,overflow:"hidden",textOverflow:"ellipsis"}}>
           {hoveredPattern ? displayPatternName(hoveredPattern.name) : tx("ri.no_pattern")}
         </span>
-        {isPreview ? (<span style={{color:SENT_YELLOW,fontWeight:800}}>{previewLabel}</span>) : null}
       </div>
       <div style={{display:"flex",gap:compact?5:8,whiteSpace:"nowrap",overflow:"hidden",color:theme.c.text2}}>
         <span>O <b style={{color:theme.c.text1}}>{fmtNum(hovered.o)}</b></span>
@@ -1254,12 +1149,13 @@ function CandleChart(props){
         })}
         <defs><clipPath id={clipIdRef.current}><rect x={padL} y={0} width={plotW} height={padT+plotH+1}/></clipPath></defs>
         <g clipPath={"url(#"+clipIdRef.current+")"}>
-        {isPreview && (mode=="Candlestick" || mode=="Range Channel") ? visible.map(function(c,i){
+        {visMaxVol>0 && (mode=="Candlestick" || mode=="Range Channel") ? visible.map(function(c,i){
           var x = xFor(i);
           var isUp = c.c>=c.o;
-          var vh = volBarHeight(c.vol);
+          var vh = volBarHeight(c.volume);
+          if(!vh) return null;
           return (
-            <rect key={"v"+i} x={x-barW/2} y={volBaseY-vh} width={barW} height={vh} fill={isUp ? "#16A34A25" : "#DC262625"}/>
+            <rect key={"v"+i} x={x-barW/2} y={volBaseY-vh} width={barW} height={vh} fill={isUp ? theme.c.up : theme.c.down} opacity="0.28"/>
           );
         }) : null}
         {mode=="Candlestick" || mode=="Range Channel" ? visible.map(function(c,i){
@@ -1368,9 +1264,6 @@ function CandleChart(props){
       {!stripMode && !viewIsDefault && !hovered ? (
         <div style={{position:"absolute",left:4,top:3}}>{resetBtn}</div>
       ) : null}
-      {isPreview ? (
-        <div style={{position:"absolute",right:4,top:4,background:SENT_YELLOW+"22",border:"1px solid "+SENT_YELLOW+"66",borderRadius:5,padding:"1px 6px",fontSize:compact?8:9,fontWeight:800,color:SENT_YELLOW}}>{previewLabel}</div>
-      ) : null}
       </div>
   );
   if(!stripMode) return chartEl;
@@ -1391,7 +1284,8 @@ function ChartPane(props){
   var theme = props.theme;
   var T1=theme.c.text1, T2=theme.c.text2, BD=theme.c.border, CARD=theme.c.card;
   var tf = props.tf;
-  var candles = props.candles;
+  var candles = props.candles || [];
+  var status = props.status || (candles.length ? "ok" : "unavailable");
   var pattern = props.pattern;
   var idx = props.idx;
   var cpr = props.cpr;
@@ -1399,12 +1293,7 @@ function ChartPane(props){
   var marketOpen = props.marketOpen;
   var compact = props.compact;
   var onPickTf = props.onPickTf;
-  var tfList = props.tfList || TIMEFRAMES.filter(function(t){ return t.kind=="preview"; });
-  // Option-pane mode: props.optionInfo = { title, strike, ltp, chgPct }.
-  // When present the header shows the strike/LTP identity instead of the
-  // plain timeframe label, and the chart carries a permanent SIM PREMIUM
-  // tag (never PREVIEW/LIVE) since no live option-chain feed exists.
-  var optionInfo = props.optionInfo || null;
+  var tfList = props.tfList || TIMEFRAMES.filter(function(t){ return t.kind=="intraday"; });
   var onPatternClick = props.onPatternClick;
 
   var patternColor = pattern ? (pattern.dir=="bull"?SENT_GREEN:(pattern.dir=="bear"?SENT_RED:SENT_YELLOW)) : T2;
@@ -1412,18 +1301,6 @@ function ChartPane(props){
   return (
     <div style={{background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"3px 6px",display:"flex",flexDirection:"column",gap:2,minWidth:0,minHeight:0,height:"100%",maxHeight:"100%",boxSizing:"border-box",overflow:"hidden"}}>
       <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"nowrap",flexShrink:0,overflow:"hidden"}}>
-        {optionInfo ? (
-          <span style={{fontSize:9,fontWeight:800,color:T1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:compact?108:180}}>
-            {optionInfo.title}{" "}
-            {optionInfo.ltp!=null ? (
-              <span style={{color: optionInfo.chgPct>=0 ? SENT_GREEN : SENT_RED}}>
-                &#8377;{fmtNum(optionInfo.ltp)} ({optionInfo.chgPct>=0?"+":""}{optionInfo.chgPct}%)
-              </span>
-            ) : null}
-          </span>
-        ) : onPickTf ? null : (
-          <span style={{fontSize:10,fontWeight:800,color:T1,background:theme.c.card2,border:"1px solid "+BD,borderRadius:5,padding:"2px 7px"}}>{tf.label}</span>
-        )}
         {onPickTf ? (
           <div style={{display:"flex",gap:3,flexShrink:0}}>
             {tfList.map(function(t){
@@ -1433,12 +1310,12 @@ function ChartPane(props){
               );
             })}
           </div>
-        ) : null}
-        {!optionInfo ? (
-          <span style={{fontSize:9,fontWeight:700,color: marketOpen ? T2 : theme.c.text3,display:"flex",alignItems:"center",gap:3}}>
-            <span>&#9203;</span>{marketOpen ? fmtCountdown(countdownSec) : "Closed"}
-          </span>
-        ) : null}
+        ) : (
+          <span style={{fontSize:10,fontWeight:800,color:T1,background:theme.c.card2,border:"1px solid "+BD,borderRadius:5,padding:"2px 7px"}}>{tf.label}</span>
+        )}
+        <span style={{fontSize:9,fontWeight:700,color: marketOpen ? T2 : theme.c.text3,display:"flex",alignItems:"center",gap:3}}>
+          <span>&#9203;</span>{marketOpen ? fmtCountdown(countdownSec) : "Closed"}
+        </span>
         <span
           onClick={pattern && onPatternClick ? function(){ onPatternClick(pattern.name); } : undefined}
           title={pattern ? tx("ri.tap_info") : undefined}
@@ -1447,19 +1324,29 @@ function ChartPane(props){
         </span>
       </div>
       <div style={{flex:"1 1 auto",minHeight:0,position:"relative"}}>
-        {candles.length>0 ? (
-          <CandleChart theme={theme} candles={candles} mode="Candlestick" dayHigh={optionInfo?null:idx.high} dayLow={optionInfo?null:idx.low} cpr={optionInfo?null:cpr} ltp={optionInfo?(optionInfo.ltp):idx.ltp} isPreview={true} previewLabel={optionInfo?"SIM PREMIUM":"PREVIEW"} compact={compact} fill={true}/>
+        {status=="ok" && candles.length>0 ? (
+          <CandleChart theme={theme} candles={candles} mode="Candlestick" dayHigh={idx.high} dayLow={idx.low} cpr={cpr} ltp={idx.ltp} compact={compact} fill={true}/>
         ) : (
-          <div style={{padding:"20px 8px",textAlign:"center",fontSize:11,color:T2}}>{tx("ri.no_data")}</div>
+          <CandleStatusNote theme={theme} status={status} compact={true}/>
         )}
       </div>
     </div>
   );
 }
 
+// Empty-pane message: nothing is drawn while candles load or when the
+// server has none for this symbol/timeframe.
+function CandleStatusNote(props){
+  var theme = props.theme;
+  var text = props.status=="loading" ? "Loading candles..." : "Data unavailable";
+  return (
+    <div style={{padding: props.compact ? "20px 8px" : "40px 12px",textAlign:"center",fontSize: props.compact ? 11 : 12,color:theme.c.text2}}>{text}</div>
+  );
+}
+
 // ---------------------------------------------------------------------
 // Range Intelligence single-mode UI additions (used ONLY by layoutMode
-// "single" - split/fno are untouched). Every one of these is a pure
+// "single"). Every one of these is a pure
 // presentational component: it takes the already-computed range/cpr/
 // patternSummary props and renders them with the theme's existing color
 // tokens - none of them run any new range/CPR/pattern calculation.
@@ -1494,7 +1381,7 @@ function RangeSnapshot(props){
 }
 
 function PatternSummaryPanel(props){
-  var theme = props.theme, patternSummary = props.patternSummary, isPreview = props.isPreview;
+  var theme = props.theme, patternSummary = props.patternSummary, dataNote = props.dataNote;
   var T1=theme.c.text1, T2=theme.c.text2, T3=theme.c.text3, CARD=theme.c.card, BD=theme.c.border;
   var UP=theme.c.up, DOWN=theme.c.down;
   if(!patternSummary || !patternSummary.totalCandles){
@@ -1513,13 +1400,10 @@ function PatternSummaryPanel(props){
   var signalColor = signalType=="Bullish" ? UP : (signalType=="Bearish" ? DOWN : T2);
   var wm = (current && (current.name=="W Pattern" || current.name=="M Pattern")) ? displayPatternName(current.name) : null;
   var lowData = patternSummary.totalCandles < 5;
-  // Honest data-status wording (spec item 14): a preview/seeded series
-  // must never be labeled as a verified "Today" count - only once a real
-  // historical OHLC provider backs the series does the UI say "Today: X".
-  var countLabel = isPreview ? tx("ri.session_count") : tx("ri.todays_count");
-  var dataStatusLine = isPreview
-    ? tx("ri.preview_counts")
-    : tx("ri.verified_daily");
+  // Counts cover every real candle loaded for this timeframe (several
+  // sessions for intraday), so the label says Count, not Today.
+  var countLabel = tx("ri.col.count");
+  var dataStatusLine = dataNote || "";
 
   function kv(label, value, color){
     return (
@@ -1539,7 +1423,7 @@ function PatternSummaryPanel(props){
         {kv(tx("ri.last_detected"), lastDetected)}
         {kv(tx("ri.signal_type"), tx("ri.bias."+signalType, signalType), signalColor)}
       </div>
-      <div style={{fontSize:9,color:isPreview?(theme.c.gold||T3):T3,fontWeight:isPreview?700:400}}>{dataStatusLine}</div>
+      {dataStatusLine ? (<div style={{fontSize:9,color:T3}}>{dataStatusLine}</div>) : null}
       <div style={{fontSize:10,color:T3,borderTop:"1px solid "+BD,paddingTop:6}}>
         {tx("ri.wm_status")} {wm ? wm : tx("ri.no_wm")}
       </div>
@@ -1616,18 +1500,18 @@ function RangePositionDetail(props){
 
 // ---------------------------------------------------------------------
 // CandleConfirmationCard - additional confirmation layer shown below
-// Support/Resistance/Range Position. Reads `pattern` exactly as produced
+// Support/Resistance/Range Position. Reads "pattern" exactly as produced
 // by detectPattern()/candlePatterns.js for the LAST CLOSED candle of the
 // currently selected single-view timeframe (patternByTf[tfKey] in the
 // main component below) - this component does not detect, recompute, or
 // guess a pattern of its own, and never upgrades a null/no-match result
 // into a fabricated signal. dir ("bull"/"bear"/"neutral") comes straight
 // from the detector's own output, same as every other pattern-color spot
-// in this file (pillColor, singlePatternColor, PatternSummaryPanel's
+// in this file (pillColor, PatternSummaryPanel's
 // signalColor) - this never reclassifies bull/bear/neutral itself.
 // ---------------------------------------------------------------------
 function CandleConfirmationCard(props){
-  var theme = props.theme, pattern = props.pattern, tfLabel = props.tfLabel, isPreview = props.isPreview;
+  var theme = props.theme, pattern = props.pattern, tfLabel = props.tfLabel;
   var CARD = theme.c.card, BD = theme.c.border, T1 = theme.c.text1, T2 = theme.c.text2, T3 = theme.c.text3;
   var dir = pattern ? pattern.dir : null;
   var dotColor = dir=="bull" ? SENT_GREEN : (dir=="bear" ? SENT_RED : T2);
@@ -1644,9 +1528,6 @@ function CandleConfirmationCard(props){
       </div>
       <div style={{fontSize:10,color:T3,fontWeight:700,marginTop:3}}>{statusText}</div>
       <div style={{fontSize:10,color:T1,lineHeight:1.4,marginTop:4}}>{explanation}</div>
-      {isPreview ? (
-        <div style={{fontSize:9,color:theme.c.gold||T3,fontWeight:700,marginTop:6,paddingTop:6,borderTop:"1px solid "+BD}}>{tx("ri.cc_preview")}</div>
-      ) : null}
     </div>
   );
 }
@@ -1682,7 +1563,7 @@ function RangeHelpBox(props){
 // ---------------------------------------------------------------------
 function SingleModeView(props){
   var theme = props.theme, idx = props.idx, range = props.range, cpr = props.cpr;
-  var singleCandles = props.singleCandles, chartMode = props.chartMode, isPreview = props.isPreview;
+  var singleCandles = props.singleCandles, chartMode = props.chartMode, candleStatus = props.candleStatus, dataNote = props.dataNote;
   var patternSummary = props.patternSummary;
   var singlePattern = props.singlePattern, singleTfLabel = props.singleTfLabel;
   var isMobileWidth = props.isMobileWidth;
@@ -1727,10 +1608,10 @@ function SingleModeView(props){
             this 220-300px band regardless of phone height. Desktop keeps
             its original sizing unchanged. */}
         <div style={{height: isMobileWidth ? "clamp(250px, calc(34vh + 30px), 330px)" : "clamp(360px, 60vh, 640px)",background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"6px 8px",boxSizing:"border-box",display:"flex",flexDirection:"column"}}>
-          {singleCandles.length>0 ? (
-            <CandleChart theme={theme} candles={singleCandles} mode={chartMode} dayHigh={idx.high} dayLow={idx.low} cpr={cpr} ltp={idx.ltp} isPreview={isPreview} compact={isMobileWidth} fill={true} readout="strip"/>
+          {candleStatus=="ok" && singleCandles.length>0 ? (
+            <CandleChart theme={theme} candles={singleCandles} mode={chartMode} dayHigh={idx.high} dayLow={idx.low} cpr={cpr} ltp={idx.ltp} compact={isMobileWidth} fill={true} readout="strip"/>
           ) : (
-            <div style={{padding:"40px 12px",textAlign:"center",fontSize:12,color:T2}}>{tx("ri.no_candles")}</div>
+            <CandleStatusNote theme={theme} status={candleStatus}/>
           )}
         </div>
         {range && cpr ? (
@@ -1772,13 +1653,13 @@ function SingleModeView(props){
         ) : null}
       </div>
       <div style={{gridArea:"panel"}}>
-        <PatternSummaryPanel theme={theme} patternSummary={patternSummary} isPreview={isPreview}/>
+        <PatternSummaryPanel theme={theme} patternSummary={patternSummary} dataNote={dataNote}/>
       </div>
       <div style={{gridArea:"detail"}}>
         <RangePositionDetail theme={theme} range={range} cpr={cpr}/>
       </div>
       <div style={{gridArea:"confirm"}}>
-        <CandleConfirmationCard theme={theme} pattern={singlePattern} tfLabel={singleTfLabel} isPreview={isPreview}/>
+        <CandleConfirmationCard theme={theme} pattern={singlePattern} tfLabel={singleTfLabel}/>
       </div>
       <div style={{gridArea:"help"}}>
         <RangeHelpBox theme={theme} open={helpOpen} onToggle={function(){ setHelpOpen(!helpOpen); }}/>
@@ -1799,16 +1680,16 @@ export default function RangeIntelligence(props){
 
   var mm = props.mm || {};
   var indices = (mm.data && mm.data.indices) || {};
-  var indexHistory = (mm.data && mm.data.indexHistory) || {};
 
   var [selected, setSelected] = useState({ key:"NIFTY", kind:"index" });
-  var [layoutMode, setLayoutMode] = useState("single"); // "single" | "split" | "fno"
+  // "single" | "split". Kept in memory only (never persisted), and any other
+  // value reads as "single", so the screen can never land in a removed mode.
+  var [layoutModeRaw, setLayoutMode] = useState("single");
+  var layoutMode = layoutModeRaw=="split" ? "split" : "single";
   var [tfKey, setTfKey] = useState("5m");
   var [chartMode, setChartMode] = useState("Candlestick");
   var [mobileTopTf, setMobileTopTf] = useState("5m");
   var [mobileBottomTf, setMobileBottomTf] = useState("15m");
-  var [barVersions, setBarVersions] = useState({ "5m":0, "10m":0, "15m":0, "1h":0 });
-  var [fnoTfByPane, setFnoTfByPane] = useState({ spot:"5m", ce:"5m", pe:"5m", itmCe:"5m" });
   var [nowTick, setNowTick] = useState(function(){ return getIST(); });
   // Name of the pattern whose educational popup is currently open, or null.
   // Purely a UI-display concern - carries no trading action.
@@ -1838,155 +1719,95 @@ export default function RangeIntelligence(props){
     return function(){ clearInterval(t); };
   }, []);
 
-  var idx = isIndex ? indices[selected.key] : null;
-  var equityMeta = !isIndex ? findEquity(selected.key) : null;
+  // Real candles for exactly the timeframes on screen (plus 1D for a stock,
+  // whose latest daily candle backs up a quote without day high/low).
+  var neededTfs = layoutMode=="split"
+    ? (isMobileWidth ? [mobileTopTf, mobileBottomTf] : SPLIT_TF_KEYS.slice())
+    : [tfKey];
+  if(!isIndex && neededTfs.indexOf("1D")<0) neededTfs.push("1D");
+  var candleSets = useRangeCandles(selected.key, neededTfs);
+
+  var equityQ = useQuotes(!isIndex ? [selected.key] : []);
+  var equityQuote = !isIndex ? equityQ.quotes[selected.key] : null;
+  var equityDaily = !isIndex && candleSets["1D"] ? candleSets["1D"].candles : null;
+  var equityIdx = useMemo(function(){
+    return isIndex ? null : equitySession(equityQuote, equityDaily);
+    // eslint-disable-next-line
+  }, [isIndex, equityQuote, equityDaily]);
+  var idx = isIndex ? indices[selected.key] : equityIdx;
+  var hasSession = !!(idx && idx.ltp!=null);
   var session = sessionInfo(nowTick);
-  // Continuous minute-in-session bucket, used to seed fast (1m/3m) preview
-  // series on a clean per-minute rollover - same approach already used by
-  // the F&O spot series below, reused here for the single-view's compact
-  // 1m/3m timeframe buttons instead of inventing a second rollover scheme.
-  var minuteBucket = Math.floor(session.elapsedMin);
   var range = computeRange(idx);
   var cpr = computeCPR(idx);
   var instLabel = isIndex ? (INSTRUMENTS.filter(function(i){ return i.key==selected.key; })[0]||{}).label : selected.key;
 
-  var searchResults = searchSymbols(searchQuery, 8);
+  var stockSearch = useStockSearch(searchQuery, 12);
+  var searchResults = toSearchItems(searchQuery, stockSearch.hits, 8);
   function pickSymbol(item){
     setSelected({ key:item.key, kind:item.kind });
     setSearchQuery("");
     setSearchOpen(false);
   }
 
-  // Bar index (per timeframe) at the current tick - used both to roll the
-  // preview candle over at 00:00 and to compute each pane's countdown.
-  function barIndexFor(tfObj){
-    return Math.floor(session.elapsedMin / tfObj.minutes);
-  }
+  // Seconds until the current candle of a timeframe closes (09:15 IST
+  // anchored, the same buckets the candle API uses).
   function countdownFor(tfObj){
     if(!session.isOpen) return null;
-    var bi = barIndexFor(tfObj);
+    var bi = Math.floor(session.elapsedMin / tfObj.minutes);
     var nextCloseMin = (bi+1) * tfObj.minutes;
     return Math.max(0, Math.round((nextCloseMin - session.elapsedMin) * 60));
   }
 
-  var prevBarIndexRef = useRef({});
-  useEffect(function(){
-    var changed = null;
-    SPLIT_TF_KEYS.forEach(function(k){
-      var tfObj = tfByKey(k);
-      var bi = barIndexFor(tfObj);
-      if(prevBarIndexRef.current[k]!=null && prevBarIndexRef.current[k]!=bi){
-        changed = changed || {};
-        changed[k] = true;
-      }
-      prevBarIndexRef.current[k] = bi;
-    });
-    if(changed){
-      setBarVersions(function(prev){
-        var next = { "5m":prev["5m"], "10m":prev["10m"], "15m":prev["15m"], "1h":prev["1h"] };
-        Object.keys(changed).forEach(function(k){ next[k] = (prev[k]||0) + 1; });
-        return next;
-      });
-    }
-    // eslint-disable-next-line
-  }, [nowTick]);
+  function candlesFor(k){
+    var set = candleSets[k];
+    return set && set.state=="ok" ? set.candles : NO_CANDLES;
+  }
+  function statusFor(k){
+    var set = candleSets[k];
+    return set ? set.state : "loading";
+  }
 
-  // Candles for every preview timeframe, precomputed once per tick-driven
-  // rollover / instrument change, reused by both single view and split
-  // view so there is only one source of truth per timeframe.
-  var candlesByTf = useMemo(function(){
-    var out = {};
-    if(!idx || idx.ltp==null) return out;
-    SPLIT_TF_KEYS.forEach(function(k){
-      var tfObj = tfByKey(k);
-      var count = Math.max(6, Math.min(100, Math.round(session.totalMin / tfObj.minutes) || 70));
-      var seedBase = (selected.key.length*13) + (k.length*7) + (barVersions[k]||0)*101 + Math.round((idx.prevClose||idx.ltp||1)*10);
-      out[k] = generatePreviewCandles({ open:idx.open, prevClose:idx.prevClose, ltp:idx.ltp, high:idx.high, low:idx.low }, count, seedBase, tfObj.minutes);
-    });
-    // Fast scalper-style granularities (1m/3m) for the chart-first single
-    // view's compact timeframe row - same generatePreviewCandles() call,
-    // same real open/prevClose/ltp/high/low anchor, just seeded on a clean
-    // minute-bucket rollover (same technique as the F&O spot series below)
-    // instead of the bar-version-on-rollover tracking used for 5m/10m/15m/1h.
-    ["1m","3m"].forEach(function(k){
-      var tfObj = tfByKey(k);
-      var count = Math.max(6, Math.min(150, Math.round(session.totalMin / tfObj.minutes) || 70));
-      var seedBase = (selected.key.length*13) + (k.length*7) + Math.floor(minuteBucket/tfObj.minutes)*101 + Math.round((idx.prevClose||idx.ltp||1)*10);
-      out[k] = generatePreviewCandles({ open:idx.open, prevClose:idx.prevClose, ltp:idx.ltp, high:idx.high, low:idx.low }, count, seedBase, tfObj.minutes);
-    });
-    out["1D"] = buildDailyCandles(indexHistory[selected.key]);
-    return out;
-    // eslint-disable-next-line
-  }, [idx, selected.key, barVersions, indexHistory, minuteBucket]);
-
+  // Pattern of the last CLOSED candle per timeframe: while the market is
+  // open the newest candle is still forming, so it is left out.
   var patternByTf = useMemo(function(){
     var out = {};
-    Object.keys(candlesByTf).forEach(function(k){
-      var arr = candlesByTf[k] || [];
-      var closed = k!="1D" && arr.length>1 ? arr.slice(0,-1) : arr;
+    neededTfs.forEach(function(k){
+      var arr = candlesFor(k);
+      var closed = session.isOpen && arr.length>1 ? arr.slice(0,-1) : arr;
       out[k] = detectPattern(closed);
     });
     return out;
-  }, [candlesByTf]);
+    // eslint-disable-next-line
+  }, [candleSets, session.isOpen]);
 
   var singleTf = tfByKey(tfKey);
-  var singleCandles = candlesByTf[tfKey] || [];
+  var singleCandles = candlesFor(tfKey);
+  var singleStatus = statusFor(tfKey);
   var singlePattern = patternByTf[tfKey];
-  var singlePatternColor = singlePattern ? (singlePattern.dir=="bull"?SENT_GREEN:(singlePattern.dir=="bear"?SENT_RED:SENT_YELLOW)) : T2;
   // Single source of truth for everything pattern-related in the single-
   // mode UI (Pattern Summary Panel, counts table, W/M status row) - built
   // directly on summarizePatterns(singleCandles) from candlePatterns.js,
   // nothing here recomputes a pattern independently.
   var patternSummary = useMemo(function(){ return summarizePatterns(singleCandles); }, [singleCandles]);
 
-  // F&O Option Scalper data - real spot path per pane's chosen scalper
-  // timeframe, plus a CALCULATED strike ladder and a disclosed SIMULATED
-  // premium series per option pane (see generateOptionPremiumCandles above).
-  // Recomputes once per simulated minute (minuteBucket, declared above) so
-  // bars roll over without regenerating on every 1-second clock tick.
-  function optionSummary(arr){
-    if(!arr || !arr.length) return { ltp:null, chgPct:null };
-    var last = arr[arr.length-1], first = arr[0];
-    var chg = first.o>0 ? ((last.c-first.o)/first.o)*100 : 0;
-    return { ltp:last.c, chgPct: Math.round(chg*10)/10 };
+  function sourceName(k){
+    var set = candleSets[k];
+    if(!set || !set.source) return null;
+    return set.source=="dhan" ? "Dhan" : (set.source=="yahoo" ? "Yahoo backup feed" : set.source);
   }
-  var fnoData = useMemo(function(){
-    if(layoutMode!="fno" || !idx || idx.ltp==null) return null;
-    var ladder = buildStrikeLadder(selected.key, idx.ltp);
-    function spotSeries(tfk){
-      var tfObj = fnoTfByKey(tfk);
-      var count = Math.max(6, Math.min(150, Math.round(session.totalMin / tfObj.minutes) || 70));
-      var seedBase = (selected.key.length*13) + (tfObj.key.length*7) + Math.floor(minuteBucket/tfObj.minutes)*101 + Math.round((idx.prevClose||idx.ltp||1)*10);
-      return { tfObj:tfObj, candles: generatePreviewCandles({ open:idx.open, prevClose:idx.prevClose, ltp:idx.ltp, high:idx.high, low:idx.low }, count, seedBase, tfObj.minutes) };
-    }
-    var spotS = spotSeries(fnoTfByPane.spot);
-    var ceS = spotSeries(fnoTfByPane.ce);
-    var peS = spotSeries(fnoTfByPane.pe);
-    var itmS = spotSeries(fnoTfByPane.itmCe);
-    var ceCandles = generateOptionPremiumCandles(ceS.candles, ladder.ceStrike, "CE", idx, 71 + Math.floor(minuteBucket/ceS.tfObj.minutes));
-    var peCandles = generateOptionPremiumCandles(peS.candles, ladder.peStrike, "PE", idx, 137 + Math.floor(minuteBucket/peS.tfObj.minutes));
-    var itmCandles = generateOptionPremiumCandles(itmS.candles, ladder.itmCeStrike, "CE", idx, 211 + Math.floor(minuteBucket/itmS.tfObj.minutes));
-    return {
-      ladder: ladder,
-      spot: { tfObj:spotS.tfObj, candles:spotS.candles, pattern: detectPattern(spotS.candles.slice(0,-1)) },
-      ce: { tfObj:ceS.tfObj, strike:ladder.ceStrike, candles:ceCandles, pattern: detectPattern(ceCandles.slice(0,-1)), summary: optionSummary(ceCandles) },
-      pe: { tfObj:peS.tfObj, strike:ladder.peStrike, candles:peCandles, pattern: detectPattern(peCandles.slice(0,-1)), summary: optionSummary(peCandles) },
-      itmCe: { tfObj:itmS.tfObj, strike:ladder.itmCeStrike, candles:itmCandles, pattern: detectPattern(itmCandles.slice(0,-1)), summary: optionSummary(itmCandles) }
-    };
-    // eslint-disable-next-line
-  }, [layoutMode, idx, selected.key, fnoTfByPane, minuteBucket]);
+  var singleSource = sourceName(tfKey);
+  var dataNote = singleCandles.length
+    ? ("Counts over the " + singleCandles.length + " real " + singleTf.label + " candles loaded" + (singleSource ? " (" + singleSource + ")." : "."))
+    : "";
 
-  // Info-tooltip text - one shared source of the disclosure, shown via a
-  // tiny (i) toggle in the ribbon instead of a permanent multi-line box.
-  var infoText = !isIndex
-    ? tx("ri.info.static")
-    : layoutMode=="fno"
-      ? tx("ri.info.fno",{inst:instLabel})
-      : layoutMode=="split"
-      ? tx("ri.info.split")
-      : singleTf.kind=="preview"
-        ? tx("ri.info.single_preview",{tf:singleTf.label})
-        : tx("ri.info.daily",{n:singleCandles.length+1});
+  // Info-tooltip text - one shared description of where the numbers come
+  // from, shown via a tiny (i) toggle in the ribbon.
+  var quoteSource = isIndex ? "the live index feed" : "the shared quote feed";
+  var infoText = layoutMode=="split"
+    ? ("Real " + (isMobileWidth ? (mobileTopTf + " / " + mobileBottomTf) : "5m / 10m / 15m / 75m") + " candles for " + instLabel + " from Dhan (Yahoo as the server backup), refreshed every 20 s while NSE is open. CMP, day high/low and CPR come from " + quoteSource + ".")
+    : singleTf.kind=="daily"
+      ? ("Real daily OHLC candles for " + instLabel + (singleSource ? " from " + singleSource : "") + ". CMP, day high/low and CPR come from " + quoteSource + ".")
+      : ("Real " + singleTf.label + " candles for " + instLabel + (singleSource ? " from " + singleSource : "") + ", refreshed every 20 s while NSE is open. CMP, day high/low and CPR come from " + quoteSource + ".");
 
   return (
     <div style={{background:BG,height: reserveBottomNav ? "calc(100vh - 56px)" : "100vh",maxHeight: reserveBottomNav ? "calc(100vh - 56px)" : "100vh",overflow: layoutMode=="single" ? "auto" : "hidden",fontFamily:"Inter,Arial,sans-serif",display:"flex",flexDirection:"column",boxSizing:"border-box",padding:0,paddingBottom: reserveBottomNav ? "env(safe-area-inset-bottom)" : 0}}>
@@ -2024,11 +1845,11 @@ export default function RangeIntelligence(props){
                       <span style={{fontSize:11,fontWeight:700,color:T1}}>{item.label}</span>
                       <span style={{fontSize:9,color:T3,marginLeft:5}}>{item.sub}</span>
                     </div>
-                    <span style={{fontSize:8,fontWeight:800,color: item.kind=="index" ? UP : theme.c.gold,background:(item.kind=="index"?UP:theme.c.gold)+"18",borderRadius:4,padding:"1px 5px"}}>{item.kind=="index" ? tx("ri.live") : tx("ri.demo")}</span>
+                    <span style={{fontSize:8,fontWeight:800,color: item.kind=="index" ? UP : theme.c.gold,background:(item.kind=="index"?UP:theme.c.gold)+"18",borderRadius:4,padding:"1px 5px"}}>{item.kind=="index" ? tx("ri.live") : "NSE"}</span>
                   </div>
                 );
               }) : (
-                <div style={{padding:"9px",fontSize:10,color:T3,textAlign:"center"}}>No symbol matches "{searchQuery}".</div>
+                <div style={{padding:"9px",fontSize:10,color:T3,textAlign:"center"}}>{!stockSearch.ready && !stockSearch.failed ? "Loading NSE stock list..." : (stockSearch.failed ? "Stock list unavailable right now." : "No symbol matches \"" + searchQuery + "\".")}</div>
               )}
             </div>
           ) : null}
@@ -2046,15 +1867,14 @@ export default function RangeIntelligence(props){
 
         <div style={{width:1,alignSelf:"stretch",background:BD,flexShrink:0}}/>
 
-        {isIndex && idx && idx.ltp!=null ? (
+        {hasSession ? (
           <div style={{display:"flex",gap:3,flexShrink:0}}>
             <button onClick={function(){ setLayoutMode("single"); }} style={{background:layoutMode=="single"?BLUE:theme.c.card2,color:layoutMode=="single"?"#fff":T2,border:"1px solid "+(layoutMode=="single"?BLUE:BD),borderRadius:5,padding:"4px 8px",fontSize:9,fontWeight:800,cursor:"pointer"}}>{tx("ri.single")}</button>
             <button onClick={function(){ setLayoutMode("split"); }} style={{background:layoutMode=="split"?BLUE:theme.c.card2,color:layoutMode=="split"?"#fff":T2,border:"1px solid "+(layoutMode=="split"?BLUE:BD),borderRadius:5,padding:"4px 8px",fontSize:9,fontWeight:800,cursor:"pointer"}}>Multi-TF</button>
-            <button onClick={function(){ setLayoutMode("fno"); }} style={{background:layoutMode=="fno"?BLUE:theme.c.card2,color:layoutMode=="fno"?"#fff":T2,border:"1px solid "+(layoutMode=="fno"?BLUE:BD),borderRadius:5,padding:"4px 8px",fontSize:9,fontWeight:800,cursor:"pointer"}}>F&amp;O Scalper</button>
           </div>
         ) : null}
 
-        {isIndex && idx && idx.ltp!=null && layoutMode=="single" ? (
+        {hasSession && layoutMode=="single" ? (
           <div style={{display:"flex",gap:3,flexShrink:0}}>
             {SINGLE_TF_KEYS.map(function(k){
               var t = tfByKey(k);
@@ -2065,14 +1885,11 @@ export default function RangeIntelligence(props){
             })}
           </div>
         ) : null}
-        {isIndex && idx && idx.ltp!=null && layoutMode=="split" ? (
-          <div style={{fontSize:9,color:T3,flexShrink:0}}>5m&middot;10m&middot;15m&middot;1H</div>
-        ) : null}
-        {isIndex && idx && idx.ltp!=null && layoutMode=="fno" ? (
-          <div style={{fontSize:9,color:T3,flexShrink:0}}>Spot&middot;CE&middot;PE&middot;ITM CE</div>
+        {hasSession && layoutMode=="split" && !isMobileWidth ? (
+          <div style={{fontSize:9,color:T3,flexShrink:0}}>5m&middot;10m&middot;15m&middot;75m</div>
         ) : null}
 
-        {isIndex && idx && idx.ltp!=null && layoutMode=="single" ? (
+        {hasSession && layoutMode=="single" ? (
           <div style={{display:"flex",gap:3,flexShrink:0}}>
             {CHART_MODES.map(function(m){
               var active = m==chartMode;
@@ -2085,13 +1902,13 @@ export default function RangeIntelligence(props){
 
         <div style={{flex:1}}/>
 
-        <span style={{flexShrink:0,fontSize:9,fontWeight:800,color: isIndex ? (session.isOpen?UP:T3) : theme.c.gold,display:"flex",alignItems:"center",gap:4}}>
-          <span style={{width:6,height:6,borderRadius:"50%",background: isIndex ? (session.isOpen?UP:T3) : theme.c.gold}}/>
-          {isIndex ? (session.isOpen?tx("ri.live"):tx("ri.closed")) : tx("ri.demo")}
+        <span style={{flexShrink:0,fontSize:9,fontWeight:800,color: isIndex ? (session.isOpen?UP:T3) : T3,display:"flex",alignItems:"center",gap:4}}>
+          <span style={{width:6,height:6,borderRadius:"50%",background: isIndex ? (session.isOpen?UP:T3) : T3}}/>
+          {isIndex ? (session.isOpen?tx("ri.live"):tx("ri.closed")) : badgeText(equityQuote)}
         </span>
 
         <div style={{position:"relative",flexShrink:0}}>
-          <button onClick={function(){ setInfoOpen(!infoOpen); }} style={{flexShrink:0,background:"transparent",border:"1px solid "+BD,color:T3,fontSize:9,fontWeight:800,borderRadius:5,padding:"2px 7px",cursor:"pointer"}}>&#9432; {layoutMode=="fno" ? tx("ri.sim") : (layoutMode=="split" || (idx && idx.ltp!=null && singleTf.kind=="preview") || !isIndex ? tx("ri.preview") : tx("ri.info_btn"))}</button>
+          <button onClick={function(){ setInfoOpen(!infoOpen); }} style={{flexShrink:0,background:"transparent",border:"1px solid "+BD,color:T3,fontSize:9,fontWeight:800,borderRadius:5,padding:"2px 7px",cursor:"pointer"}}>&#9432; {tx("ri.info_btn")}</button>
           {infoOpen ? (
             <div style={{position:"absolute",top:28,right:0,width:260,background:CARD,border:"1px solid "+BD,borderRadius:8,boxShadow:"0 8px 24px rgba(0,0,0,0.3)",zIndex:60,padding:"8px 10px",fontSize:10,color:T1,lineHeight:1.5}}>
               {infoText}
@@ -2106,50 +1923,28 @@ export default function RangeIntelligence(props){
       {/* ================= CONTENT: fills all remaining viewport height
           (the elastic flex area between the capped top ribbon and the
           fixed-height docked bottom bar). ==== */}
-      <div style={{flex:"1 1 0",minHeight:0,display:"flex",flexDirection:"column",padding: isIndex && idx && idx.ltp!=null ? (layoutMode=="split" || layoutMode=="fno" ? "4px 8px" : "6px 10px") : "10px 12px",boxSizing:"border-box",overflow: layoutMode=="single" ? "visible" : (isIndex && idx && idx.ltp!=null ? "hidden" : "auto")}}>
-        {!isIndex ? (
-          <div>
-            <div style={{background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"12px 14px",marginBottom:8}}>
-              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}>
-                <div style={{fontSize:14,fontWeight:800,color:T1}}>{instLabel}{equityMeta && equityMeta.name ? " - "+equityMeta.name : ""}</div>
-                <ProvenanceBadge type="demo" size="sm"/>
-              </div>
-              {equityMeta ? (
-                <div style={{fontSize:20,fontWeight:900,color:equityMeta.up?UP:DOWN,marginBottom:4}}>
-                  {fmtNum(equityMeta.ltp)} <span style={{fontSize:12,fontWeight:700}}>{equityMeta.up?"+":"-"}{equityMeta.chgPct}%</span>
-                </div>
-              ) : null}
-              <div style={{fontSize:10,color:T3,lineHeight:1.5}}>This is a static reference price, not a live tick. Only NIFTY 50, BANK NIFTY, SENSEX and FINNIFTY are wired to a real live feed right now.</div>
-            </div>
-            <div style={{background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"16px 14px",textAlign:"center"}}>
-              <div style={{marginBottom:8}}><ProvenanceBadge type="unavailable" size="md"/></div>
-              <div style={{fontSize:12,color:T2,lineHeight:1.6}}>
-                Candlestick charting, Support/Resistance and CPR need real session open/high/low/prevClose for {instLabel}. No verified per-stock intraday or EOD data provider is connected yet - this analytics engine only fabricates nothing, so nothing renders here rather than guessing.<br/>
-                Switch to NIFTY 50, BANK NIFTY, SENSEX or FINNIFTY above for the full live split-view charting engine.
-              </div>
-            </div>
-          </div>
-        ) : !idx || idx.ltp==null ? (
+      <div style={{flex:"1 1 0",minHeight:0,display:"flex",flexDirection:"column",padding: hasSession ? (layoutMode=="split" ? "4px 8px" : "6px 10px") : "10px 12px",boxSizing:"border-box",overflow: layoutMode=="single" ? "visible" : (hasSession ? "hidden" : "auto")}}>
+        {!hasSession ? (
           <div style={{background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"20px 12px",textAlign:"center",color:T2,fontSize:12}}>
-            {tx("ri.no_verified",{inst:instLabel})}
+            {!isIndex && (statusFor("1D")=="loading" || !equityQuote) ? ("Loading " + instLabel + "...") : tx("ri.no_verified",{inst:instLabel})}
           </div>
         ) : layoutMode=="single" ? (
-          <SingleModeView theme={theme} idx={idx} range={range} cpr={cpr} singleCandles={singleCandles} chartMode={chartMode} isPreview={singleTf.kind=="preview"} patternSummary={patternSummary} singlePattern={singlePattern} singleTfLabel={singleTf.label} isMobileWidth={isMobileWidth} helpOpen={helpOpen} setHelpOpen={setHelpOpen}/>
+          <SingleModeView theme={theme} idx={idx} range={range} cpr={cpr} singleCandles={singleCandles} candleStatus={singleStatus} dataNote={dataNote} chartMode={chartMode} patternSummary={patternSummary} singlePattern={singlePattern} singleTfLabel={singleTf.label} isMobileWidth={isMobileWidth} helpOpen={helpOpen} setHelpOpen={setHelpOpen}/>
         ) : (
           <div style={{flex:"1 1 0",minHeight:0,overflow:"hidden",display:"flex",flexDirection:"column"}}>
 
             {/* Chart region - takes ALL remaining height. */}
-            <div style={{flex:"1 1 0",minHeight:0,overflow:"hidden",marginBottom: layoutMode=="split" || layoutMode=="fno" ? 4 : 6}}>
+            <div style={{flex:"1 1 0",minHeight:0,overflow:"hidden",marginBottom:4}}>
               {layoutMode=="split" ? (
                 isMobileWidth ? (
                   /* B. Mobile: Angel One stacked 2-split view - each pane
                       gets an equal share of all remaining height. */
                   <div style={{height:"100%",minHeight:0,overflow:"hidden",display:"flex",flexDirection:"column",gap:4}}>
                     <div style={{flex:"1 1 0",minHeight:0,display:"flex",flexDirection:"column"}}>
-                      <ChartPane theme={theme} tf={tfByKey(mobileTopTf)} candles={candlesByTf[mobileTopTf]||[]} pattern={patternByTf[mobileTopTf]} idx={idx} cpr={cpr} countdownSec={countdownFor(tfByKey(mobileTopTf))} marketOpen={session.isOpen} compact={true} onPickTf={setMobileTopTf} onPatternClick={setPatternModal}/>
+                      <ChartPane theme={theme} tf={tfByKey(mobileTopTf)} candles={candlesFor(mobileTopTf)} status={statusFor(mobileTopTf)} pattern={patternByTf[mobileTopTf]} idx={idx} cpr={cpr} countdownSec={countdownFor(tfByKey(mobileTopTf))} marketOpen={session.isOpen} compact={true} onPickTf={setMobileTopTf} onPatternClick={setPatternModal}/>
                     </div>
                     <div style={{flex:"1 1 0",minHeight:0,display:"flex",flexDirection:"column"}}>
-                      <ChartPane theme={theme} tf={tfByKey(mobileBottomTf)} candles={candlesByTf[mobileBottomTf]||[]} pattern={patternByTf[mobileBottomTf]} idx={idx} cpr={cpr} countdownSec={countdownFor(tfByKey(mobileBottomTf))} marketOpen={session.isOpen} compact={true} onPickTf={setMobileBottomTf} onPatternClick={setPatternModal}/>
+                      <ChartPane theme={theme} tf={tfByKey(mobileBottomTf)} candles={candlesFor(mobileBottomTf)} status={statusFor(mobileBottomTf)} pattern={patternByTf[mobileBottomTf]} idx={idx} cpr={cpr} countdownSec={countdownFor(tfByKey(mobileBottomTf))} marketOpen={session.isOpen} compact={true} onPickTf={setMobileBottomTf} onPatternClick={setPatternModal}/>
                     </div>
                   </div>
                 ) : (
@@ -2161,54 +1956,16 @@ export default function RangeIntelligence(props){
                     {SPLIT_TF_KEYS.map(function(k){
                       var tfObj = tfByKey(k);
                       return (
-                        <ChartPane key={k} theme={theme} tf={tfObj} candles={candlesByTf[k]||[]} pattern={patternByTf[k]} idx={idx} cpr={cpr} countdownSec={countdownFor(tfObj)} marketOpen={session.isOpen} compact={true} onPatternClick={setPatternModal}/>
+                        <ChartPane key={k} theme={theme} tf={tfObj} candles={candlesFor(k)} status={statusFor(k)} pattern={patternByTf[k]} idx={idx} cpr={cpr} countdownSec={countdownFor(tfObj)} marketOpen={session.isOpen} compact={true} onPatternClick={setPatternModal}/>
                       );
                     })}
                   </div>
                 )
-              ) : layoutMode=="fno" ? (
-                !fnoData ? (
-                  <div style={{padding:"40px 12px",textAlign:"center",fontSize:12,color:T2}}>Loading F&amp;O Scalper panes...</div>
-                ) : isMobileWidth ? (
-                  /* Mobile: all 4 panes stacked, scrollable within this one
-                      inner region - the outer page itself never scrolls. */
-                  <div style={{height:"100%",minHeight:0,overflowY:"auto",display:"flex",flexDirection:"column",gap:4}}>
-                    <div style={{minHeight:150,flexShrink:0}}>
-                      <ChartPane theme={theme} tf={fnoData.spot.tfObj} tfList={FNO_TIMEFRAMES} candles={fnoData.spot.candles} pattern={fnoData.spot.pattern} idx={idx} cpr={cpr} marketOpen={session.isOpen} compact={true} onPickTf={function(k){ setFnoTfByPane(function(p){ return { spot:k, ce:p.ce, pe:p.pe, itmCe:p.itmCe }; }); }} onPatternClick={setPatternModal}/>
-                    </div>
-                    <div style={{minHeight:150,flexShrink:0}}>
-                      <ChartPane theme={theme} tf={fnoData.ce.tfObj} tfList={FNO_TIMEFRAMES} candles={fnoData.ce.candles} pattern={fnoData.ce.pattern} idx={idx} compact={true} optionInfo={{ title:selected.key+" "+fmtNum(fnoData.ce.strike)+" CE", ltp:fnoData.ce.summary.ltp, chgPct:fnoData.ce.summary.chgPct }} onPickTf={function(k){ setFnoTfByPane(function(p){ return { spot:p.spot, ce:k, pe:p.pe, itmCe:p.itmCe }; }); }} onPatternClick={setPatternModal}/>
-                    </div>
-                    <div style={{minHeight:150,flexShrink:0}}>
-                      <ChartPane theme={theme} tf={fnoData.pe.tfObj} tfList={FNO_TIMEFRAMES} candles={fnoData.pe.candles} pattern={fnoData.pe.pattern} idx={idx} compact={true} optionInfo={{ title:selected.key+" "+fmtNum(fnoData.pe.strike)+" PE", ltp:fnoData.pe.summary.ltp, chgPct:fnoData.pe.summary.chgPct }} onPickTf={function(k){ setFnoTfByPane(function(p){ return { spot:p.spot, ce:p.ce, pe:k, itmCe:p.itmCe }; }); }} onPatternClick={setPatternModal}/>
-                    </div>
-                    <div style={{minHeight:150,flexShrink:0}}>
-                      <ChartPane theme={theme} tf={fnoData.itmCe.tfObj} tfList={FNO_TIMEFRAMES} candles={fnoData.itmCe.candles} pattern={fnoData.itmCe.pattern} idx={idx} compact={true} optionInfo={{ title:selected.key+" "+fmtNum(fnoData.itmCe.strike)+" CE (ITM)", ltp:fnoData.itmCe.summary.ltp, chgPct:fnoData.itmCe.summary.chgPct }} onPickTf={function(k){ setFnoTfByPane(function(p){ return { spot:p.spot, ce:p.ce, pe:p.pe, itmCe:k }; }); }} onPatternClick={setPatternModal}/>
-                    </div>
-                  </div>
-                ) : (
-                  /* Desktop: fixed 2x2 Option Scalper matrix - Spot | ATM CE
-                      / OTM PE | ITM CE, exactly like the Multi-TF grid. */
-                  <div style={{height:"100%",display:"grid",gridTemplateColumns:"1fr 1fr",gridTemplateRows:"1fr 1fr",gap:4,minHeight:0,overflow:"hidden"}}>
-                    <ChartPane theme={theme} tf={fnoData.spot.tfObj} tfList={FNO_TIMEFRAMES} candles={fnoData.spot.candles} pattern={fnoData.spot.pattern} idx={idx} cpr={cpr} marketOpen={session.isOpen} compact={true} onPickTf={function(k){ setFnoTfByPane(function(p){ return { spot:k, ce:p.ce, pe:p.pe, itmCe:p.itmCe }; }); }} onPatternClick={setPatternModal}/>
-                    <ChartPane theme={theme} tf={fnoData.ce.tfObj} tfList={FNO_TIMEFRAMES} candles={fnoData.ce.candles} pattern={fnoData.ce.pattern} idx={idx} compact={true} optionInfo={{ title:selected.key+" "+fmtNum(fnoData.ce.strike)+" CE", ltp:fnoData.ce.summary.ltp, chgPct:fnoData.ce.summary.chgPct }} onPickTf={function(k){ setFnoTfByPane(function(p){ return { spot:p.spot, ce:k, pe:p.pe, itmCe:p.itmCe }; }); }} onPatternClick={setPatternModal}/>
-                    <ChartPane theme={theme} tf={fnoData.pe.tfObj} tfList={FNO_TIMEFRAMES} candles={fnoData.pe.candles} pattern={fnoData.pe.pattern} idx={idx} compact={true} optionInfo={{ title:selected.key+" "+fmtNum(fnoData.pe.strike)+" PE", ltp:fnoData.pe.summary.ltp, chgPct:fnoData.pe.summary.chgPct }} onPickTf={function(k){ setFnoTfByPane(function(p){ return { spot:p.spot, ce:p.ce, pe:k, itmCe:p.itmCe }; }); }} onPatternClick={setPatternModal}/>
-                    <ChartPane theme={theme} tf={fnoData.itmCe.tfObj} tfList={FNO_TIMEFRAMES} candles={fnoData.itmCe.candles} pattern={fnoData.itmCe.pattern} idx={idx} compact={true} optionInfo={{ title:selected.key+" "+fmtNum(fnoData.itmCe.strike)+" CE (ITM)", ltp:fnoData.itmCe.summary.ltp, chgPct:fnoData.itmCe.summary.chgPct }} onPickTf={function(k){ setFnoTfByPane(function(p){ return { spot:p.spot, ce:p.ce, pe:p.pe, itmCe:k }; }); }} onPatternClick={setPatternModal}/>
-                  </div>
-                )
-              ) : (
-                <div style={{height:"100%",minHeight:0,overflow:"hidden",background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"6px 8px",boxSizing:"border-box",display:"flex",flexDirection:"column"}}>
-                  {singleCandles.length>0 ? (
-                    <CandleChart theme={theme} candles={singleCandles} mode={chartMode} dayHigh={idx.high} dayLow={idx.low} cpr={cpr} ltp={idx.ltp} isPreview={singleTf.kind=="preview"} fill={true} readout="strip"/>
-                  ) : (
-                    <div style={{padding:"40px 12px",textAlign:"center",fontSize:12,color:T2}}>{tx("ri.no_candles")}</div>
-                  )}
-                </div>
-              )}
+              ) : null}
             </div>
 
-            {/* Docked compact Range-Bound analytics bar - fixed height,
-                shared by both layouts, always real data. */}
+            {/* Docked compact Range-Bound analytics bar under the Multi-TF
+                panes - fixed height, real session data. */}
             {range && cpr ? (
               <div style={{flexShrink:0,height:28,maxHeight:28,boxSizing:"border-box",background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"4px 10px",display:"flex",alignItems:"center",gap:14,flexWrap:"nowrap",overflowX:"auto",overflowY:"hidden"}}>
                 <div style={{flexShrink:0}}>
@@ -2234,14 +1991,6 @@ export default function RangeIntelligence(props){
                   <div style={{fontSize:8,color:T3,lineHeight:1}}>{tx("ri.dist_s1")}</div>
                   <div style={{fontSize:11,fontWeight:800,color:UP,lineHeight:1.1}}>{fmtNum(Math.round((idx.ltp-cpr.s1)*100)/100)}</div>
                 </div>
-                {layoutMode=="single" ? (
-                  <span
-                    onClick={singlePattern ? function(){ setPatternModal(singlePattern.name); } : undefined}
-                    title={singlePattern ? tx("ri.tap_info") : undefined}
-                    style={{flexShrink:0,fontSize:8,fontWeight:700,color:singlePatternColor,background:singlePatternColor+"14",border:"1px solid "+singlePatternColor+"40",borderRadius:5,padding:"2px 6px",whiteSpace:"nowrap",cursor:singlePattern?"pointer":"default"}}>
-                    {singlePattern ? singlePattern.name : tx("ri.no_pattern")}
-                  </span>
-                ) : null}
               </div>
             ) : null}
           </div>

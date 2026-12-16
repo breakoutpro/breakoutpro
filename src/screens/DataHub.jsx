@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CATEGORIES } from "./DataHubData";
+import { useDataHubCategories } from "./DataHubData";
 
 import { useTheme } from "../theme/ThemeProvider";
 var BG="#050505",CARD="#101318",BD="rgba(255,255,255,0.07)";
@@ -14,6 +14,7 @@ export default function DataHub(props){
   // Theme-sourced overrides - shadow the module-level hardcoded fallbacks above.
   var BG = theme.c.bg, CARD = theme.c.card, T3 = theme.c.text3; T1=theme.c.text1; UP=theme.c.up;
 
+  var CATEGORIES=useDataHubCategories();
   var setTab=props.setTab||function(){};
   var onBack=props.onBack||function(){setTab("home");};
   var [openCats,setOpenCats]=useState({market:true});
@@ -39,7 +40,7 @@ export default function DataHub(props){
         <button onClick={onBack} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:14,cursor:"pointer"}}>&#8592;</button>
         <div style={{flex:1}}>
           <div style={{fontSize:18,fontWeight:900,color:T1}}>Data Hub</div>
-          <div style={{fontSize:12,color:T2}}>{totalItems}+ data points across {CATEGORIES.length} categories</div>
+          <div style={{fontSize:12,color:T2}}>{totalItems} data points across {CATEGORIES.length} categories</div>
         </div>
       </div>
 
@@ -65,7 +66,7 @@ export default function DataHub(props){
               {isOpen&&(
                 <div style={{padding:"0 12px 12px",display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
                   {cat.items.map(function(it,i){
-                    var color=it.up===true?UP:it.up===false?DOWN:BLUE;
+                    var color=it.up==true?UP:it.up==false?DOWN:BLUE;
                     return (
                       <div key={i} onClick={function(){if(it.link)setTab(it.link);}} style={{background:"rgba(255,255,255,0.03)",borderRadius:10,padding:"12px 12px",cursor:it.link?"pointer":"default"}}>
                         <div style={{fontSize:12,color:T3,marginBottom:4,lineHeight:1.2}}>{it.label}</div>
@@ -81,7 +82,7 @@ export default function DataHub(props){
         })}
 
         <div style={{background:"rgba(59,130,246,0.06)",border:"1px solid rgba(59,130,246,0.2)",borderRadius:10,padding:"8px 12px",marginTop:8}}>
-          <div style={{fontSize:12,color:BLUE}}>Data shown is for educational and informational purposes. Not investment advice. Some values are illustrative pending live API integration.</div>
+          <div style={{fontSize:12,color:BLUE}}>Live and delayed values from the app&#39;s market feeds. Items without a verified source say Data unavailable. Not investment advice.</div>
         </div>
       </div>
     </div>

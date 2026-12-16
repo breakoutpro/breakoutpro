@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { nowT } from "../utils/helpers";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 var DB="#0A0E1A",CB="#0F1629",BD="#1E2D4A";
 var BLUE="#3B82F6",BLUE2="#60A5FA";
 var UP="#22C55E",DOWN="#EF4444";
@@ -19,13 +20,7 @@ var QUICK_CMDS=[
 ];
 
 function speak(text){
-  if(!window.speechSynthesis)return;
-  window.speechSynthesis.cancel();
-  var u=new SpeechSynthesisUtterance(text);
-  u.lang="en-IN";
-  u.rate=0.9;
-  u.pitch=1;
-  window.speechSynthesis.speak(u);
+  engineSpeak(text);
 }
 
 export default function VoiceAssistant(props){

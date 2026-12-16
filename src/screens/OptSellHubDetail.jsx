@@ -3,6 +3,7 @@ import { getHubDetail } from "./OptSellHubData";
 import { getOptionsIntel } from "./OptionsIntelData";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 // BreakoutPro - OptSellHubDetail.jsx
 // Dedicated detail page for any Daily Hub card. Quiz, voice, related topics.
 // Falls back to OptionsIntel metric explanations for dashboard metric keys.
@@ -25,8 +26,10 @@ function resolve(id){
     title:found.label, icon:"&#128202;",
     explanation:found.what+" "+(found.why||""),
     why:found.why||"It helps option sellers read market positioning.",
-    examples:[found.now||"", found.history||""].filter(Boolean),
-    ai:found.advanced||found.beginner||found.now,
+    // The metric "now", "history", "beginner" and "advanced" texts carried invented
+    // market readings (fixed PCR, strikes, IV); only the general definitions are used.
+    examples:[],
+    ai:"Read "+found.label+" together with price action and the rest of the option chain; it describes positioning, not a forecast.",
     mistakes:["Reading this metric in isolation","Ignoring how it shifts intraday"],
     best:["Combine with price and OI","Track changes over time"],
     quiz:null,
@@ -46,9 +49,9 @@ export default function OptSellHubDetail(props){
   var quiz=d.quiz && d.quiz[0];
 
   function speak(){
-    try{ if(!window.speechSynthesis)return; window.speechSynthesis.cancel();
+    try{
       var txt=d.title+". "+d.explanation+" Why it matters. "+d.why+" "+d.ai;
-      var u=new SpeechSynthesisUtterance(txt); u.lang="en-IN"; u.rate=0.95; window.speechSynthesis.speak(u);
+      engineSpeak(txt);
     }catch(e){}
   }
   function Sec(p){ return <div style={{marginBottom:16}}><div style={{fontSize:12,fontWeight:800,color:T2,letterSpacing:0.4,marginBottom:8}}>{p.t}</div>{p.children}</div>; }
@@ -73,6 +76,7 @@ export default function OptSellHubDetail(props){
 
         <Sec t="WHY IT IS IMPORTANT"><Box><div style={{fontSize:12,color:T1,lineHeight:1.65}}>{d.why}</div></Box></Sec>
 
+        {d.examples.length?(
         <Sec t="REAL MARKET EXAMPLES">
           <Box>
             {d.examples.map(function(e,i){
@@ -80,6 +84,7 @@ export default function OptSellHubDetail(props){
             })}
           </Box>
         </Sec>
+        ):null}
 
         <Sec t="AI EXPLANATION">
           <div style={{background:CARD,border:"1px solid rgba(59,130,246,0.2)",borderRadius:16,padding:12}}>

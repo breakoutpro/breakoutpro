@@ -24,7 +24,7 @@ function call(action, params){
 }
 
 // Public API used across the app. Each returns a Promise.
-// Components should always handle null (fallback to mock) for graceful UX.
+// Components should always handle null by showing "Data unavailable" (never a made-up value).
 var dataService = {
   // Indices: NIFTY, SENSEX, BANKNIFTY, FINNIFTY, MIDCAP, VIX...
   getIndices: function(){ return call("indices"); },

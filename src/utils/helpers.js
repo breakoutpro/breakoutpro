@@ -12,13 +12,6 @@ export function fN(n) {
   if (num >= 1000) return (num / 1000).toFixed(1) + "K";
   return num.toFixed(2);
 }
-export function rnd(a, b) { return Math.random() * (b - a) + a; }
-export function sg() { return Math.random() > 0.5 ? 1 : -1; }
-export function getSpark(ltp) {
-  var a = [];
-  for (var i = 0; i < 14; i++) a.push(ltp + sg() * rnd(0, ltp * 0.005) * i);
-  return a;
-}
 export function localAI(q, AI_KB, CANDLES) {
   var ql = q.toLowerCase().trim();
   var SUFFIX = " --- Educational only | Not SEBI registered";

@@ -1,136 +1,129 @@
-var UP="#22C55E",DOWN="#EF4444",BLUE="#3B82F6";
+// BreakoutPro - src/screens/DataHubData.jsx
+// Data Hub categories built from the app's live sources only:
+//  - indices: useQuotes + useGiftNifty (via usePulseIndices)
+//  - mood: shared market-mood feed; breadth, sectors: NIFTY 50 scanner store
+//  - FII / DII: NSE daily report (fiiDiiFeed)
+//  - options: NIFTY option-chain snapshot
+//  - global, crude, natural gas: market-mood feed (delayed USD quotes)
+// A value with no live source reads "Data unavailable". Nothing is invented.
+// Rules: no backtick, no triple-equals, ASCII only.
 
-// Each category: id, title, icon, items[] -> {label, value, sub, up(optional)}
-var CATEGORIES=[
-  {id:"market",title:"Market Overview",icon:"&#127968;",items:[
-    {label:"NIFTY 50",value:"23,969.20",sub:"+1.47%",up:true},
-    {label:"SENSEX",value:"76,692.70",sub:"+1.54%",up:true},
-    {label:"BANK NIFTY",value:"52,134.80",sub:"+1.69%",up:true},
-    {label:"FINNIFTY",value:"23,410.50",sub:"+0.92%",up:true},
-    {label:"MIDCAP 50",value:"43,876.20",sub:"+0.74%",up:true},
-    {label:"SMALLCAP",value:"15,234.10",sub:"-0.31%",up:false},
-    {label:"INDIA VIX",value:"13.42",sub:"-2.10%",up:false},
-    {label:"GIFT NIFTY",value:"24,012.50",sub:"+0.32%",up:true},
-  ]},
-  {id:"sentiment",title:"Market Sentiment",icon:"&#128522;",items:[
-    {label:"Market Mood",value:"Bullish",sub:"72% confidence",up:true},
-    {label:"Fear & Greed",value:"Greed",sub:"Index: 68",up:true},
-    {label:"Advance/Decline",value:"1.8:1",sub:"Advances leading",up:true},
-    {label:"Market Breadth",value:"Positive",sub:"1240 adv / 690 dec",up:true},
-    {label:"Bullish %",value:"64%",sub:"vs 36% bearish",up:true},
-  ]},
-  {id:"fiidii",title:"FII / DII Data",icon:"&#127974;",items:[
-    {label:"FII Cash",value:"+2,840 Cr",sub:"Net Buy",up:true},
-    {label:"DII Cash",value:"+1,120 Cr",sub:"Net Buy",up:true},
-    {label:"Net Flow",value:"+3,960 Cr",sub:"Total inflow",up:true},
-    {label:"FII Long/Short",value:"1.65",sub:"Index futures ratio",up:true},
-  ]},
-  {id:"movers",title:"Market Movers",icon:"&#128200;",items:[
-    {label:"Top Gainers",value:"View 10",sub:"Best performers",link:"markets"},
-    {label:"Top Losers",value:"View 10",sub:"Worst performers",link:"markets"},
-    {label:"Most Active",value:"View 10",sub:"By trade count",link:"markets"},
-    {label:"Volume Leaders",value:"View 10",sub:"By volume",link:"markets"},
-    {label:"Delivery Leaders",value:"View 10",sub:"By delivery %",link:"markets"},
-    {label:"52W High",value:"View 12",sub:"New highs today",link:"markets"},
-    {label:"52W Low",value:"View 4",sub:"New lows today",link:"markets"},
-    {label:"Upper Circuit",value:"View 6",sub:"Locked upper",link:"markets"},
-    {label:"Lower Circuit",value:"View 2",sub:"Locked lower",link:"markets"},
-  ]},
-  {id:"breakout",title:"Breakout Data",icon:"&#128293;",items:[
-    {label:"Breakout Stocks",value:"View 8",sub:"Resistance crossed",link:"scan"},
-    {label:"Breakdown Stocks",value:"View 5",sub:"Support broken",link:"scan"},
-    {label:"Gap Up",value:"View 14",sub:"Opened higher",link:"scan"},
-    {label:"Gap Down",value:"View 9",sub:"Opened lower",link:"scan"},
-    {label:"Volume Spike",value:"View 11",sub:"Unusual activity",link:"scan"},
-    {label:"Price Spike",value:"View 6",sub:"Sharp moves",link:"scan"},
-    {label:"Unusual Volume",value:"View 7",sub:"Above average",link:"scan"},
-  ]},
-  {id:"technical",title:"Technical Signals",icon:"&#128202;",items:[
-    {label:"EMA Crossover",value:"View 9",sub:"9/21 cross",link:"scan"},
-    {label:"RSI Oversold",value:"View 5",sub:"RSI < 30",link:"scan"},
-    {label:"RSI Overbought",value:"View 7",sub:"RSI > 70",link:"scan"},
-    {label:"MACD Bullish",value:"View 12",sub:"Signal cross up",link:"scan"},
-    {label:"MACD Bearish",value:"View 6",sub:"Signal cross down",link:"scan"},
-    {label:"Supertrend",value:"View 10",sub:"Trend flip",link:"scan"},
-    {label:"VWAP Cross",value:"View 8",sub:"Price vs VWAP",link:"scan"},
-    {label:"ORB",value:"View 4",sub:"Opening range break",link:"scan"},
-  ]},
-  {id:"options",title:"Options Data",icon:"&#127974;",items:[
-    {label:"PCR",value:"1.12",sub:"Put-Call Ratio",up:true},
-    {label:"Max Pain",value:"23,900",sub:"NIFTY weekly",up:null},
-    {label:"OI Change",value:"+8.4L",sub:"Net change",up:true},
-    {label:"Call OI",value:"42.1L",sub:"Total calls",up:null},
-    {label:"Put OI",value:"47.2L",sub:"Total puts",up:null},
-    {label:"IV",value:"14.8%",sub:"Avg implied vol",up:null},
-    {label:"Long Buildup",value:"View 6",sub:"Price+OI up",link:"oi"},
-    {label:"Short Buildup",value:"View 4",sub:"Price down,OI up",link:"oi"},
-    {label:"Short Covering",value:"View 5",sub:"Price up,OI down",link:"oi"},
-    {label:"Long Unwinding",value:"View 3",sub:"Price+OI down",link:"oi"},
-  ]},
-  {id:"global",title:"Global Markets",icon:"&#127757;",items:[
-    {label:"Dow Jones",value:"42,750",sub:"+234 pts",up:true},
-    {label:"Nasdaq",value:"18,920",sub:"+87 pts",up:true},
-    {label:"S&P 500",value:"5,892",sub:"+0.6%",up:true},
-    {label:"Nikkei",value:"38,540",sub:"-0.3%",up:false},
-    {label:"Hang Seng",value:"18,230",sub:"+0.9%",up:true},
-    {label:"FTSE",value:"8,210",sub:"+0.2%",up:true},
-    {label:"DAX",value:"18,640",sub:"+0.4%",up:true},
-    {label:"Dollar Index",value:"104.2",sub:"-0.1%",up:false},
-  ]},
-  {id:"commodities",title:"Commodities",icon:"&#129747;",items:[
-    {label:"Gold",value:"71,245",sub:"+0.45%",up:true},
-    {label:"Silver",value:"87,654",sub:"+0.82%",up:true},
-    {label:"Crude Oil",value:"6,823",sub:"-0.34%",up:false},
-    {label:"Natural Gas",value:"243",sub:"+1.20%",up:true},
-    {label:"Copper",value:"812",sub:"+0.55%",up:true},
-    {label:"Aluminium",value:"224",sub:"-0.18%",up:false},
-  ]},
-  {id:"currency",title:"Currency",icon:"&#128176;",items:[
-    {label:"USD/INR",value:"83.42",sub:"-0.05%",up:false},
-    {label:"EUR/INR",value:"90.18",sub:"+0.12%",up:true},
-    {label:"GBP/INR",value:"105.64",sub:"+0.08%",up:true},
-    {label:"JPY/INR",value:"0.535",sub:"-0.03%",up:false},
-  ]},
-  {id:"news",title:"News Data",icon:"&#128240;",items:[
-    {label:"Breaking News",value:"View Live",sub:"Latest updates",link:"news"},
-    {label:"Positive News",value:"View 8",sub:"Bullish news",link:"news"},
-    {label:"Negative News",value:"View 3",sub:"Bearish news",link:"news"},
-    {label:"Sector News",value:"View 12",sub:"By sector",link:"news"},
-    {label:"Earnings News",value:"View 6",sub:"Q4 results",link:"news"},
-    {label:"AI News Summary",value:"View",sub:"AI digest",link:"news"},
-  ]},
-  {id:"sector",title:"Sector Data",icon:"&#127981;",items:[
-    {label:"IT",value:"+1.2%",sub:"Outperforming",up:true},
-    {label:"Banking",value:"+0.8%",sub:"Steady",up:true},
-    {label:"Pharma",value:"-0.4%",sub:"Weak",up:false},
-    {label:"Auto",value:"+0.3%",sub:"Mild gain",up:true},
-    {label:"FMCG",value:"-0.2%",sub:"Flat",up:false},
-    {label:"Metal",value:"+1.5%",sub:"Strong",up:true},
-    {label:"Realty",value:"+0.6%",sub:"Positive",up:true},
-    {label:"Energy",value:"-0.1%",sub:"Flat",up:false},
-  ]},
-  {id:"institutional",title:"Institutional Data",icon:"&#128221;",items:[
-    {label:"Bulk Deals",value:"View 9",sub:"Today's deals",link:"news"},
-    {label:"Block Deals",value:"View 4",sub:"Large trades",link:"news"},
-    {label:"Insider Trading",value:"View 6",sub:"Recent filings",link:"news"},
-    {label:"Shareholding",value:"View",sub:"Pattern changes",link:"news"},
-    {label:"Pledge Data",value:"View 3",sub:"Promoter pledges",link:"news"},
-  ]},
-  {id:"events",title:"Events",icon:"&#128197;",items:[
-    {label:"Earnings Calendar",value:"View 14",sub:"This week",link:"more"},
-    {label:"IPO Calendar",value:"View 2",sub:"Upcoming IPOs",link:"more"},
-    {label:"Dividend Calendar",value:"View 8",sub:"Ex-dates",link:"more"},
-    {label:"Bonus Issues",value:"View 1",sub:"Announced",link:"more"},
-    {label:"Stock Split",value:"View 2",sub:"Announced",link:"more"},
-    {label:"AGM Dates",value:"View 5",sub:"This month",link:"more"},
-  ]},
-  {id:"alerts",title:"Smart Alerts",icon:"&#128276;",items:[
-    {label:"Price Alerts",value:"Manage",sub:"Set custom levels",link:"alerts"},
-    {label:"Breakout Alerts",value:"Manage",sub:"Auto-detect",link:"alerts"},
-    {label:"Volume Alerts",value:"Manage",sub:"Spike detection",link:"alerts"},
-    {label:"OI Alerts",value:"Manage",sub:"Options buildup",link:"alerts"},
-    {label:"News Alerts",value:"Manage",sub:"Breaking news",link:"alerts"},
-  ]},
-];
+import { usePulseIndices, fmtNum, fmtPct } from "./PulseData";
+import { useScannerData } from "./home/hooks/useScannerData";
+import { useSharedMood } from "../state/sharedMood";
+import { useFiiDii, fmtCr } from "../state/fiiDiiFeed";
+import { useOptionChainSnapshot } from "../hooks/useOptionChainSnapshot";
 
-export { CATEGORIES };
+var NA = "Data unavailable";
+
+function num(v){ return typeof v=="number" && isFinite(v) ? v : null; }
+function na(label){ return {label:label, value:NA, sub:"No live source", up:null}; }
+function pctItem(label, ltp, pct, dp){
+  if(num(ltp)==null) return na(label);
+  return {label:label, value:fmtNum(ltp, dp), sub:num(pct)!=null ? fmtPct(pct) : "--", up:num(pct)!=null ? pct>=0 : null};
+}
+function link(label, sub, to){ return {label:label, value:"View", sub:sub, link:to}; }
+
+function useDataHubCategories(){
+  var idx = usePulseIndices();
+  var scan = useScannerData();
+  var mm = useSharedMood();
+  var fd = useFiiDii();
+  var oc = useOptionChainSnapshot("NIFTY");
+
+  var data = mm && mm.data ? mm.data : null;
+  var mood = mm && mm.mood && mm.mood.score!=null ? mm.mood : null;
+  var br = scan.breadth || null;
+  var fii = fd.state=="live" && fd.data ? fd.data.fii : null;
+  var dii = fd.state=="live" && fd.data ? fd.data.dii : null;
+  var s = oc.state=="ok" ? oc.summary : null;
+  var gItems = data && data.global && data.global.status!="UNAVAILABLE" && data.global.items ? data.global.items : [];
+  var ng = data && data.macro && data.macro.natGas ? data.macro.natGas : null;
+
+  function g(name){
+    for(var i=0;i<gItems.length;i++){ if(gItems[i].name==name) return gItems[i]; }
+    return null;
+  }
+  function gItem(label, name){
+    var it = g(name);
+    return it ? pctItem(label, it.ltp, it.chgPct) : na(label);
+  }
+  function flow(label, x){
+    if(!x || num(x.net)==null) return na(label);
+    return {label:label, value:fmtCr(x.net, true)+" Cr", sub:x.net>=0 ? "Net Buy" : "Net Sell", up:x.net>=0};
+  }
+
+  var netFlow = fii && dii && num(fii.net)!=null && num(dii.net)!=null ? fii.net+dii.net : null;
+
+  var sectorItems = (scan.sectors || []).filter(function(x){ return num(x.chgPct)!=null; }).map(function(x){
+    return {label:x.sym, value:fmtPct(x.chgPct), sub:"NIFTY "+x.sym, up:x.chgPct>=0};
+  });
+
+  return [
+    {id:"market",title:"Market Overview",icon:"&#127968;",items:idx.map(function(r){ return pctItem(r.label, r.ltp, r.pct); })},
+    {id:"sentiment",title:"Market Sentiment",icon:"&#128522;",items:[
+      mood ? {label:"Market Mood", value:mood.label, sub:"Score "+mood.score, up:null} : na("Market Mood"),
+      br ? {label:"Advance/Decline", value:br.adv+" / "+br.dec, sub:"NIFTY 50 stocks", up:br.adv>=br.dec} : na("Advance/Decline"),
+    ]},
+    {id:"fiidii",title:"FII / DII Data",icon:"&#127974;",items:[
+      flow("FII Cash", fii),
+      flow("DII Cash", dii),
+      netFlow!=null ? {label:"Net Flow", value:fmtCr(netFlow, true)+" Cr", sub:fd.data && fd.data.date ? fd.data.date : "Latest day", up:netFlow>=0} : na("Net Flow"),
+    ]},
+    {id:"movers",title:"Market Movers",icon:"&#128200;",items:[
+      link("Top Gainers","Best performers","markets"),
+      link("Top Losers","Worst performers","markets"),
+      link("Most Active","By trade count","markets"),
+      link("52W High / Low","New highs and lows","markets"),
+    ]},
+    {id:"breakout",title:"Breakout Data",icon:"&#128293;",items:[
+      link("Breakout Stocks","Resistance crossed","scan"),
+      link("Breakdown Stocks","Support broken","scan"),
+      link("Gap Up / Down","Opening gaps","scan"),
+      link("Volume Spike","Unusual activity","scan"),
+    ]},
+    {id:"technical",title:"Technical Signals",icon:"&#128202;",items:[
+      link("RSI Scan","RSI extremes","scan"),
+      link("MACD Scan","Signal crosses","scan"),
+      link("Supertrend","Trend flips","scan"),
+      link("ORB","Opening range break","scan"),
+    ]},
+    {id:"options",title:"Options Data",icon:"&#127974;",items:[
+      s && num(s.pcr)!=null ? {label:"PCR (OI)", value:s.pcr.toFixed(2), sub:"NIFTY", up:null} : na("PCR (OI)"),
+      s && num(s.maxPain)!=null ? {label:"Max Pain", value:fmtNum(s.maxPain, 0), sub:"NIFTY", up:null} : na("Max Pain"),
+      s && s.callWall && num(s.callWall.strike)!=null ? {label:"Highest Call OI", value:fmtNum(s.callWall.strike, 0), sub:"NIFTY strike", up:null} : na("Highest Call OI"),
+      s && s.putWall && num(s.putWall.strike)!=null ? {label:"Highest Put OI", value:fmtNum(s.putWall.strike, 0), sub:"NIFTY strike", up:null} : na("Highest Put OI"),
+      link("OI Buildup","Long / short buildup","oi"),
+    ]},
+    {id:"global",title:"Global Markets",icon:"&#127757;",items:[
+      gItem("Dow Jones","Dow Jones"),
+      gItem("Nasdaq","Nasdaq"),
+      gItem("Nikkei 225","Nikkei 225"),
+      gItem("Hang Seng","Hang Seng"),
+      gItem("Dollar Index","Dollar Index"),
+    ]},
+    {id:"commodities",title:"Commodities",icon:"&#129747;",items:[
+      na("Gold (MCX)"),
+      na("Silver (MCX)"),
+      gItem("Crude Oil (WTI, USD)","Crude Oil (WTI)"),
+      ng ? pctItem("Natural Gas (USD)", ng.ltp, ng.chgPct) : na("Natural Gas (USD)"),
+    ]},
+    {id:"currency",title:"Currency",icon:"&#128176;",items:[
+      na("USD/INR"),
+    ]},
+    {id:"news",title:"News Data",icon:"&#128240;",items:[
+      link("Market News","Latest updates","news"),
+    ]},
+    {id:"sector",title:"Sector Data",icon:"&#127981;",items:sectorItems.length ? sectorItems : [na("Sectors")]},
+    {id:"events",title:"Events",icon:"&#128197;",items:[
+      link("Economic Calendar","Upcoming events","econcalendar"),
+      link("IPO Center","IPO list","ipo"),
+    ]},
+    {id:"alerts",title:"Smart Alerts",icon:"&#128276;",items:[
+      {label:"Price Alerts",value:"Manage",sub:"Set custom levels",link:"alerts"},
+      {label:"Breakout Alerts",value:"Manage",sub:"Auto-detect",link:"alerts"},
+    ]},
+  ];
+}
+
+export { useDataHubCategories };

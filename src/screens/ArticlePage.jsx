@@ -2,6 +2,7 @@ import { useState } from "react";
 import { JUSTIN } from "./JustInData";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 var BG="#050505",CARD="#101318",BD="#1B2330";
 var BLUE="#3B82F6";
 var UP="#22C55E",DOWN="#EF4444";
@@ -49,9 +50,8 @@ export default function ArticlePage(props){
     try{
       if(speaking){window.speechSynthesis.cancel();setSpeaking(false);return;}
       var text=art.headline+". "+art.body.join(" ");
-      var u=new SpeechSynthesisUtterance(text);
-      u.rate=1;u.onend=function(){setSpeaking(false);};
-      window.speechSynthesis.speak(u);setSpeaking(true);
+      var r=engineSpeak(text, null, { onend:function(){setSpeaking(false);} });
+      if(r.ok) setSpeaking(true);
     }catch(e){}
   }
 

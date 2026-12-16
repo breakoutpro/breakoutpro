@@ -1,13 +1,15 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { useResponsive } from "../hooks/useResponsive";
-import { DEMO_STOCKS } from "../data/marketsStocks";
-import { generateDemoCandles, analyzeZones } from "../utils/priceActionZones";
+import { analyzeZones } from "../utils/priceActionZones";
+import { useStockSearch, findInstrument } from "../market/instruments";
+import { useQuotes } from "../market/useQuotes";
+import QuoteBadge from "../market/QuoteBadge";
 import PatternChartEngine from "./PatternChartEngine";
 
 // BreakoutPro - PriceActionZones.jsx
 // "Smart Price Action Zones" - flagship educational feature. Shows historical
-// support/resistance zones computed from (demo) candle history, overlaid on
+// support/resistance zones computed from real candle history, overlaid on
 // a chart, across Overview / Chart / News / Option Chain / Futures /
 // Financials tabs. This is historical market analysis, not a prediction or a
 // trade call - there is no BUY/SELL button, no probability-of-future-move,
@@ -18,15 +20,31 @@ import PatternChartEngine from "./PatternChartEngine";
 //   every historical touch of a zone, what % saw price reverse away within
 //   the next few candles vs break through. It describes the past, not a
 //   forecast. See computeRespectRate() in utils/priceActionZones.js.
-// - Timeframe and date-range selectors are functional (they regenerate the
-//   same disclosed demo series at a different candle count) - not fake.
+// - Candles: /api/market?action=procandles (Dhan intraday / historical,
+//   Yahoo chart feed as backup) - the same source as the Pro chart. Header
+//   price, change, day high / low, previous close and volume come from the
+//   shared quote store (src/market/useQuotes.js). When either is missing the
+//   screen says "Data unavailable"; nothing is generated or filled in.
+// - Symbols: a few real index / stock tickers as quick picks (no prices are
+//   stored here) plus search over the full NSE instrument list.
 // - Drawing tools, Indicators, and the News/Option Chain/Futures/Financials
 //   tabs are marked "Coming Soon" rather than faked, since no real drawing
 //   engine or per-stock options/futures/financials data exists in this app.
 // Rules: no backtick, no triple-equals, ASCII.
 
-var TIMEFRAMES = [["5m",40],["15m",60],["1H",75],["4H",90],["1D",90]];
-var RANGES = [["1D",30],["5D",60],["1M",90],["3M",120],["6M",150],["1Y",180],["5Y",180],["All",180]];
+// [label, procandles tf, candles analysed on Overview]
+var TIMEFRAMES = [["5m","5m",60],["15m","15m",60],["75m","75m",75],["1D","1D",90],["1W","1W",90]];
+// Chart tab: how many of the latest real candles to show and analyse.
+var RANGES = [["30 bars",30],["60 bars",60],["90 bars",90],["120 bars",120],["180 bars",180],["250 bars",250]];
+// Quick picks: real NSE index keys and tickers only. Prices always come from the live feed.
+var QUICK_SYMS = ["NIFTY","BANKNIFTY","RELIANCE","HDFCBANK","ICICIBANK","INFY","TCS","SBIN","BHARTIARTL","ITC","LT","AXISBANK"];
+
+function fmtVol(v){
+  if(v==null || !isFinite(v) || v<=0) return "--";
+  if(v>=1e7) return (v/1e7).toFixed(2)+" Cr";
+  if(v>=1e5) return (v/1e5).toFixed(2)+" L";
+  return Math.round(v).toLocaleString("en-IN");
+}
 
 export default function PriceActionZones(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
@@ -39,10 +57,13 @@ export default function PriceActionZones(props){
   var isWide = !isMobile && !isTablet;
 
   var onBack = props.onBack || function(){};
-  var [symIdx, setSymIdx] = useState(0);
+  var [symKey, setSymKey] = useState(props.symbol ? String(props.symbol).toUpperCase() : "NIFTY");
+  var [symQuery, setSymQuery] = useState("");
+  var symSearch = useStockSearch(symQuery, 8);
+  var [cs, setCs] = useState({ loading:true, error:null, rows:[], source:null, volOk:false });
   var [tab, setTab] = useState("overview"); // overview | chart | news | optionchain | futures | financials
-  var [tfIdx, setTfIdxRaw] = useState(4); // default 1D
-  var [rangeIdx, setRangeIdxRaw] = useState(1); // default 5D
+  var [tfIdx, setTfIdxRaw] = useState(3); // default 1D
+  var [rangeIdx, setRangeIdxRaw] = useState(2); // default 90 bars
   var [lastChanged, setLastChanged] = useState("tf"); // "tf" or "range" - whichever the user touched most recently controls the visible candle count
   function setTfIdx(i){ setTfIdxRaw(i); setLastChanged("tf"); }
   function setRangeIdx(i){ setRangeIdxRaw(i); setLastChanged("range"); }
@@ -50,18 +71,42 @@ export default function PriceActionZones(props){
   var chartWrapRef = useRef(null);
   var [isFullscreen, setIsFullscreen] = useState(false);
 
-  var sym = DEMO_STOCKS[symIdx];
-  var candleCount = tab=="chart" ? (lastChanged=="range" ? RANGES[rangeIdx][1] : TIMEFRAMES[tfIdx][1]) : TIMEFRAMES[tfIdx][1];
-  var candles = generateDemoCandles(sym.ltp, candleCount, sym.sym);
-  var z = analyzeZones(candles);
+  var inst = findInstrument(symKey);
+  var sym = { sym:symKey, name:inst ? inst.name : "" };
+  var tfKey = TIMEFRAMES[tfIdx][1];
 
-  var todayHigh = candles[candles.length-1].h;
-  var todayLow = candles[candles.length-1].l;
-  var prevClose = candles[candles.length-2] ? candles[candles.length-2].c : z.currentPrice;
-  var todayVolume = candles[candles.length-1].vol;
-  var chgAbs = parseFloat((z.currentPrice - prevClose).toFixed(2));
-  var chgPct = prevClose ? parseFloat(((chgAbs/prevClose)*100).toFixed(2)) : 0;
-  var isUp = chgAbs >= 0;
+  // Real candles for the selected symbol and timeframe (same endpoint as the Pro chart).
+  useEffect(function(){
+    var live = true;
+    setCs({ loading:true, error:null, rows:[], source:null, volOk:false });
+    fetch("/api/market?action=procandles&symbol=" + encodeURIComponent(symKey) + "&tf=" + encodeURIComponent(tfKey))
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(!live) return;
+        if(!d || !d.ok || !d.candles || !d.candles.length){ setCs({ loading:false, error:"unavailable", rows:[], source:null, volOk:false }); return; }
+        setCs({ loading:false, error:null, rows:d.candles, source:d.source || null, volOk:!!d.volumeAvailable });
+      })
+      .catch(function(){ if(live) setCs({ loading:false, error:"unavailable", rows:[], source:null, volOk:false }); });
+    return function(){ live = false; };
+  }, [symKey, tfKey]);
+
+  var quoteStore = useQuotes([symKey]);
+  var q = quoteStore.quotes[symKey];
+  var hasQ = !!(q && q.price != null);
+
+  var candleCount = tab=="chart" ? (lastChanged=="range" ? RANGES[rangeIdx][1] : TIMEFRAMES[tfIdx][2]) : TIMEFRAMES[tfIdx][2];
+  var candles = cs.rows.slice(-candleCount).map(function(r){
+    return { o:r[1], h:r[2], l:r[3], c:r[4], vol:cs.volOk ? (r[5] || 0) : 0 };
+  });
+  var hasCandles = candles.length >= 8;
+  var z = hasCandles ? analyzeZones(candles) : null;
+
+  var curPrice = hasQ ? q.price : (z ? z.currentPrice : null);
+  var chgAbs = hasQ && q.change != null ? parseFloat(q.change.toFixed(2)) : null;
+  var chgPct = hasQ && q.changePct != null ? parseFloat(q.changePct.toFixed(2)) : null;
+  var isUp = chgAbs == null ? true : chgAbs >= 0;
+  var dirCol = chgAbs == null ? T1 : (isUp ? UP : DOWN);
+  function fmtP(v){ return v == null || !isFinite(v) || v == 0 ? "--" : v.toLocaleString("en-IN",{maximumFractionDigits:2}); }
 
   function flashComingSoon(label){
     setComingSoonMsg(label);
@@ -91,13 +136,13 @@ export default function PriceActionZones(props){
 
   var zoneBands = [];
   var zoneLines = [];
-  [["R3","Strong Resistance",z.resistance3],["R2","Resistance",z.resistance2],["R1","Immediate Resistance",z.resistance]].forEach(function(r){
+  if(z) [["R3","Strong Resistance",z.resistance3],["R2","Resistance",z.resistance2],["R1","Immediate Resistance",z.resistance]].forEach(function(r){
     if(!r[2]) return;
     zoneBands.push({y1:r[2].price, y2:r[2].price*1.004, color:DOWN, opacity:0.16});
     zoneLines.push({y1:r[2].price, color:DOWN, dash:"0", bandLabel:r[0]+" - "+r[1], priceTag:r[2].price.toLocaleString("en-IN"), showAt:0});
   });
-  zoneLines.push({y1:z.currentPrice, color:GOLD, dash:"2 3", bandLabel:"Pivot / Current Price", priceTag:z.currentPrice.toLocaleString("en-IN",{maximumFractionDigits:2}), showAt:0});
-  [["S1","Immediate Support",z.support],["S2","Support",z.support2],["S3","Strong Support",z.support3]].forEach(function(s){
+  if(z) zoneLines.push({y1:z.currentPrice, color:GOLD, dash:"2 3", bandLabel:"Pivot / Current Price", priceTag:z.currentPrice.toLocaleString("en-IN",{maximumFractionDigits:2}), showAt:0});
+  if(z) [["S1","Immediate Support",z.support],["S2","Support",z.support2],["S3","Strong Support",z.support3]].forEach(function(s){
     if(!s[2]) return;
     zoneBands.push({y1:s[2].price, y2:s[2].price*0.996, color:UP, opacity:0.16});
     zoneLines.push({y1:s[2].price, color:UP, dash:"0", bandLabel:s[0]+" - "+s[1], priceTag:s[2].price.toLocaleString("en-IN"), showAt:0});
@@ -106,6 +151,7 @@ export default function PriceActionZones(props){
   var glass = {background:CARD+"E6", backdropFilter:"blur(10px)", WebkitBackdropFilter:"blur(10px)", border:"1px solid "+BD, borderRadius:16};
 
   function avgRespectRate(){
+    if(!z) return null;
     var vals = [z.resistance,z.resistance2,z.resistance3,z.support,z.support2,z.support3]
       .filter(function(x){return x && x.respectRate!=null;})
       .map(function(x){return x.respectRate;});
@@ -182,6 +228,14 @@ export default function PriceActionZones(props){
   }
 
   function ChartCard(withOhlc){
+    if(!hasCandles){
+      return (
+        <div style={{...glass, padding:24, textAlign:"center"}}>
+          <div style={{fontSize:13,fontWeight:800,color:T1,marginBottom:4}}>{cs.loading ? "Loading candles..." : "Data unavailable"}</div>
+          <div style={{fontSize:11,color:T3}}>{cs.loading ? sym.sym+" "+TIMEFRAMES[tfIdx][0] : "No real "+TIMEFRAMES[tfIdx][0]+" candles for "+sym.sym+" right now. Zones are not drawn without real price history."}</div>
+        </div>
+      );
+    }
     var lastC = candles[candles.length-1];
     return (
       <div ref={chartWrapRef} style={{...glass, padding:12, background:isFullscreen?BG:glass.background}}>
@@ -192,7 +246,7 @@ export default function PriceActionZones(props){
             <span style={{fontSize:11,color:T2}}>H<span style={{color:UP,fontWeight:700}}>{lastC.h}</span></span>
             <span style={{fontSize:11,color:T2}}>L<span style={{color:DOWN,fontWeight:700}}>{lastC.l}</span></span>
             <span style={{fontSize:11,color:T2}}>C<span style={{color:T1,fontWeight:700}}>{lastC.c}</span></span>
-            <span style={{fontSize:11,fontWeight:700,color:isUp?UP:DOWN}}>{isUp?"+":""}{chgAbs} ({isUp?"+":""}{chgPct}%)</span>
+            {cs.source ? <span style={{fontSize:10,color:T3}}>Source: {cs.source=="dhan"?"Dhan":"backup feed"}</span> : null}
           </div>
         ) : null}
         <PatternChartEngine spec={{candles:candles, lines:zoneLines, zones:zoneBands}} autoplay={false}/>
@@ -200,7 +254,7 @@ export default function PriceActionZones(props){
     );
   }
 
-  var panels = (
+  var panels = !z ? null : (
     <div>
       <div style={{marginBottom:14}}><ZoneTable title="Resistance Zones" color={DOWN} rows={[{level:"R3",zone:z.resistance3},{level:"R2",zone:z.resistance2},{level:"R1",zone:z.resistance}]}/></div>
       <div style={{marginBottom:14}}><ZoneTable title="Support Zones" color={UP} rows={[{level:"S1",zone:z.support},{level:"S2",zone:z.support2},{level:"S3",zone:z.support3}]}/></div>
@@ -239,15 +293,24 @@ export default function PriceActionZones(props){
 
         <div style={{display:"flex",flexWrap:"wrap",alignItems:"flex-end",gap:isMobile?14:32}}>
           <div>
-            <div style={{fontSize:isMobile?22:30,fontWeight:900,color:isUp?UP:DOWN,fontFamily:"monospace",lineHeight:1}}>{z.currentPrice.toLocaleString("en-IN",{maximumFractionDigits:2})}</div>
-            <div style={{fontSize:isMobile?11:13,fontWeight:700,color:isUp?UP:DOWN,marginTop:3}}>{isUp?"+":""}{chgAbs} ({isUp?"+":""}{chgPct}%)</div>
+            {curPrice != null ? (
+              <div style={{fontSize:isMobile?22:30,fontWeight:900,color:dirCol,fontFamily:"monospace",lineHeight:1}}>{curPrice.toLocaleString("en-IN",{maximumFractionDigits:2})}</div>
+            ) : (
+              <div style={{fontSize:isMobile?14:16,fontWeight:800,color:T3,lineHeight:1.2}}>{quoteStore.info.status=="loading"||quoteStore.info.status=="idle" ? "Loading..." : "Data unavailable"}</div>
+            )}
+            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:3}}>
+              {chgAbs != null ? <span style={{fontSize:isMobile?11:13,fontWeight:700,color:dirCol}}>{isUp?"+":""}{chgAbs} ({isUp?"+":""}{chgPct}%)</span> : null}
+              <QuoteBadge quote={q} compact={false} size={10}/>
+            </div>
           </div>
-          <div style={{display:"flex",gap:isMobile?14:28,flexWrap:"wrap"}}>
-            <div><div style={{fontSize:10,color:T3}}>High</div><div style={{fontSize:isMobile?12:13,fontWeight:700,color:UP}}>{todayHigh.toLocaleString("en-IN")}</div></div>
-            <div><div style={{fontSize:10,color:T3}}>Low</div><div style={{fontSize:isMobile?12:13,fontWeight:700,color:DOWN}}>{todayLow.toLocaleString("en-IN")}</div></div>
-            <div><div style={{fontSize:10,color:T3}}>Prev. Close</div><div style={{fontSize:isMobile?12:13,fontWeight:700,color:T1}}>{prevClose.toLocaleString("en-IN")}</div></div>
-            <div><div style={{fontSize:10,color:T3}}>Volume</div><div style={{fontSize:isMobile?12:13,fontWeight:700,color:T1}}>{todayVolume.toFixed(2)}x Avg</div></div>
-          </div>
+          {hasQ ? (
+            <div style={{display:"flex",gap:isMobile?14:28,flexWrap:"wrap"}}>
+              <div><div style={{fontSize:10,color:T3}}>High</div><div style={{fontSize:isMobile?12:13,fontWeight:700,color:T1}}>{fmtP(q.high)}</div></div>
+              <div><div style={{fontSize:10,color:T3}}>Low</div><div style={{fontSize:isMobile?12:13,fontWeight:700,color:T1}}>{fmtP(q.low)}</div></div>
+              <div><div style={{fontSize:10,color:T3}}>Prev. Close</div><div style={{fontSize:isMobile?12:13,fontWeight:700,color:T1}}>{fmtP(q.prevClose)}</div></div>
+              <div><div style={{fontSize:10,color:T3}}>Volume</div><div style={{fontSize:isMobile?12:13,fontWeight:700,color:T1}}>{fmtVol(q.volume)}</div></div>
+            </div>
+          ) : null}
         </div>
 
         {/* TABS */}
@@ -266,6 +329,7 @@ export default function PriceActionZones(props){
   // ============ OVERVIEW TAB ============
   function OverviewTab(){
     var rate = avgRespectRate();
+    if(!z) return <div style={{marginBottom:16}}>{ChartCard(false)}</div>;
     var statCards = [
       ["Trend", z.trend=="Uptrend"?"Bullish":(z.trend=="Downtrend"?"Bearish":"Sideways"), z.trend=="Uptrend"?UP:(z.trend=="Downtrend"?DOWN:T2), "&#128200;"],
       ["Historical Respect Rate", rate!=null?(rate+"%"):"--", rate!=null&&rate>=70?UP:(rate!=null&&rate<50?DOWN:T2), "&#128274;"],
@@ -386,10 +450,27 @@ export default function PriceActionZones(props){
           <div style={{fontSize:12,color:BLUE,lineHeight:1.6}}>This shows where price has historically reacted in the past. It is a study of past behaviour, not a prediction, not a signal, and not a guarantee of any future breakout or reversal.</div>
         </div>
 
+        <div style={{position:"relative",marginBottom:10,maxWidth:420}}>
+          <input value={symQuery} onChange={function(e){ setSymQuery(e.target.value); }} placeholder="Search any NSE stock or index" style={{width:"100%",boxSizing:"border-box",background:CARD2,border:"1px solid "+BD2,borderRadius:10,padding:"8px 12px",color:T1,fontSize:12,fontFamily:"inherit",outline:"none"}}/>
+          {symQuery.trim() ? (
+            <div style={{position:"absolute",top:38,left:0,right:0,background:CARD,border:"1px solid "+BD,borderRadius:10,zIndex:30,maxHeight:260,overflowY:"auto",boxShadow:"0 8px 24px rgba(0,0,0,0.3)"}}>
+              {symSearch.hits.length ? symSearch.hits.map(function(h){
+                return (
+                  <div key={h.sym} onClick={function(){ setSymKey(h.sym); setSymQuery(""); }} style={{padding:"8px 12px",borderBottom:"1px solid "+BD2,cursor:"pointer"}}>
+                    <span style={{fontSize:12,fontWeight:700,color:T1}}>{h.sym}</span>
+                    <span style={{fontSize:11,color:T3,marginLeft:8}}>{h.name}</span>
+                  </div>
+                );
+              }) : (
+                <div style={{padding:12,fontSize:11,color:T3,textAlign:"center"}}>{!symSearch.ready && !symSearch.failed ? "Loading NSE stock list..." : (symSearch.failed ? "Stock list unavailable right now." : "No match")}</div>
+              )}
+            </div>
+          ) : null}
+        </div>
         <div style={{display:"flex",gap:8,overflowX:"auto",marginBottom:16,paddingBottom:4}}>
-          {DEMO_STOCKS.slice(0,12).map(function(s,i){
-            var active = i==symIdx;
-            return <button key={s.sym} onClick={function(){setSymIdx(i);}} style={{background:active?BLUE:CARD2,border:"1px solid "+(active?BLUE:BD2),borderRadius:20,padding:"6px 14px",color:active?"#fff":T2,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",flexShrink:0}}>{s.sym}</button>;
+          {(QUICK_SYMS.indexOf(symKey)<0 ? [symKey].concat(QUICK_SYMS) : QUICK_SYMS).map(function(k){
+            var active = k==symKey;
+            return <button key={k} onClick={function(){setSymKey(k);}} style={{background:active?BLUE:CARD2,border:"1px solid "+(active?BLUE:BD2),borderRadius:20,padding:"6px 14px",color:active?"#fff":T2,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",flexShrink:0}}>{k}</button>;
           })}
         </div>
 

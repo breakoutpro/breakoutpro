@@ -1,128 +1,107 @@
-import { DEMO_STOCKS } from "../data/marketsStocks";
+import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
-import { INDICES } from "../data/marketsMeta";
-import { genSpark } from "../utils/genSpark";
-import MiniChart from "../components/MiniChart";
 import { useDensity } from "../theme/density";
-// BreakoutPro - MarketsUI. Pure black theme, neutral accents.
+import QuoteBadge from "../market/QuoteBadge";
+// BreakoutPro - MarketsUI. Rows and the sector page for the Markets tab.
+// Every number shown here is real: prices come from the shared quote store (src/market) or from
+// /api/scanner-data (daily candles). A value that is missing shows "--" or "Data unavailable".
 // Green/red only for market direction. Rules: no backtick, no triple-equals, ASCII.
 
+export function fmtPrice(v){
+  if(v==null || !isFinite(v)) return "--";
+  return v.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+export function fmtPct(v){
+  if(v==null || !isFinite(v)) return "--";
+  return (v>0?"+":"")+v.toFixed(2)+"%";
+}
 
 function BackBtn(props) {
   var TH=useTheme().c;
-  var DB=TH.bg,CB=TH.card,BD=TH.border,G=TH.up,G2=TH.up,R=TH.down,BLUE=TH.blue,T1=TH.text1,T2=TH.text2,T3=TH.text3,WARN=TH.warn;
   return (
-    <button onClick={props.onClick} style={{background:"rgba(255,255,255,0.08)",border:"none",borderRadius:8,width:44,height:44,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:16,color:T1,flexShrink:0}}>&#8592;</button>
+    <button onClick={props.onClick} style={{background:"rgba(255,255,255,0.08)",border:"none",borderRadius:8,width:44,height:44,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:16,color:TH.text1,flexShrink:0}}>&#8592;</button>
   );
 }
 
+// s: { sym, name, price, chgPct (signed, may be null), q (quote from the shared store, optional), note }
 function StockRow(props) {
   var D=useDensity();
   var TH=useTheme().c;
-  var DB=TH.bg,CB=TH.card,BD=TH.border,G=TH.up,G2=TH.up,R=TH.down,BLUE=TH.blue,T1=TH.text1,T2=TH.text2,T3=TH.text3,WARN=TH.warn;
-  var s=props.s,spark=genSpark(s.ltp,{points:14,additive:true});
+  var BD=TH.border,T1=TH.text1,T2=TH.text2,T3=TH.text3;
+  var s=props.s;
+  var pct=s.chgPct;
+  var col=pct==null?T2:(pct>0?TH.up:(pct<0?TH.down:T2));
   return (
-    <div style={{display:"flex",alignItems:"center",gap:12,padding:D.on?"6px 12px":"12px 16px",borderBottom:"1px solid "+BD,cursor:"pointer",minWidth:0}} onClick={props.onClick}>
-      <div style={{width:D.on?32:36,height:D.on?32:36,borderRadius:10,background:"rgba(255,255,255,0.04)",border:"1px solid "+BD,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-        <span style={{fontSize:12,fontWeight:800,color:T2}}>{s.sym.slice(0,3)}</span>
-      </div>
+    <div style={{display:"flex",alignItems:"center",gap:12,padding:D.on?"6px 12px":"10px 16px",borderBottom:"1px solid "+BD,cursor:"pointer",minWidth:0}} onClick={props.onClick}>
       <div style={{flex:1,minWidth:0}}>
         <div style={{fontSize:12,fontWeight:700,color:T1}}>{s.sym}</div>
-        <div style={{fontSize:12,color:T2,marginTop:D.on?2:4}}>{s.sect}</div>
+        <div style={{fontSize:11,color:T3,marginTop:2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{s.name||""}</div>
       </div>
-      <MiniChart data={spark} color={s.up?G:R} w={44} h={20}/>
-      <div style={{textAlign:"right",minWidth:80}}>
-        <div style={{fontFamily:"monospace",fontSize:12,fontWeight:800,color:T1}}>
-          Rs{s.ltp>=1000?(s.ltp/1000).toFixed(1)+"K":s.ltp.toFixed(2)}
-        </div>
-        <div style={{background:s.up?"rgba(34,197,94,0.12)":"rgba(239,68,68,0.12)",borderRadius:5,padding:D.on?"2px 8px":"4px 8px",fontSize:12,fontWeight:700,color:s.up?G2:R,marginTop:D.on?2:4}}>{s.up?"+":""}{s.chgPct.toFixed(2)}%</div>
+      <div style={{textAlign:"right",minWidth:96}}>
+        <div style={{fontFamily:"monospace",fontSize:12,fontWeight:800,color:s.price==null?T3:T1}}>{s.price==null?"--":fmtPrice(s.price)}</div>
+        <div style={{fontSize:12,fontWeight:700,color:col}}>{pct==null?"":fmtPct(pct)}</div>
+        {s.q ? <QuoteBadge quote={s.q} compact={true} size={10}/> : (s.note ? <div style={{fontSize:10,color:T3}}>{s.note}</div> : null)}
       </div>
       <span style={{color:T2,fontSize:14}}>&#8250;</span>
     </div>
   );
 }
 
-function CommodityDetail(props) {
-  var TH=useTheme().c;
-  var DB=TH.bg,CB=TH.card,BD=TH.border,G=TH.up,G2=TH.up,R=TH.down,BLUE=TH.blue,T1=TH.text1,T2=TH.text2,T3=TH.text3,WARN=TH.warn;
-  var s=props.s;
-  var spark=genSpark(s.ltp,{points:14,additive:true});
-  return (
-    <div style={{background:DB,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:24}}>
-      <div style={{background:CB,padding:"12px 16px",borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:12}}>
-        <BackBtn onClick={props.onBack}/>
-        <div style={{flex:1}}>
-          <div style={{fontSize:18,fontWeight:900,color:T1}}>{s.sym}</div>
-          <div style={{fontSize:12,color:T2}}>{s.name} - per {s.unit}</div>
-        </div>
-        <div style={{textAlign:"right"}}>
-          <div style={{fontSize:18,fontWeight:900,fontFamily:"monospace",color:s.up?G2:R}}>
-            Rs{s.ltp>=1000?(s.ltp/1000).toFixed(1)+"K":s.ltp.toFixed(2)}
-          </div>
-          <div style={{fontSize:12,fontWeight:700,color:s.up?G2:R}}>{s.up?"+":""}{s.chgPct.toFixed(2)}%</div>
-        </div>
-      </div>
-      <div style={{padding:16}}>
-        <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:16,marginBottom:12}}>
-          <MiniChart data={spark} color={s.up?G:R} w={340} h={80}/>
-        </div>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
-          {[["Sector",s.sect],["Unit","Per "+s.unit],["Exchange","MCX"],["Type",s.sect]].map(function(r){
-            return (
-              <div key={r[0]} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:"12px 8px",textAlign:"center"}}>
-                <div style={{fontSize:12,color:T2,marginBottom:4}}>{r[0]}</div>
-                <div style={{fontSize:12,fontWeight:700,color:T1}}>{r[1]}</div>
-              </div>
-            );
-          })}
-        </div>
-        <div style={{background:"rgba(249,115,22,0.06)",border:"1px solid rgba(249,115,22,0.15)",borderRadius:10,padding:12}}>
-          <div style={{fontSize:12,color:WARN}}>Educational only. Commodity prices are indicative. Not investment advice.</div>
-        </div>
-      </div>
-    </div>
-  );
-}
+var STATUS_LABEL = { breakout:"Breakout", breakdown:"Breakdown", nearhigh:"Near high", nearlow:"Near low", range:"In range" };
 
+// Sector page: main constituents of one NSE sector index from /api/scanner-data?sector=KEY
+// (real daily candles). props.s = { sym, chgPct, chg1w, chg1m } from the scanner's sector list.
 function SectorDetail(props) {
   var TH=useTheme().c;
-  var DB=TH.bg,CB=TH.card,BD=TH.border,G=TH.up,G2=TH.up,R=TH.down,BLUE=TH.blue,T1=TH.text1,T2=TH.text2,T3=TH.text3,WARN=TH.warn;
-  var s=props.s,up=s.chg>=0;
-  var stocks=DEMO_STOCKS.filter(function(st){return st.sect==s.name||s.stocks.indexOf(st.sym)!=-1;}).slice(0,8);
+  var DB=TH.bg,CB=TH.card,BD=TH.border,T1=TH.text1,T2=TH.text2,T3=TH.text3,WARN=TH.warn;
+  var s=props.s;
+  var [st,setSt]=useState({loading:true,data:null});
+  useEffect(function(){
+    var live=true;
+    setSt({loading:true,data:null});
+    fetch("/api/scanner-data?sector="+encodeURIComponent(s.sym))
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if(live) setSt({loading:false,data:(d&&d.ok)?d:null}); })
+      .catch(function(){ if(live) setSt({loading:false,data:null}); });
+    return function(){ live=false; };
+  },[s.sym]);
+  var d=st.data;
+  var rows=d&&d.stocks?d.stocks.slice().sort(function(a,b){ return (b.chgPct==null?-999:b.chgPct)-(a.chgPct==null?-999:a.chgPct); }):[];
+  var idxPct=d&&d.index?d.index.chgPct:s.chgPct;
+  var up=idxPct!=null&&idxPct>=0;
   return (
     <div style={{background:DB,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:24}}>
       <div style={{background:CB,padding:"12px 16px",borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:12}}>
         <BackBtn onClick={props.onBack}/>
         <div style={{flex:1}}>
-          <div style={{fontSize:16,fontWeight:900,color:T1}}>{s.name} Sector</div>
-          <div style={{fontSize:12,color:T2}}>{stocks.length} stocks</div>
+          <div style={{fontSize:16,fontWeight:900,color:T1}}>NIFTY {s.sym}</div>
+          <div style={{fontSize:12,color:T2}}>{d?(d.scanned+" of "+d.universe+" stocks with data"):(st.loading?"Loading...":"Data unavailable")}</div>
         </div>
-        <div style={{background:up?"rgba(34,197,94,0.12)":"rgba(239,68,68,0.12)",borderRadius:8,padding:"8px 12px"}}>
-          <div style={{fontSize:14,fontWeight:900,color:up?G2:R}}>{up?"+":""}{s.chg.toFixed(2)}%</div>
-        </div>
+        {idxPct!=null?(
+          <div style={{fontSize:14,fontWeight:900,color:up?TH.up:TH.down}}>{fmtPct(idxPct)}</div>
+        ):null}
       </div>
       <div style={{padding:16}}>
         <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,overflow:"hidden",marginBottom:12}}>
-          {stocks.map(function(st){
-            var sp=genSpark(st.ltp,{points:14,additive:true});
+          {rows.length==0?(
+            <div style={{padding:24,textAlign:"center",color:T2,fontSize:12}}>{st.loading?"Loading sector stocks...":"Data unavailable for this sector right now."}</div>
+          ):rows.map(function(r){
+            var col=r.chgPct==null?T2:(r.chgPct>0?TH.up:(r.chgPct<0?TH.down:T2));
             return (
-              <div key={st.sym} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",borderBottom:"1px solid "+BD}}>
-                <div style={{width:34,height:34,borderRadius:8,background:"rgba(255,255,255,0.04)",border:"1px solid "+BD,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-                  <span style={{fontSize:12,fontWeight:800,color:T2}}>{st.sym.slice(0,3)}</span>
+              <div key={r.sym} onClick={function(){ if(props.onStock) props.onStock({sym:r.sym}); }} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 16px",borderBottom:"1px solid "+BD,cursor:props.onStock?"pointer":"default"}}>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:12,fontWeight:700,color:T1}}>{r.sym}</div>
+                  <div style={{fontSize:11,color:T3}}>{STATUS_LABEL[r.status]||""}{r.volRatio!=null?" - Vol "+r.volRatio+"x avg":""}</div>
                 </div>
-                <div style={{flex:1}}>
-                  <div style={{fontSize:12,fontWeight:700,color:T1}}>{st.sym}</div>
-                  <div style={{fontSize:12,color:T2}}>{st.sect}</div>
-                </div>
-                <MiniChart data={sp} color={st.up?G:R} w={44} h={20}/>
-                <div style={{textAlign:"right",minWidth:76}}>
-                  <div style={{fontFamily:"monospace",fontSize:12,fontWeight:700,color:T1}}>Rs{st.ltp>=1000?(st.ltp/1000).toFixed(1)+"K":st.ltp}</div>
-                  <div style={{background:st.up?"rgba(34,197,94,0.12)":"rgba(239,68,68,0.12)",borderRadius:4,padding:"4px 8px",fontSize:12,fontWeight:700,color:st.up?G2:R}}>{st.up?"+":""}{st.chgPct.toFixed(2)}%</div>
+                <div style={{textAlign:"right",minWidth:90}}>
+                  <div style={{fontFamily:"monospace",fontSize:12,fontWeight:700,color:T1}}>{fmtPrice(r.ltp)}</div>
+                  <div style={{fontSize:12,fontWeight:700,color:col}}>{fmtPct(r.chgPct)}</div>
                 </div>
               </div>
             );
           })}
         </div>
+        {d&&rows.length?<div style={{fontSize:11,color:T3,marginBottom:12}}>Daily close {rows[0].date||""}. Status compares the close with the prior 15-session high / low.</div>:null}
         <div style={{background:"rgba(249,115,22,0.06)",border:"1px solid rgba(249,115,22,0.15)",borderRadius:10,padding:12}}>
           <div style={{fontSize:12,color:WARN}}>Educational only. Not investment advice.</div>
         </div>
@@ -131,60 +110,4 @@ function SectorDetail(props) {
   );
 }
 
-function IndexDetail(props) {
-  var TH=useTheme().c;
-  var DB=TH.bg,CB=TH.card,BD=TH.border,G=TH.up,G2=TH.up,R=TH.down,BLUE=TH.blue,T1=TH.text1,T2=TH.text2,T3=TH.text3,WARN=TH.warn;
-  var label=props.idx;
-  var idx=INDICES.find(function(i){return i.label==label;})||INDICES[0];
-  var spark=genSpark(idx.ltp,{points:14,additive:true});
-  var meta={
-    "NIFTY 50":    {pe:22.4,mcap:"Rs 2.4 Cr Cr",desc:"Top 50 large-cap NSE stocks"},
-    "SENSEX":      {pe:24.1,mcap:"Rs 3.1 Cr Cr",desc:"Top 30 large-cap BSE stocks"},
-    "BANK NIFTY":  {pe:18.2,mcap:"Rs 1.8 Cr Cr",desc:"Top 12 liquid banking stocks"},
-    "MIDCAP 50":   {pe:28.5,mcap:"Rs 0.9 Cr Cr",desc:"Mid-cap companies index"},
-    "INDIA VIX":   {pe:"N/A",mcap:"N/A",desc:"Market fear gauge - volatility index"},
-    "FINNIFTY":    {pe:20.1,mcap:"Rs 1.2 Cr Cr",desc:"Financial services index"},
-    "NIFTY IT":    {pe:29.4,mcap:"Rs 2.1 Cr Cr",desc:"Information Technology sector index"},
-    "NIFTY BANK":  {pe:18.2,mcap:"Rs 1.8 Cr Cr",desc:"Banking sector index"},
-    "NIFTY AUTO":  {pe:22.1,mcap:"Rs 0.8 Cr Cr",desc:"Automobile sector index"},
-    "NIFTY PHARMA":{pe:31.2,mcap:"Rs 0.7 Cr Cr",desc:"Pharmaceutical sector index"},
-  };
-  var d=meta[label]||{pe:"N/A",mcap:"N/A",desc:""};
-  return (
-    <div style={{background:DB,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:24}}>
-      <div style={{background:CB,padding:"12px 16px",borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:12}}>
-        <BackBtn onClick={props.onBack}/>
-        <div style={{flex:1}}>
-          <div style={{fontSize:16,fontWeight:900,color:T1}}>{idx.label}</div>
-          <div style={{fontSize:12,color:T2}}>{d.desc}</div>
-        </div>
-        <div style={{textAlign:"right"}}>
-          <div style={{fontSize:18,fontWeight:900,fontFamily:"monospace",color:idx.up?G2:R}}>
-            {idx.ltp.toLocaleString("en-IN",{minimumFractionDigits:2})}
-          </div>
-          <div style={{fontSize:12,fontWeight:700,color:idx.up?G2:R}}>{idx.up?"+":""}{idx.pct.toFixed(2)}%</div>
-        </div>
-      </div>
-      <div style={{padding:16}}>
-        <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:16,marginBottom:12}}>
-          <MiniChart data={spark} color={idx.up?G:R} w={340} h={80}/>
-        </div>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12}}>
-          {[["P/E Ratio",d.pe],["Market Cap",d.mcap]].map(function(r){
-            return (
-              <div key={r[0]} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:16,textAlign:"center"}}>
-                <div style={{fontSize:12,color:T2,marginBottom:4}}>{r[0]}</div>
-                <div style={{fontSize:14,fontWeight:800,color:T1}}>{r[1]}</div>
-              </div>
-            );
-          })}
-        </div>
-        <div style={{background:"rgba(249,115,22,0.06)",border:"1px solid rgba(249,115,22,0.15)",borderRadius:10,padding:12}}>
-          <div style={{fontSize:12,color:WARN}}>Educational only. Not investment advice.</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export { genSpark, MiniChart, BackBtn, StockRow, CommodityDetail, SectorDetail, IndexDetail };
+export { BackBtn, StockRow, SectorDetail };

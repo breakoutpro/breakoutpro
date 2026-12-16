@@ -20,18 +20,6 @@ export function pct(v){
   return isFinite(n) ? n : null;
 }
 
-// Market status in IST regardless of the device time zone.
-export function istStatus(){
-  var now = new Date();
-  var ist = new Date(now.getTime() + now.getTimezoneOffset()*60000 + 330*60000);
-  var day = ist.getDay();
-  var mins = ist.getHours()*60 + ist.getMinutes();
-  if(day==0 || day==6) return {key:"CLOSED", label:"MARKET CLOSED", sub:"Weekend"};
-  if(mins>=555 && mins<930) return {key:"OPEN", label:"MARKET OPEN", sub:"NSE live session"};
-  if(mins>=540 && mins<555) return {key:"PRE", label:"PRE-OPEN", sub:"Opens 9:15 IST"};
-  return {key:"CLOSED", label:"MARKET CLOSED", sub:"Opens 9:15 IST"};
-}
-
 export var TNUM = {fontVariantNumeric:"tabular-nums"};
 
 // props: title, right (node), children, radius (default 8), mb (margin-bottom)

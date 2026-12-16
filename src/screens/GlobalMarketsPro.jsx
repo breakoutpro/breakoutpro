@@ -1,15 +1,15 @@
 import { useState, useRef, useEffect } from "react";
-import { DEMO_LABEL, REAL_NAME_MAP, REGIONS, DEMO_ITEMS, REAL_ITEMS_BY_REGION, EDUCATIONAL_TEXT, generateInsight } from "./GlobalMarketsData";
+import { REAL_NAME_MAP, REGIONS, REGION_ITEMS, REAL_ITEMS_BY_REGION, EDUCATIONAL_TEXT, generateInsight } from "./GlobalMarketsData";
+import { useGiftNifty } from "../hooks/useGiftNifty";
 import { useGlobalMarketsBookmarks } from "../hooks/useGlobalMarketsBookmarks";
 import { useTheme } from "../theme/ThemeProvider";
 
 // BreakoutPro - GlobalMarketsPro.jsx
 // Reuses the existing real /api/market-mood-data endpoint (already used
-// by Market Mood) for the 6 global instruments it genuinely provides -
-// not a duplicate API. Every other requested instrument has no real
-// source, so it uses fixed illustrative figures, clearly and permanently
-// labeled "Educational / Demo Global Markets" - never Math.random, never
-// live, never a market-direction prediction.
+// by Market Mood) for the global instruments it genuinely provides, plus
+// the GIFT NIFTY feed. An instrument with no connected source shows "--"
+// and "No data source" - never a fixed or random figure, never a
+// market-direction prediction.
 // Rules: no backtick, no triple-equals, ASCII only.
 
 var CARD="#101318",BD="#20242D";
@@ -39,7 +39,7 @@ function Tile(props){
         <span onClick={function(e){ e.stopPropagation(); props.onBookmark(); }} style={{fontSize:14,color:props.saved?T2:T3,cursor:"pointer",minWidth:32,minHeight:32,display:"flex",alignItems:"center",justifyContent:"center"}}>{props.saved?"\u2605":"\u2606"}</span>
       </div>
       <div style={{fontSize:14,fontWeight:800,color:col}}>{c==null?"--":((c>=0?"+":"")+c.toFixed(2)+"%")}</div>
-      {!props.isReal ? <div style={{fontSize:12,color:T2,marginTop:4}}>Demo</div> : <div style={{fontSize:12,color:BLUE,marginTop:4}}>Real</div>}
+      {!props.isReal ? <div style={{fontSize:12,color:T3,marginTop:4}}>No data source</div> : <div style={{fontSize:12,color:BLUE,marginTop:4}}>{c==null ? "Data unavailable" : "Real"}</div>}
     </div>
   );
 }
@@ -59,6 +59,7 @@ export default function GlobalMarketsPro(props){
   var [search, setSearch] = useState("");
   var [realStatus, setRealStatus] = useState("loading");
   var [realData, setRealData] = useState({});
+  var gift = useGiftNifty();
 
   var abortRef = useRef(null);
   var mountedRef = useRef(true);
@@ -81,6 +82,8 @@ export default function GlobalMarketsPro(props){
         var map = {};
         var items = (data && data.global && data.global.items) || [];
         items.forEach(function(it){ map[it.name] = it.chgPct; });
+        var ng = data && data.macro && data.macro.natGas;
+        if(ng && typeof ng.chgPct=="number") map["Natural Gas"] = ng.chgPct;
         setRealData(map);
         setRealStatus(items.length>0 ? "ok" : "empty");
       })
@@ -92,13 +95,15 @@ export default function GlobalMarketsPro(props){
   }
 
   var realNames = REAL_ITEMS_BY_REGION[region] || [];
-  var realTiles = realNames.map(function(displayName){
-    var apiName = REAL_NAME_MAP[displayName];
-    var chg = realData.hasOwnProperty(apiName) ? realData[apiName] : null;
+  var allTiles = (REGION_ITEMS[region] || []).map(function(displayName){
+    var chg = null;
+    if(displayName=="Gift Nifty") chg = gift && typeof gift.chgPct=="number" ? gift.chgPct : null;
+    else {
+      var apiName = REAL_NAME_MAP[displayName] || displayName;
+      chg = realData.hasOwnProperty(apiName) && typeof realData[apiName]=="number" ? realData[apiName] : null;
+    }
     return { name:displayName, chgPct:chg };
-  });
-  var demoTiles = DEMO_ITEMS[region] || [];
-  var allTiles = realTiles.concat(demoTiles).filter(function(t){
+  }).filter(function(t){
     return !search.trim() || t.name.toLowerCase().indexOf(search.trim().toLowerCase())>=0;
   });
 
@@ -108,7 +113,7 @@ export default function GlobalMarketsPro(props){
         <button onClick={onBack} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>
         <div>
           <div style={{fontSize:18,fontWeight:800,color:T1}}>Global Markets Dashboard Pro</div>
-          <div style={{fontSize:12,color:T2}}>Real data where available, demo elsewhere</div>
+          <div style={{fontSize:12,color:T2}}>Live data where a source is connected</div>
         </div>
       </div>
 
@@ -124,12 +129,6 @@ export default function GlobalMarketsPro(props){
 
         {realStatus=="error" ? (
           <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:16,textAlign:"center",color:R,fontSize:12,marginBottom:16}}>Real data temporarily unavailable. <button onClick={loadReal} style={{background:"none",border:"1px solid "+BLUE,borderRadius:16,padding:"8px 16px",color:BLUE,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",marginTop:8,minHeight:44}}>Retry</button></div>
-        ) : null}
-
-        {(demoTiles.length>0) ? (
-          <div style={{background:"rgba(37,99,235,0.08)",border:"1px solid rgba(37,99,235,0.2)",borderRadius:8,padding:"8px 12px",marginBottom:12,display:"inline-block"}}>
-            <span style={{fontSize:12,fontWeight:700,color:T2}}>{DEMO_LABEL.toUpperCase()} (for instruments marked Demo below)</span>
-          </div>
         ) : null}
 
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>

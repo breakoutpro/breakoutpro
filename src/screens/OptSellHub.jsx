@@ -1,10 +1,14 @@
 import { useState } from "react";
-import { getOptionsIntel, toneColor } from "./OptionsIntelData";
+import { useOptionChainSnapshot } from "../hooks/useOptionChainSnapshot";
+import { useSharedMood } from "../state/sharedMood";
 import OptSellHubDetail from "./OptSellHubDetail";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 // BreakoutPro - OptSellHub.jsx
-// Option Sellers Daily Hub (educational). Reuses OptionsIntel data + daily commentary,
+// Option Sellers Daily Hub (educational). Dashboard values are live only: NIFTY
+// option chain (useOptionChainSnapshot), market mood and India VIX (shared mood feed);
+// anything without a source reads "Data unavailable". Plus study prompts,
 // expiry education, risk reminders. SEBI-safe. Rules: no backtick, no triple-equals, ASCII.
 
 var BG="#050505",CARD="#101318",CARD2="#0B0E13",BD="#1B2330",BD2="#141821";
@@ -22,13 +26,14 @@ function daysToExpiry(){
   }catch(e){ return 0; }
 }
 
+// Study prompts (general, no market readings): what to check on the live data.
 var COMMENTARY=[
-  {q:"What changed today?", a:"Spot held above max pain while put writing increased at lower strikes, a sign writers expect support to hold."},
-  {q:"How did volatility behave?", a:"IV stayed in the lower-middle of its range, so option premiums were moderate, not rich."},
-  {q:"How is Time Decay evolving?", a:"With expiry approaching, Theta is rising. Time decay now favours sellers more strongly each day."},
-  {q:"How are option writers positioned?", a:"Two-sided writing is active, with heavy calls near the upper wall and puts near the lower wall, framing a range."},
-  {q:"What is the OI structure?", a:"Highest call OI sits at the call wall above spot; highest put OI at the put wall below, a classic range setup."},
-  {q:"What risks should learners understand?", a:"A sudden breakout from the range, an IV spike before events, and Gamma risk near expiry are the key things to study today."}
+  {q:"What should I compare first?", a:"Compare spot with Max Pain and with the highest call and put OI strikes on the live chain. Spot between the two walls is a range structure."},
+  {q:"How do I read volatility?", a:"Check India VIX and the ATM IV. Low readings mean moderate premiums; a sudden rise raises premiums and the risk on short positions."},
+  {q:"How does Time Decay evolve?", a:"Theta rises as expiry approaches, so time decay works more strongly for sellers in the final days."},
+  {q:"How do I read writer positioning?", a:"Large call OI above spot and large put OI below spot show where writers are defending. Watch whether those strikes shift during the day."},
+  {q:"What does PCR tell me?", a:"PCR above 1 means more put OI than call OI. Read it together with price; on its own it can mislead in trending markets."},
+  {q:"What risks should learners study?", a:"A breakout from the range, an IV spike before events, and Gamma risk near expiry are the key risks for option sellers."}
 ];
 
 var EXPIRY_EDU=[
@@ -56,7 +61,8 @@ export default function OptSellHub(props){
   // Theme-sourced overrides - shadow the module-level hardcoded fallbacks above.
   var BG = theme.c.bg, CARD = theme.c.card, CARD2 = theme.c.card2, BLUE=theme.c.blue, T2 = theme.c.text2, T3 = theme.c.text3; T1=theme.c.text1; UP=theme.c.up;
 
-  var data=getOptionsIntel("NIFTY");
+  var oc=useOptionChainSnapshot("NIFTY");
+  var mm=useSharedMood();
   var [tab,setTab]=useState("dash");
   var [detail,setDetail]=useState(null);
   var [detail,setDetail]=useState(null);
@@ -66,15 +72,25 @@ export default function OptSellHub(props){
 
   if(detail) return <OptSellHubDetail id={detail} onBack={function(){setDetail(null);}} onOpen={function(id){setDetail(id);}}/>;
 
-  // pick key metrics for the daily dashboard
-  var flat=[]; data.metrics.forEach(function(g){ g.items.forEach(function(m){ flat.push(m); }); });
-  function find(k){ return flat.filter(function(m){return m.key==k;})[0]; }
-  var dash=["pcr","maxpain","timedecay","ivrank","ivcrush","oibuild","oichange","callwall","putwall","writers","expmove"].map(find).filter(Boolean);
+  // Key metrics for the daily dashboard: live NIFTY option chain only.
+  var sm=oc.state=="ok"?oc.summary:null;
+  function fin(v){ return typeof v=="number"&&isFinite(v); }
+  function strike(v){ return fin(v)?v.toLocaleString("en-IN"):null; }
+  var dash=[
+    {key:"pcr",label:"PCR (OI)",val:sm&&fin(sm.pcr)?sm.pcr.toFixed(2):null},
+    {key:"maxpain",label:"Max Pain",val:sm?strike(sm.maxPain):null},
+    {key:"callwall",label:"Call Wall",val:sm&&sm.callWall?strike(sm.callWall.strike):null},
+    {key:"putwall",label:"Put Wall",val:sm&&sm.putWall?strike(sm.putWall.strike):null},
+    {key:"volchange",label:"ATM IV",val:sm&&fin(sm.atmIv)?sm.atmIv.toFixed(1)+"%":null}
+  ];
+  var mood=mm&&mm.mood&&mm.mood.score!=null?mm.mood:null;
+  var vix=mm&&mm.data&&mm.data.indices&&mm.data.indices.VIX&&fin(mm.data.indices.VIX.ltp)?mm.data.indices.VIX.ltp:null;
+  var ocNote=oc.state=="loading"?"Loading...":"Data unavailable";
 
   function speak(){
-    try{ if(!window.speechSynthesis)return; window.speechSynthesis.cancel();
+    try{
       var txt=COMMENTARY.map(function(c){return c.q+" "+c.a;}).join(" ");
-      var u=new SpeechSynthesisUtterance(txt); u.lang="en-IN"; u.rate=0.95; window.speechSynthesis.speak(u);
+      engineSpeak(txt);
     }catch(e){}
   }
 
@@ -115,40 +131,23 @@ export default function OptSellHub(props){
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:8}}>
               <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12}}>
                 <div style={{fontSize:12,color:T2}}>Market Mood</div>
-                <div style={{fontSize:14,fontWeight:800,color:UP,marginTop:4}}>Range, Up Tilt</div>
+                <div style={{fontSize:14,fontWeight:800,color:mood?T1:T3,marginTop:4}}>{mood?mood.label:"Data unavailable"}</div>
               </div>
               <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12}}>
                 <div style={{fontSize:12,color:T2}}>India VIX</div>
-                <div style={{fontSize:14,fontWeight:800,color:T1,marginTop:4}}>13.8 <span style={{fontSize:12,color:UP}}>Calm</span></div>
+                <div style={{fontSize:14,fontWeight:800,color:vix!=null?T1:T3,marginTop:4}}>{vix!=null?vix.toFixed(2):"Data unavailable"}</div>
               </div>
             </div>
 
-            {/* key metrics grid (reused from OptionsIntel) */}
+            {/* key metrics grid (live NIFTY option chain) */}
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:16}}>
               {dash.map(function(m){
-                var col=toneColor(m.tone);
+                var col=m.val!=null?T1:T3;
                 return (
                   <div key={m.key} onClick={function(){setDetail(m.key);}} style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12,cursor:"pointer"}}>
                     <div style={{fontSize:12,color:T2}}>{m.label}</div>
-                    <div style={{fontSize:14,fontWeight:800,color:col,marginTop:4,fontFamily:"monospace"}}>{m.val}</div>
+                    <div style={{fontSize:14,fontWeight:800,color:col,marginTop:4,fontFamily:"monospace"}}>{m.val!=null?m.val:ocNote}</div>
                     <div style={{fontSize:12,color:BLUE,marginTop:4}}>Learn &#8594;</div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* OI heatmap */}
-            <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12,marginBottom:16}}>
-              <div style={{fontSize:12,fontWeight:800,color:T1,marginBottom:4}}>Open Interest Heatmap</div>
-              <div style={{fontSize:12,color:T3,marginBottom:12}}>Put OI (green) vs Call OI (red) by strike</div>
-              {data.heatmap.map(function(h,i){
-                return (
-                  <div key={i} style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
-                    <span style={{fontSize:12,color:T2,width:42,fontFamily:"monospace",flexShrink:0}}>{h.strike}</span>
-                    <div style={{flex:1,display:"flex",gap:4,height:13}}>
-                      <div style={{flex:1,display:"flex",justifyContent:"flex-end",background:CARD2,borderRadius:"3px 0 0 3px",overflow:"hidden"}}><div style={{width:h.put+"%",background:"rgba(34,197,94,0.55)"}}></div></div>
-                      <div style={{flex:1,background:CARD2,borderRadius:"0 3px 3px 0",overflow:"hidden"}}><div style={{width:h.call+"%",background:"rgba(239,68,68,0.55)"}}></div></div>
-                    </div>
                   </div>
                 );
               })}

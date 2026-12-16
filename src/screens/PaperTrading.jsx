@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { nowT } from "../utils/helpers";
-import { OptionChainView } from "./OptionChainView";
+import { useQuotes } from "../market/useQuotes";
 
 import { useTheme } from "../theme/ThemeProvider";
 var DB = "#0A0E1A";
@@ -16,70 +16,75 @@ var T2 = "#8899BB";
 var STARTING_BALANCE = 100000;
 var FREE_TRADES = 5;
 
+// Instruments for virtual practice. Symbols and contract units only - no prices.
+// A paper order is filled only at a real quote from the shared quote store
+// (useQuotes -> /api/market?action=snapshot). Equity symbols have such a quote;
+// futures, options, MCX and currency contracts have no connected live source,
+// so their order button stays disabled with a note instead of using a made-up price.
 var MARKETS = {
   equity: {
     label:"Equity", color:BLUE, icon:"EQ",
     stocks:[
-      {sym:"RELIANCE",  ltp:2845.60, lot:1,  type:"equity"},
-      {sym:"TCS",       ltp:3654.20, lot:1,  type:"equity"},
-      {sym:"HDFCBANK",  ltp:1742.50, lot:1,  type:"equity"},
-      {sym:"ICICIBANK", ltp:1289.30, lot:1,  type:"equity"},
-      {sym:"INFY",      ltp:1567.80, lot:1,  type:"equity"},
-      {sym:"WIPRO",     ltp:478.90,  lot:1,  type:"equity"},
-      {sym:"SBIN",      ltp:812.30,  lot:1,  type:"equity"},
-      {sym:"TATAMOTORS",ltp:945.60,  lot:1,  type:"equity"},
-      {sym:"AXISBANK",  ltp:1156.70, lot:1,  type:"equity"},
-      {sym:"BAJFINANCE",ltp:7234.50, lot:1,  type:"equity"},
-      {sym:"MARUTI",    ltp:13240,   lot:1,  type:"equity"},
-      {sym:"SUNPHARMA", ltp:1678.40, lot:1,  type:"equity"},
-      {sym:"LT",        ltp:3456.20, lot:1,  type:"equity"},
-      {sym:"ADANIENT",  ltp:2876.40, lot:1,  type:"equity"},
-      {sym:"ITC",       ltp:467.80,  lot:1,  type:"equity"},
+      {sym:"RELIANCE",  lot:1,  type:"equity"},
+      {sym:"TCS",       lot:1,  type:"equity"},
+      {sym:"HDFCBANK",  lot:1,  type:"equity"},
+      {sym:"ICICIBANK", lot:1,  type:"equity"},
+      {sym:"INFY",      lot:1,  type:"equity"},
+      {sym:"WIPRO",     lot:1,  type:"equity"},
+      {sym:"SBIN",      lot:1,  type:"equity"},
+      {sym:"TATAMOTORS",lot:1,  type:"equity"},
+      {sym:"AXISBANK",  lot:1,  type:"equity"},
+      {sym:"BAJFINANCE",lot:1,  type:"equity"},
+      {sym:"MARUTI",    lot:1,  type:"equity"},
+      {sym:"SUNPHARMA", lot:1,  type:"equity"},
+      {sym:"LT",        lot:1,  type:"equity"},
+      {sym:"ADANIENT",  lot:1,  type:"equity"},
+      {sym:"ITC",       lot:1,  type:"equity"},
     ]
   },
   fno: {
     label:"F&O", color:BLUE, icon:"FO",
     stocks:[
-      {sym:"NIFTY 50",    ltp:23622.90, lot:50,  type:"futures", expiry:"26 Jun"},
-      {sym:"BANKNIFTY",   ltp:56814.80, lot:15,  type:"futures", expiry:"26 Jun"},
-      {sym:"FINNIFTY",    ltp:24123.45, lot:40,  type:"futures", expiry:"26 Jun"},
-      {sym:"MIDCPNIFTY",  ltp:17265.90, lot:75,  type:"futures", expiry:"26 Jun"},
-      {sym:"RELIANCE FUT",ltp:2850.00,  lot:250, type:"futures", expiry:"26 Jun"},
-      {sym:"TCS FUT",     ltp:3658.00,  lot:150, type:"futures", expiry:"26 Jun"},
+      {sym:"NIFTY 50",    lot:50,  type:"futures"},
+      {sym:"BANKNIFTY",   lot:15,  type:"futures"},
+      {sym:"FINNIFTY",    lot:40,  type:"futures"},
+      {sym:"MIDCPNIFTY",  lot:75,  type:"futures"},
+      {sym:"RELIANCE FUT",lot:250, type:"futures"},
+      {sym:"TCS FUT",     lot:150, type:"futures"},
     ]
   },
   commodity: {
     label:"Commodity", color:BLUE, icon:"CM",
     stocks:[
-      {sym:"GOLD",       ltp:71245, lot:1,   type:"commodity", unit:"10g",   exchange:"MCX"},
-      {sym:"SILVER",     ltp:87654, lot:1,   type:"commodity", unit:"kg",    exchange:"MCX"},
-      {sym:"CRUDEOIL",   ltp:6823,  lot:100, type:"commodity", unit:"bbl",   exchange:"MCX"},
-      {sym:"NATURALGAS", ltp:243,   lot:1250,type:"commodity", unit:"mmbtu", exchange:"MCX"},
-      {sym:"COPPER",     ltp:812,   lot:2500,type:"commodity", unit:"kg",    exchange:"MCX"},
-      {sym:"ZINC",       ltp:289,   lot:5000,type:"commodity", unit:"kg",    exchange:"MCX"},
-      {sym:"ALUMINIUM",  ltp:234,   lot:5000,type:"commodity", unit:"kg",    exchange:"MCX"},
-      {sym:"COTTON",     ltp:57890, lot:4,   type:"commodity", unit:"bale",  exchange:"MCX"},
+      {sym:"GOLD",       lot:1,   type:"commodity", unit:"10g",   exchange:"MCX"},
+      {sym:"SILVER",     lot:1,   type:"commodity", unit:"kg",    exchange:"MCX"},
+      {sym:"CRUDEOIL",   lot:100, type:"commodity", unit:"bbl",   exchange:"MCX"},
+      {sym:"NATURALGAS", lot:1250,type:"commodity", unit:"mmbtu", exchange:"MCX"},
+      {sym:"COPPER",     lot:2500,type:"commodity", unit:"kg",    exchange:"MCX"},
+      {sym:"ZINC",       lot:5000,type:"commodity", unit:"kg",    exchange:"MCX"},
+      {sym:"ALUMINIUM",  lot:5000,type:"commodity", unit:"kg",    exchange:"MCX"},
+      {sym:"COTTON",     lot:4,   type:"commodity", unit:"bale",  exchange:"MCX"},
     ]
   },
   options: {
     label:"Options", color:"#EC4899", icon:"OP",
     stocks:[
-      {sym:"NIFTY",    spot:23622.90, lot:50,  type:"options", expiry:"26 Jun"},
-      {sym:"BANKNIFTY",spot:56814.80, lot:15,  type:"options", expiry:"26 Jun"},
-      {sym:"FINNIFTY", spot:24123.45, lot:40,  type:"options", expiry:"26 Jun"},
-      {sym:"RELIANCE", spot:2845.60,  lot:250, type:"options", expiry:"26 Jun"},
-      {sym:"TCS",      spot:3654.20,  lot:150, type:"options", expiry:"26 Jun"},
+      {sym:"NIFTY",    lot:50,  type:"options"},
+      {sym:"BANKNIFTY",lot:15,  type:"options"},
+      {sym:"FINNIFTY", lot:40,  type:"options"},
+      {sym:"RELIANCE", lot:250, type:"options"},
+      {sym:"TCS",      lot:150, type:"options"},
     ]
   },
   currency: {
     label:"Currency", color:BLUE, icon:"FX",
     stocks:[
-      {sym:"USDINR",  ltp:83.42,  lot:1000, type:"currency", pair:"USD/INR"},
-      {sym:"EURINR",  ltp:90.12,  lot:1000, type:"currency", pair:"EUR/INR"},
-      {sym:"GBPINR",  ltp:106.34, lot:1000, type:"currency", pair:"GBP/INR"},
-      {sym:"JPYINR",  ltp:0.5412, lot:100000,type:"currency",pair:"JPY/INR"},
-      {sym:"AUDINR",  ltp:54.23,  lot:1000, type:"currency", pair:"AUD/INR"},
-      {sym:"EURUSD",  ltp:1.0812, lot:1000, type:"currency", pair:"EUR/USD"},
+      {sym:"USDINR",  lot:1000, type:"currency", pair:"USD/INR"},
+      {sym:"EURINR",  lot:1000, type:"currency", pair:"EUR/INR"},
+      {sym:"GBPINR",  lot:1000, type:"currency", pair:"GBP/INR"},
+      {sym:"JPYINR",  lot:100000,type:"currency",pair:"JPY/INR"},
+      {sym:"AUDINR",  lot:1000, type:"currency", pair:"AUD/INR"},
+      {sym:"EURUSD",  lot:1000, type:"currency", pair:"EUR/USD"},
     ]
   },
 };
@@ -104,7 +109,10 @@ function loadPT() {
 
 function savePT(d) { try{localStorage.setItem("bp_pt2",JSON.stringify(d));}catch(e){} }
 
-function genPrice(base) { return parseFloat((base*(1+(Math.random()-0.48)*0.005)).toFixed(base<10?4:2)); }
+// Which markets have a live quote source (see note above MARKETS).
+var LIVE_MARKETS = { equity:true };
+var EQ_SYMS = MARKETS.equity.stocks.map(function(s){ return s.sym; });
+function tradable(q){ return !!(q && typeof q.price=="number" && q.price>0 && q.status!="STALE" && q.status!="UNAVAILABLE"); }
 
 function fmt(n) {
   if(Math.abs(n)>=100000) return (n/100000).toFixed(2)+"L";
@@ -126,9 +134,6 @@ export default function PaperTrading(props) {
   var [mkt, setMkt] = useState("equity");
   var [tab, setTab] = useState("trade");
   var [selSym, setSelSym] = useState("RELIANCE");
-  var [optSym, setOptSym] = useState("NIFTY");
-  var [showChain, setShowChain] = useState(false);
-  var [optOrder, setOptOrder] = useState(null);
   var [side, setSide] = useState("BUY");
   var [qty, setQty] = useState("1");
   var [orderType, setOrderType] = useState("MARKET");
@@ -136,11 +141,12 @@ export default function PaperTrading(props) {
   var [sl, setSl] = useState("");
   var [tgt, setTgt] = useState("");
   var [msg, setMsg] = useState(null);
-  var [prices, setPrices] = useState(function(){
-    var p={};
-    Object.values(MARKETS).forEach(function(m){m.stocks.forEach(function(s){p[s.sym]=s.ltp;});});
-    return p;
-  });
+  // Live quotes for every equity symbol (list + any open equity position).
+  var posSyms = data.positions.filter(function(p){ return LIVE_MARKETS[p.market]; }).map(function(p){ return p.sym; });
+  var quoteSyms = EQ_SYMS.concat(posSyms.filter(function(x){ return EQ_SYMS.indexOf(x)<0; }));
+  var qs = useQuotes(quoteSyms).quotes;
+  function quoteOf(sym, market){ return LIVE_MARKETS[market] ? (qs[sym] || null) : null; }
+  function livePx(sym, market){ var q = quoteOf(sym, market); return tradable(q) ? q.price : null; }
 
   useEffect(function(){
     if(data.lastDate!=today()){
@@ -149,29 +155,18 @@ export default function PaperTrading(props) {
     }
   },[]);
 
-  useEffect(function(){
-    var t=setInterval(function(){
-      setPrices(function(prev){
-        var np=Object.assign({},prev);
-        Object.values(MARKETS).forEach(function(m){
-          m.stocks.forEach(function(s){np[s.sym]=genPrice(prev[s.sym]||s.ltp);});
-        });
-        return np;
-      });
-    },3000);
-    return function(){clearInterval(t);};
-  },[]);
-
   var allStocks = MARKETS[mkt].stocks;
   var selStock = allStocks.find(function(s){return s.sym==selSym;})||allStocks[0];
-  var ltp = prices[selSym]||selStock.ltp;
+  var selQuote = quoteOf(selStock.sym, mkt);
+  var ltp = livePx(selStock.sym, mkt);   // null when there is no usable live quote
+  var hasPx = ltp!=null;
   var tradesLeft = Math.max(0, FREE_TRADES - data.tradesUsed);
   var canTrade = isPrem||tradesLeft>0;
 
   var positions = data.positions.map(function(p){
-    var pl=prices[p.sym]||p.entry;
-    var pnl=(pl-p.entry)*p.qty*(p.side=="BUY"?1:-1);
-    return Object.assign({},p,{ltp:pl,pnl:pnl,pnlPct:((pnl/(p.entry*p.qty))*100).toFixed(2)});
+    var pl=livePx(p.sym, p.market);
+    var pnl=pl!=null?(pl-p.entry)*p.qty*(p.side=="BUY"?1:-1):0;
+    return Object.assign({},p,{ltp:pl,pnl:pnl,pnlPct:pl!=null?((pnl/(p.entry*p.qty))*100).toFixed(2):"--"});
   });
 
   var openPnl=positions.reduce(function(s,p){return s+p.pnl;},0);
@@ -180,28 +175,32 @@ export default function PaperTrading(props) {
 
   function placeOrder(){
     if(!canTrade){showMsg("error","Daily limit! Upgrade PRO for unlimited trades.");return;}
+    if(!hasPx){showMsg("error","No live price for "+selStock.sym+" right now.");return;}
     var q=parseFloat(qty);
     if(!q||q<=0){showMsg("error","Invalid quantity");return;}
     var px=orderType=="LIMIT"?parseFloat(limitPx):ltp;
     if(!px||px<=0){showMsg("error","Enter valid price");return;}
     var cost=px*q;
     if(side=="BUY"&&cost>data.balance){showMsg("error","Insufficient balance! Need Rs"+fmt(cost));return;}
-    var pos={id:Date.now(),sym:selSym,market:mkt,side:side,qty:q,entry:px,
+    var pos={id:Date.now(),sym:selStock.sym,market:mkt,side:side,qty:q,entry:px,
       sl:sl?parseFloat(sl):null,tgt:tgt?parseFloat(tgt):null,
       time:nowT(),
       date:new Date().toLocaleDateString("en-IN"),type:selStock.type};
     var nb=side=="BUY"?data.balance-cost:data.balance;
     var nd=Object.assign({},data,{balance:nb,positions:data.positions.concat([pos]),tradesUsed:data.tradesUsed+1,lastDate:today()});
     setData(nd);savePT(nd);
-    showMsg("success",side+" "+q+" "+selSym+" @ Rs"+px.toFixed(2)+" placed!");
+    showMsg("success",side+" "+q+" "+selStock.sym+" @ Rs"+px.toFixed(2)+" placed!");
     setSl("");setTgt("");setLimitPx("");
   }
 
   function closePos(posId){
+    var cur=data.positions.find(function(p){return p.id==posId;});
+    if(!cur) return;
+    var ep=livePx(cur.sym, cur.market);
+    if(ep==null){showMsg("error","No live price for "+cur.sym+" right now - cannot square off.");return;}
     setData(function(prev){
       var pos=prev.positions.find(function(p){return p.id==posId;});
       if(!pos) return prev;
-      var ep=prices[pos.sym]||pos.entry;
       var pnl=(ep-pos.entry)*pos.qty*(pos.side=="BUY"?1:-1);
       var won=pnl>=0;
       var nb=prev.balance+(pos.side=="BUY"?pos.qty*ep:pos.qty*(2*pos.entry-ep));
@@ -294,11 +293,11 @@ export default function PaperTrading(props) {
             <div style={{display:"flex",gap:4,overflowX:"auto",paddingBottom:4}}>
               {allStocks.map(function(s){
                 var act=selSym==s.sym;
-                var lp=prices[s.sym]||s.ltp;
+                var lp=livePx(s.sym, mkt);
                 return (
                   <button key={s.sym} onClick={function(){setSelSym(s.sym);}} style={{background:act?MARKETS[mkt].color+"22":"rgba(255,255,255,0.04)",border:"1px solid "+(act?MARKETS[mkt].color:BD),borderRadius:8,padding:"8px 8px",flexShrink:0,cursor:"pointer",fontFamily:"inherit",textAlign:"center",minWidth:70}}>
                     <div style={{fontSize:12,fontWeight:700,color:act?MARKETS[mkt].color:T1}}>{s.sym}</div>
-                    <div style={{fontFamily:"monospace",fontSize:12,color:act?MARKETS[mkt].color:T2}}>Rs{lp>=1000?(lp/1000).toFixed(1)+"K":lp.toFixed(2)}</div>
+                    <div style={{fontFamily:"monospace",fontSize:12,color:act?MARKETS[mkt].color:T2}}>{lp!=null?"Rs"+(lp>=1000?(lp/1000).toFixed(1)+"K":lp.toFixed(2)):"--"}</div>
                     {s.lot>1?<div style={{fontSize:12,color:T2}}>Lot:{s.lot}</div>:null}
                   </button>
                 );
@@ -309,12 +308,11 @@ export default function PaperTrading(props) {
           {/* LTP Card */}
           <div style={{background:CB,border:"1px solid rgba(0,200,83,0.2)",borderRadius:16,padding:"12px 16px",marginBottom:12,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
             <div>
-              <div style={{fontSize:22,fontWeight:900,fontFamily:"monospace",color:T1}}>Rs{ltp.toLocaleString("en-IN",{minimumFractionDigits:2})}</div>
-              <div style={{fontSize:12,color:T2,marginTop:4}}>{selSym} &#8226; Simulated Live Price</div>
+              {hasPx?<div style={{fontSize:22,fontWeight:900,fontFamily:"monospace",color:T1}}>Rs{ltp.toLocaleString("en-IN",{minimumFractionDigits:2})}</div>:<div style={{fontSize:14,fontWeight:700,color:T2}}>Live price unavailable</div>}
+              <div style={{fontSize:12,color:T2,marginTop:4}}>{selStock.sym} &#8226; {hasPx?(selQuote.status=="LIVE"?"Live price":"Last price ("+selQuote.status+")"):(LIVE_MARKETS[mkt]?"Waiting for a live quote":"No live source for this segment")}</div>
             </div>
             <div style={{textAlign:"right"}}>
               {selStock.lot>1?<div style={{fontSize:12,color:BLUE,fontWeight:600}}>Lot: {selStock.lot}</div>:null}
-              {selStock.expiry?<div style={{fontSize:12,color:T2}}>Exp: {selStock.expiry}</div>:null}
               {selStock.exchange?<div style={{fontSize:12,color:BLUE}}>{selStock.exchange}</div>:null}
               {selStock.pair?<div style={{fontSize:12,color:BLUE}}>{selStock.pair}</div>:null}
             </div>
@@ -339,7 +337,7 @@ export default function PaperTrading(props) {
           {orderType=="LIMIT"||orderType=="SL-L"?(
             <div style={{marginBottom:8}}>
               <div style={{fontSize:12,color:T2,marginBottom:4}}>Limit Price</div>
-              <input style={inp} type="number" placeholder={"LTP: "+ltp.toFixed(2)} value={limitPx} onChange={function(e){setLimitPx(e.target.value);}}/>
+              <input style={inp} type="number" placeholder={hasPx?"LTP: "+ltp.toFixed(2):"Limit price"} value={limitPx} onChange={function(e){setLimitPx(e.target.value);}}/>
             </div>
           ):null}
 
@@ -368,12 +366,13 @@ export default function PaperTrading(props) {
           {/* Order value */}
           <div style={{background:side=="BUY"?"rgba(0,200,83,0.06)":"rgba(239,68,68,0.06)",border:"1px solid "+(side=="BUY"?"rgba(0,200,83,0.15)":"rgba(239,68,68,0.15)"),borderRadius:10,padding:"12px 16px",marginBottom:12,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
             <div style={{fontSize:12,color:T2}}>Order Value</div>
-            <div style={{fontSize:14,fontWeight:700,color:side=="BUY"?G2:R}}>Rs{fmt(ltp*(parseFloat(qty)||1))}</div>
+            <div style={{fontSize:14,fontWeight:700,color:side=="BUY"?G2:R}}>{hasPx?"Rs"+fmt(ltp*(parseFloat(qty)||1)):"--"}</div>
           </div>
 
-          <button onClick={placeOrder} disabled={!canTrade} style={{width:"100%",background:canTrade?(side=="BUY"?G:R):"rgba(255,255,255,0.1)",border:"none",borderRadius:14,padding:"16px",color:canTrade?"#fff":T2,fontSize:14,fontWeight:900,cursor:canTrade?"pointer":"default",fontFamily:"inherit",marginBottom:12}}>
-            {canTrade?side+" "+selSym:"Upgrade for Unlimited Trades"}
+          <button onClick={placeOrder} disabled={!canTrade||!hasPx} style={{width:"100%",background:canTrade&&hasPx?(side=="BUY"?G:R):"rgba(255,255,255,0.1)",border:"none",borderRadius:14,padding:"16px",color:canTrade&&hasPx?"#fff":T2,fontSize:14,fontWeight:900,cursor:canTrade&&hasPx?"pointer":"default",fontFamily:"inherit",marginBottom:hasPx?12:4}}>
+            {!canTrade?"Upgrade for Unlimited Trades":(hasPx?side+" "+selStock.sym:"Order disabled - no live price")}
           </button>
+          {!hasPx?<div style={{fontSize:12,color:T2,marginBottom:12,textAlign:"center"}}>{LIVE_MARKETS[mkt]?"Paper orders fill only at a live quote. Try again when the quote loads.":"Live quotes for this segment are not connected yet, so paper orders are off here."}</div>:null}
 
           <div style={{background:"rgba(249,115,22,0.06)",border:"1px solid rgba(249,115,22,0.15)",borderRadius:10,padding:12}}>
             <div style={{fontSize:12,color:theme.c.warn,lineHeight:1.7}}>DISCLAIMER: This is a paper trading simulator for educational practice only. All money is virtual. No real money is involved. This is NOT investment advice. Not SEBI registered. Past simulated performance does not guarantee real market results. Always consult a SEBI registered advisor before real trading.</div>
@@ -400,11 +399,11 @@ export default function PaperTrading(props) {
                       <span style={{background:p.side=="BUY"?"rgba(0,200,83,0.15)":"rgba(239,68,68,0.15)",color:p.side=="BUY"?G2:R,borderRadius:4,padding:"4px 8px",fontSize:12,fontWeight:700}}>{p.side}</span>
                       <span style={{fontSize:14,fontWeight:800,color:T1}}>{p.sym}</span>
                     </div>
-                    <div style={{fontSize:12,color:T2}}>Qty: {p.qty} | Entry: Rs{p.entry.toFixed(2)} | LTP: Rs{p.ltp.toFixed(2)}</div>
+                    <div style={{fontSize:12,color:T2}}>Qty: {p.qty} | Entry: Rs{p.entry.toFixed(2)} | LTP: {p.ltp!=null?"Rs"+p.ltp.toFixed(2):"unavailable"}</div>
                   </div>
                   <div style={{textAlign:"right"}}>
-                    <div style={{fontSize:16,fontWeight:900,color:p.pnl>=0?G2:R}}>{p.pnl>=0?"+":""}Rs{fmt(p.pnl)}</div>
-                    <div style={{fontSize:12,color:p.pnl>=0?G2:R}}>{p.pnlPct}%</div>
+                    <div style={{fontSize:16,fontWeight:900,color:p.ltp==null?T2:(p.pnl>=0?G2:R)}}>{p.ltp==null?"--":(p.pnl>=0?"+":"")+"Rs"+fmt(p.pnl)}</div>
+                    <div style={{fontSize:12,color:p.ltp==null?T2:(p.pnl>=0?G2:R)}}>{p.ltp==null?"":p.pnlPct+"%"}</div>
                   </div>
                 </div>
                 {(p.sl||p.tgt)?(

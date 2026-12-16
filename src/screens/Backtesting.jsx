@@ -1,6 +1,12 @@
 import { useState } from "react";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { fetchDailyCandles } from "../hooks/useDailyCandles";
+// BreakoutPro - Backtesting.jsx
+// Strategy backtests on REAL daily candles from /api/market?action=procandles&tf=1D (Dhan
+// historical, Yahoo backup on the server). The chosen period is tested after a 22-session
+// indicator warm-up. With no candles the screen says "Data unavailable" and does not run.
+// Educational only. Rules: no backtick, no triple-equals, ASCII only.
 var DB="#0A0E1A",CB="#0F1629",BD="#1E2D4A";
 var BLUE="#3B82F6",BLUE2="#60A5FA";
 var UP="#22C55E",DOWN="#EF4444";
@@ -14,30 +20,12 @@ var STRATEGIES=[
   {id:"breakout",  label:"Breakout Strategy",desc:"Buy 52-week high breakout with volume"},
 ];
 
-var SYMBOLS=["NIFTY","RELIANCE","TCS","HDFCBANK","ICICIBANK","TATAMOTORS","INFY","SBIN","BAJFINANCE","WIPRO"];
-var TIMEFRAMES=["1D","1W","1M","3M","6M","1Y"];
-
-function genCandle(prev,seed){
-  var s=seed;
-  function r(){s=(s*9301+49297)%233280;return s/233280;}
-  var chg=(r()-0.48)*prev*0.015;
-  var o=parseFloat(prev.toFixed(2));
-  var c=parseFloat((prev+chg).toFixed(2));
-  var h=parseFloat((Math.max(o,c)+r()*prev*0.005).toFixed(2));
-  var l=parseFloat((Math.min(o,c)-r()*prev*0.005).toFixed(2));
-  var vol=Math.floor(500000+r()*2000000);
-  return{o:o,h:h,l:l,c:c,vol:vol};
-}
-
-function genCandles(startPrice,count,seedBase){
-  var arr=[],price=startPrice;
-  for(var i=0;i<count;i++){
-    var cd=genCandle(price,seedBase+i*7);
-    arr.push(cd);
-    price=cd.c;
-  }
-  return arr;
-}
+var SYMBOLS=["NIFTY","BANKNIFTY","RELIANCE","TCS","HDFCBANK","ICICIBANK","INFY","SBIN","BAJFINANCE","LT"];
+var TIMEFRAMES=["3M","6M","1Y","2Y"];
+var PERIOD_SESSIONS={"3M":63,"6M":126,"1Y":250,"2Y":500};
+var WARMUP=22;
+var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function istDay(sec){ var d=new Date((sec+19800)*1000); return d.getUTCDate()+" "+MON[d.getUTCMonth()]+" "+d.getUTCFullYear(); }
 
 function calcEMA(candles,period){
   var k=2/(period+1),ema=candles[0].c;
@@ -45,7 +33,7 @@ function calcEMA(candles,period){
 }
 
 function calcRSI(candles,period){
-  if(period===undefined)period=14;
+  if(period==undefined)period=14;
   var gains=[],losses=[];
   for(var i=1;i<candles.length;i++){
     var d=candles[i].c-candles[i-1].c;
@@ -57,7 +45,7 @@ function calcRSI(candles,period){
   for(var j=period;j<gains.length;j++){
     avgG=(avgG*(period-1)+gains[j])/period;
     avgL=(avgL*(period-1)+losses[j])/period;
-    result.push(avgL===0?100:100-(100/(1+avgG/avgL)));
+    result.push(avgL==0?100:100-(100/(1+avgG/avgL)));
   }
   return result;
 }
@@ -73,36 +61,36 @@ function runBacktest(candles,strategyId){
     var c=candles[i];
     var signal=null;
 
-    if(strategyId==="ema_cross"){
+    if(strategyId=="ema_cross"){
       if(!position&&ema9[i]>ema21[i]&&ema9[i-1]<=ema21[i-1]) signal="BUY";
       else if(position&&ema9[i]<ema21[i]&&ema9[i-1]>=ema21[i-1]) signal="SELL";
-    } else if(strategyId==="rsi"){
+    } else if(strategyId=="rsi"){
       var ri=i-22+rsi.length-(candles.length-22);
       if(ri>=0&&ri<rsi.length){
         if(!position&&rsi[ri]<30) signal="BUY";
         else if(position&&rsi[ri]>70) signal="SELL";
       }
-    } else if(strategyId==="supertrend"){
+    } else if(strategyId=="supertrend"){
       var trend=c.c>((c.h+c.l)/2+2*(c.h-c.l));
       var prevTrend=candles[i-1].c>((candles[i-1].h+candles[i-1].l)/2+2*(candles[i-1].h-candles[i-1].l));
       if(!position&&trend&&!prevTrend) signal="BUY";
       else if(position&&!trend&&prevTrend) signal="SELL";
-    } else if(strategyId==="macd"){
+    } else if(strategyId=="macd"){
       var macd12=ema9[i],macd26=ema21[i];
       var pm12=ema9[i-1],pm26=ema21[i-1];
       if(!position&&macd12>macd26&&pm12<=pm26) signal="BUY";
       else if(position&&macd12<macd26&&pm12>=pm26) signal="SELL";
-    } else if(strategyId==="breakout"){
+    } else if(strategyId=="breakout"){
       var recent=candles.slice(Math.max(0,i-52),i);
       var high52=Math.max.apply(null,recent.map(function(r){return r.h;}));
       if(!position&&c.c>high52*0.99&&c.vol>candles[i-1].vol*1.5) signal="BUY";
       else if(position&&c.c<position.entry*0.97) signal="SELL";
     }
 
-    if(signal==="BUY"&&!position){
+    if(signal=="BUY"&&!position){
       var qty=Math.floor(equity/c.c);
       position={entry:c.c,qty:qty,i:i};
-    } else if(signal==="SELL"&&position){
+    } else if(signal=="SELL"&&position){
       var pnl=(c.c-position.entry)*position.qty;
       equity+=pnl;
       if(equity>peak)peak=equity;
@@ -149,20 +137,24 @@ export default function Backtesting(props){
   var [result,setResult]=useState(null);
   var [running,setRunning]=useState(false);
   var [showTrades,setShowTrades]=useState(false);
+  var [info,setInfo]=useState(null);
 
   function runTest(){
-    setRunning(true);setResult(null);setShowTrades(false);
-    setTimeout(function(){
-      var counts={"1D":30,"1W":60,"1M":90,"3M":180,"6M":252,"1Y":365};
-      var count=counts[timeframe]||252;
-      var bases={"NIFTY":23800,"RELIANCE":2845,"TCS":3654,"HDFCBANK":1742,"ICICIBANK":1289,"TATAMOTORS":876,"INFY":1567,"SBIN":824,"BAJFINANCE":7234,"WIPRO":478};
-      var base=bases[symbol]||1000;
-      var seed=symbol.split("").reduce(function(s,c){return s+c.charCodeAt(0);},0)*strategy.length;
-      var candles=genCandles(base,count,seed);
-      var res=runBacktest(candles,strategy);
-      setResult(res);
+    setRunning(true);setResult(null);setShowTrades(false);setInfo(null);
+    var sym=symbol, tf=timeframe, st=strategy;
+    fetchDailyCandles(sym).then(function(d){
+      var all=d.state=="ok"?d.candles:[];
+      var n=PERIOD_SESSIONS[tf]||250;
+      var rows=all.slice(-(n+WARMUP)).map(function(k){ return {t:k.t,o:k.o,h:k.h,l:k.l,c:k.c,vol:k.v}; });
+      if(rows.length<WARMUP+20){
+        setInfo({error:true});
+        setRunning(false);
+        return;
+      }
+      setResult(runBacktest(rows,st));
+      setInfo({from:istDay(rows[WARMUP].t),to:istDay(rows[rows.length-1].t),sessions:rows.length-WARMUP,source:d.source,short:rows.length<n+WARMUP});
       setRunning(false);
-    },800);
+    });
   }
 
   var strat=STRATEGIES.find(function(s){return s.id==strategy;})||STRATEGIES[0];
@@ -174,7 +166,7 @@ export default function Backtesting(props){
         <button onClick={onBack} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:14,cursor:"pointer"}}>&#8592;</button>
         <div style={{flex:1}}>
           <div style={{fontSize:18,fontWeight:900,color:T1}}>Backtesting</div>
-          <div style={{fontSize:12,color:T2}}>Test strategies on simulated price data - Educational only</div>
+          <div style={{fontSize:12,color:T2}}>Test strategies on real daily candles - Educational only</div>
         </div>
       </div>
 
@@ -187,7 +179,7 @@ export default function Backtesting(props){
             {STRATEGIES.map(function(s){
               var act=strategy==s.id;
               return (
-                <div key={s.id} onClick={function(){setStrategy(s.id);setResult(null);}} style={{background:act?"rgba(59,130,246,0.12)":CB,border:"1px solid "+(act?BLUE:BD),borderRadius:12,padding:"12px 16px",cursor:"pointer",display:"flex",alignItems:"center",gap:12}}>
+                <div key={s.id} onClick={function(){setStrategy(s.id);setResult(null);setInfo(null);}} style={{background:act?"rgba(59,130,246,0.12)":CB,border:"1px solid "+(act?BLUE:BD),borderRadius:12,padding:"12px 16px",cursor:"pointer",display:"flex",alignItems:"center",gap:12}}>
                   <div style={{width:10,height:10,borderRadius:"50%",background:act?BLUE:T3,flexShrink:0}}></div>
                   <div style={{flex:1}}>
                     <div style={{fontSize:12,fontWeight:700,color:act?BLUE2:T1}}>{s.label}</div>
@@ -206,7 +198,7 @@ export default function Backtesting(props){
             <div style={{display:"flex",flexWrap:"wrap",gap:4}}>
               {SYMBOLS.map(function(s){
                 var act=symbol==s;
-                return <button key={s} onClick={function(){setSymbol(s);setResult(null);}} style={{background:act?"rgba(37,99,235,0.2)":"rgba(255,255,255,0.04)",border:"1px solid "+(act?BLUE:BD),borderRadius:6,padding:"4px 8px",color:act?BLUE:T2,fontSize:12,fontWeight:act?700:400,cursor:"pointer",fontFamily:"inherit"}}>{s}</button>;
+                return <button key={s} onClick={function(){setSymbol(s);setResult(null);setInfo(null);}} style={{background:act?"rgba(37,99,235,0.2)":"rgba(255,255,255,0.04)",border:"1px solid "+(act?BLUE:BD),borderRadius:6,padding:"4px 8px",color:act?BLUE:T2,fontSize:12,fontWeight:act?700:400,cursor:"pointer",fontFamily:"inherit"}}>{s}</button>;
               })}
             </div>
           </div>
@@ -215,7 +207,7 @@ export default function Backtesting(props){
             <div style={{display:"flex",flexWrap:"wrap",gap:4}}>
               {TIMEFRAMES.map(function(t){
                 var act=timeframe==t;
-                return <button key={t} onClick={function(){setTimeframe(t);setResult(null);}} style={{background:act?"rgba(139,92,246,0.2)":"rgba(255,255,255,0.04)",border:"1px solid "+(act?BLUE:BD),borderRadius:6,padding:"4px 8px",color:act?"#A78BFA":T2,fontSize:12,fontWeight:act?700:400,cursor:"pointer",fontFamily:"inherit"}}>{t}</button>;
+                return <button key={t} onClick={function(){setTimeframe(t);setResult(null);setInfo(null);}} style={{background:act?"rgba(139,92,246,0.2)":"rgba(255,255,255,0.04)",border:"1px solid "+(act?BLUE:BD),borderRadius:6,padding:"4px 8px",color:act?"#A78BFA":T2,fontSize:12,fontWeight:act?700:400,cursor:"pointer",fontFamily:"inherit"}}>{t}</button>;
               })}
             </div>
           </div>
@@ -226,16 +218,19 @@ export default function Backtesting(props){
           {running?(
             <><div style={{width:14,height:14,border:"2px solid rgba(255,255,255,0.3)",borderTopColor:"#fff",borderRadius:"50%",animation:"bt-spin 0.8s linear infinite"}}></div><span>Running Backtest...</span></>
           ):(
-            <><span>&#9654;</span><span>Run Backtest — {symbol} {strat.label} {timeframe}</span></>
+            <><span>&#9654;</span><span>Run Backtest - {symbol} {strat.label} {timeframe}</span></>
           )}
         </button>
+
+        {info&&info.error?(
+          <div style={{background:CB,border:"1px solid "+BD,borderRadius:12,padding:12,marginBottom:12,fontSize:12,color:T2}}>Data unavailable - no daily candles for {symbol} right now. Backtest not run.</div>
+        ):null}
 
         {/* Results */}
         {result&&(
           <div>
             <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
-              <span style={{fontSize:12,fontWeight:800,color:BLUE,background:"rgba(37,99,235,0.12)",border:"1px solid rgba(37,99,235,0.3)",padding:"4px 8px",borderRadius:5,letterSpacing:0.5}}>SIMULATED DATA</span>
-              <span style={{fontSize:12,color:T3}}>Results use generated price series, not real historical market prices.</span>
+              <span style={{fontSize:12,color:T3}}>Daily candles {info?info.from:""} to {info?info.to:""} ({info?info.sessions:0} sessions{info&&info.source?", "+info.source:""}){info&&info.short?" - less history than the period asked for":""}</span>
             </div>
             {/* Summary Cards */}
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
@@ -296,7 +291,7 @@ export default function Backtesting(props){
             )}
 
             <div style={{background:"rgba(37,99,235,0.08)",border:"1px solid rgba(37,99,235,0.2)",borderRadius:10,padding:"8px 12px"}}>
-              <div style={{fontSize:12,color:BLUE}}>&#9888; Educational simulation only. Past performance does not guarantee future results. Not SEBI registered. Not investment advice.</div>
+              <div style={{fontSize:12,color:BLUE}}>&#9888; Educational backtest on past prices only. Past performance does not guarantee future results. Not SEBI registered. Not investment advice.</div>
             </div>
           </div>
         )}

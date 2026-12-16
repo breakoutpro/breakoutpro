@@ -8,7 +8,6 @@ import { useWatchlist } from "./hooks/useWatchlist";
 import { useMarketBackgroundRun } from "./hooks/useMarketBackgroundRun";
 import { useStockSearch, findInstrument } from "./market/instruments";
 import MarketStatusDot from "./components/MarketStatusDot";
-import ProvenanceBadge from "./components/ProvenanceBadge";
 import { ThemeProvider, useTheme } from "./theme/ThemeProvider";
 import BrandLogo from "./components/BrandLogo";
 import DisclaimerTicker from "./components/DisclaimerTicker";
@@ -149,7 +148,7 @@ function MoreScreen(props) {
       {id:"watchlist",  label:"My Watchlist",          sub:"Track favorite stocks"},
     ]},
     {title:"Tools & Calculators", items:[
-      {id:"datahub",  label:"Data Hub",             sub:"100+ data points, 15 categories"},
+      {id:"datahub",  label:"Data Hub",             sub:"Indices, breadth, options, FII/DII in one place"},
       {id:"voice",    label:"AI Voice Assistant",  sub:"Ask market questions by voice"},
       {id:"backtest", label:"Backtesting",          sub:"Test strategies on historical data"},
       {id:"strategy", label:"Strategy Builder",     sub:"Create custom buy/sell rules"},
@@ -161,7 +160,7 @@ function MoreScreen(props) {
       {id:"morning",    label:"Morning Pulse",      sub:"AI overnight + market briefing"},
       {id:"marketclose",label:"Market Close Summary",sub:"Today's recap and tomorrow's watch"},
       {id:"news",       label:"Market News",        sub:"Live news feed from ET Markets"},
-      {id:"ipo",        label:"IPO Center Pro",       sub:"Educational/Demo IPO Center - details, timeline, education"},
+      {id:"ipo",        label:"IPO Center Pro",       sub:"Live IPO list when the feed answers, plus IPO basics"},
       {id:"settings",   label:"Settings",           sub:"Alerts, notifications, preferences"},
       {id:"referral",   label:"Refer & Earn",       sub:"Invite friends, unlock Premium"},
       {id:"share",      label:"Share Posters",      sub:"Create shareable market posters"},
@@ -174,12 +173,12 @@ function MoreScreen(props) {
       {id:"rangeintel", label:"Range Intelligence", sub:"Multi-timeframe range structure - educational analysis"},
       {id:"stockresearchpro", label:"AI Stock Research Pro", sub:"Real technical analysis, honest data-availability"},
       {id:"marketreplay", label:"Market Replay Simulator", sub:"Replay real historical candles, mark your decisions"},
-      {id:"econcalendar", label:"Economic Calendar Pro", sub:"Educational/Demo Calendar - RBI, Fed, CPI, earnings & more"},
+      {id:"econcalendar", label:"Economic Calendar Pro", sub:"Next F&O expiry and what each event means"},
       {id:"fiidii", label:"FII / DII Activity", sub:"Daily institutional cash flow from NSE"},
       {id:"rotation", label:"Sector Rotation", sub:"Leading and lagging sectors vs NIFTY 50"},
-      {id:"marketheatmap", label:"Market Heatmap Pro", sub:"Real sector data where available, demo elsewhere"},
-      {id:"dividendtracker", label:"Dividend Tracker Pro", sub:"Educational/Demo Dividend Tracker - dates, yield & more"},
-      {id:"globalmarketspro", label:"Global Markets Dashboard Pro", sub:"Real data where available, demo elsewhere"},
+      {id:"marketheatmap", label:"Market Heatmap Pro", sub:"NIFTY 50, Bank Nifty and sector heatmaps"},
+      {id:"dividendtracker", label:"Dividend Tracker Pro", sub:"Dividend dates and yield explained"},
+      {id:"globalmarketspro", label:"Global Markets Dashboard Pro", sub:"Global indices, crude, dollar and more"},
       {id:"alertcenterpro", label:"Alert Center Pro", sub:"Manage your own alert rules, saved locally"},
       {id:"sub",        label:"Go Premium",         sub:"Unlock unlimited features", action:true},
     ]},

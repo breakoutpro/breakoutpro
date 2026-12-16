@@ -1,5 +1,5 @@
 // BreakoutPro - ScannerData.jsx
-// Scanner Hub catalog (8 sections) + mock scanner results. API-ready for Dhan.
+// Scanner Hub catalog (8 sections). Results come from live scanner screens, not from this file.
 // Terminology stays English. Rules: no backtick, no triple-equals, ASCII only.
 
 // Section catalog. Each item: id, title, desc, pro flag, kind (route type).
@@ -81,55 +81,3 @@ export var SECTIONS = [
   ]}
 ];
 
-// Mock scanner results - replace with dataService later. Each result has why/what/meaning/risk.
-export function getScanResults(id){
-  var base=MOCK[id]||MOCK._default;
-  return base;
-}
-
-var STOCKS=[
-  {sym:"RELIANCE",ltp:"2,845",pct:1.7,up:true},
-  {sym:"SBIN",ltp:"812",pct:2.3,up:true},
-  {sym:"TATASTEEL",ltp:"148",pct:-1.2,up:false},
-  {sym:"INFY",ltp:"1,568",pct:0.9,up:true},
-  {sym:"WIPRO",ltp:"174",pct:-2.1,up:false},
-  {sym:"ICICIBANK",ltp:"1,289",pct:1.4,up:true}
-];
-
-var MOCK = {
-  _default:{
-    results:STOCKS,
-    why:"These stocks match the scanner's technical criteria right now.",
-    what:"The scanner detected a notable change in price, volume, or positioning.",
-    meaning:"Use this as a starting point for your own study, not as a signal to act.",
-    risk:"Scanners detect conditions, not certainties. Always confirm with your own analysis."
-  },
-  breakout:{
-    results:STOCKS.filter(function(s){return s.up;}),
-    why:"Price closed above a recent resistance zone with rising volume.",
-    what:"A breakout is when price clears a level many traders were watching.",
-    meaning:"Breakouts show momentum, but many fail; confirmation and volume matter.",
-    risk:"False breakouts are common. A breakout is not a buy recommendation."
-  },
-  breakdown:{
-    results:STOCKS.filter(function(s){return !s.up;}),
-    why:"Price closed below a recent support zone with rising volume.",
-    what:"A breakdown is when price falls through a level buyers were defending.",
-    meaning:"Breakdowns show weakness, but can reverse; context matters.",
-    risk:"Breakdowns can trap sellers on a bounce. Not a sell recommendation."
-  },
-  pcr:{
-    results:STOCKS.slice(0,4),
-    why:"PCR for these names moved to an extreme versus their recent range.",
-    what:"PCR compares put OI to call OI to gauge positioning.",
-    meaning:"Extreme PCR can signal crowded positioning, sometimes contrarian.",
-    risk:"PCR alone is not directional. Pair with price and OI."
-  },
-  gammablast:{
-    results:STOCKS.slice(0,3),
-    why:"High gamma near the money with expiry approaching.",
-    what:"Gamma blast describes fast moves when dealer hedging accelerates.",
-    meaning:"Educational concept showing how option mechanics can amplify moves.",
-    risk:"High gamma cuts both ways and is very risky near expiry."
-  }
-};

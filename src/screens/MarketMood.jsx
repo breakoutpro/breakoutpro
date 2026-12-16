@@ -16,7 +16,9 @@ import NextMoveCard from "./NextMoveCard";
 import { useNextMove } from "../hooks/useNextMove";
 import { useLang, t as tr } from "../i18n/translations";
 import { directionSpeech } from "./DirectionEngine";
-import { DEMO_MOOD, DEMO_AI, DEMO_DATA, DEMO_LEVELS, DEMO_EVOLUTION, DEMO_EVOLUTION_DATES, DEMO_RISK, DEMO_TRADE_BIAS, DEMO_BREADTH } from "./MarketMoodDemoData";
+import { useScannerData } from "./home/hooks/useScannerData";
+import { useGiftNifty } from "../hooks/useGiftNifty";
+import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 
 // BreakoutPro - MarketMood.jsx
 // AI Market Mood - full open page. Owns page COMPOSITION only.
@@ -28,11 +30,7 @@ import { DEMO_MOOD, DEMO_AI, DEMO_DATA, DEMO_LEVELS, DEMO_EVOLUTION, DEMO_EVOLUT
 
 function speakText(t){
   try{
-    if(!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(t);
-    u.lang = "en-IN"; u.rate = 1; u.pitch = 1;
-    window.speechSynthesis.speak(u);
+    engineSpeak(t);
   }catch(e){}
 }
 
@@ -41,17 +39,19 @@ export default function MarketMood(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
   var MT = buildMT(theme);
   var mm = props.mm || {};
-  // DEMO FALLBACK: the app is not yet launched with live NSE/BSE APIs.
-  // If the real useMarketMood() pipeline has no score yet, fall back to
-  // MarketMoodDemoData - same exact shape as the real mm object, so this
-  // is the ONLY place that changes when live data is ready. Remove this
-  // fallback block (and only this block) to switch to live-only behavior.
-  var usingDemo = !mm.mood || mm.mood.score==null;
-  var mood = usingDemo ? DEMO_MOOD : mm.mood;
-  var ai = usingDemo ? DEMO_AI : (mm.ai || null);
-  var data = usingDemo ? DEMO_DATA : (mm.data || null);
+  // Live only: every value below comes from the real useMarketMood() state.
+  // With no score yet the mood-dependent sections say so; nothing is filled in.
+  var mood = mm.mood || null;
+  var noMood = !mood || mood.score==null;
+  var ai = mm.ai || null;
+  var data = mm.data || null;
   var session = mm.session || "";
-  var status = usingDemo ? "ok" : (mm.status || "loading");
+  var status = mm.status || "loading";
+  // Breadth: the shared scanner store (advancing / declining over the scanned
+  // NIFTY 50 stocks - not whole-exchange breadth, labelled as such).
+  var scan = useScannerData();
+  var breadth = scan && scan.breadth && scan.breadth.total > 0 ? scan.breadth : null;
+  var gift = useGiftNifty();
 
   var responsive = useResponsive();
   var cols = responsive.columns || 1;
@@ -87,7 +87,7 @@ export default function MarketMood(props){
   var nextMove = nm.nextMove;
   var srcTs = nm.srcTs;
   var isLiveNow = !!(nextMove && nextMove.price && nextMove.price.kind=="live");
-  var vixQ = !usingDemo && mm.data && mm.data.indices ? mm.data.indices.VIX : null;
+  var vixQ = data && data.indices ? data.indices.VIX : null;
 
   // Fires exactly once per genuine open (component mount), not on
   // re-render - matches the ANALYTICS_EVENTS allow-list in
@@ -98,7 +98,7 @@ export default function MarketMood(props){
 
   function onVoice(){
     var t = buildVoiceSummary(mood, ai, session);
-    if(!usingDemo && direction){ t = t + " " + directionSpeech(direction); }
+    if(direction){ t = t + " " + directionSpeech(direction); }
     setSpeaking(true);
     speakText(t);
     setTimeout(function(){ setSpeaking(false); }, 1000);
@@ -137,16 +137,11 @@ export default function MarketMood(props){
           <div style={{padding:"32px 0",textAlign:"center",color:MT.T2,fontSize:12}}>You are offline. Showing last-known data where available.</div>
         ) : (
           <>
-        {usingDemo ? (
-          <div style={{background:MT.WARN+"18",border:"1px solid "+MT.WARN+"55",borderRadius:8,padding:"4px 8px",marginBottom:gapV,display:"inline-flex",alignItems:"center",gap:6,fontSize:11,fontWeight:800,color:MT.WARN}}>
-            <span>&#9888;</span> DEMO DATA &#8212; NOT LIVE
-          </div>
-        ) : null}
         {/* NEXT MOVE INTELLIGENCE - the compact primary card. Everything else
             (evidence, EMA values, market mood, timeline, data quality) sits in
             ONE collapsed "Detailed Analysis" section directly below it. */}
         <NextMoveCard nextMove={nextMove} wideLayout={wideLayout} gapV={gapV} padV={padV}/>
-        <DetailedAnalysis nextMove={nextMove} mood={usingDemo ? null : mood} evolution={evolution} vixQuote={vixQ} usingDemo={usingDemo} wideLayout={wideLayout} gapV={gapV} padV={padV}/>
+        <DetailedAnalysis nextMove={nextMove} mood={noMood ? null : mood} evolution={evolution} vixQuote={vixQ} usingDemo={noMood} wideLayout={wideLayout} gapV={gapV} padV={padV}/>
 
         {/* MARKET INTELLIGENCE - grounded AI text. Shown only when real text
             exists; there are no placeholder cards. (The old "Market Mood
@@ -207,15 +202,20 @@ export default function MarketMood(props){
             {[["NIFTY", niftyRow], ["BANKNIFTY", bankRow], ["SENSEX", sensexRow], ["GIFTNIFTY", null], ["VIX", vixRow]].map(function(pair,i){
               var key = pair[0], row = pair[1];
               if(key==="GIFTNIFTY"){
+                var gUp = gift && gift.chgPct!=null ? gift.chgPct>=0 : null;
                 return (
-                  <div key={i} style={{marginBottom:wideLayout?0:8}}>
+                  <div key={i} style={{background:MT.CARD2,border:"1px solid "+MT.BD,borderRadius:8,padding:"6px 7px",marginBottom:wideLayout?0:6,boxSizing:"border-box",minWidth:0}}>
                     <div style={{fontSize:10,fontWeight:700,color:MT.T2,marginBottom:2}}>GIFT NIFTY</div>
-                    <div style={{fontSize:11,color:MT.T2}}>Unavailable</div>
-                    <div style={{fontSize:9,color:MT.T3,marginTop:2}}>No verified provider connected yet.</div>
+                    {gift && gift.ltp!=null ? (
+                      <div>
+                        <div style={{fontSize:13,fontWeight:800,color:MT.T1}}>{Number(gift.ltp).toLocaleString("en-IN",{maximumFractionDigits:2})}</div>
+                        {gift.chgPct!=null ? <div style={{fontSize:10,fontWeight:700,color:gUp?MT.SENT_GREEN:MT.SENT_RED}}>{gUp?"\u25b2 ":"\u25bc "}({(gUp?"+":"")+Number(gift.chgPct).toFixed(2)}%)</div> : null}
+                        {gift.asOf ? <div style={{fontSize:9,color:MT.T3,marginTop:1}}>{tr("nm.idx.asof",{t:formatIstTime(gift.asOf)})}</div> : null}
+                      </div>
+                    ) : <div style={{fontSize:11,color:MT.T2}}>Data unavailable</div>}
                   </div>
                 );
               }
-              var lvl = DEMO_LEVELS[key];
               return (
                 <div key={i} style={{background:MT.CARD2,border:"1px solid "+MT.BD,borderRadius:8,padding:"6px 7px",marginBottom:wideLayout?0:6,boxSizing:"border-box",minWidth:0}}>
                   <div style={{fontSize:10,fontWeight:700,color:MT.T2,marginBottom:2}}>{row.name}</div>
@@ -224,16 +224,9 @@ export default function MarketMood(props){
                       <div style={{fontSize:13,fontWeight:800,color:MT.T1}}>{row.ltp}</div>
                       <div style={{fontSize:10,fontWeight:700,color:row.up==null?MT.T2:(row.up?MT.SENT_GREEN:MT.SENT_RED)}}>{row.up==null?"":(row.up?"\u25b2 ":"\u25bc ")}{row.absChange ? row.absChange+" " : ""}({row.chgPct})</div>
                       {row.dayLow && row.dayHigh ? <div style={{fontSize:9,color:MT.T3,marginTop:1}}>Low: {row.dayLow} &nbsp; High: {row.dayHigh}</div> : null}
-                      {!usingDemo ? <div style={{fontSize:9,color:MT.T3,marginTop:1}}>{row.sourceTs ? tr("nm.idx.asof",{t:formatIstTime(row.sourceTs)}) : tr("nm.src.na")}</div> : null}
-                      {!usingDemo && data && data.indexHistory && data.indexHistory[key] && data.indexHistory[key].points && data.indexHistory[key].points.length>=2 ? (
+                      <div style={{fontSize:9,color:MT.T3,marginTop:1}}>{row.sourceTs ? tr("nm.idx.asof",{t:formatIstTime(row.sourceTs)}) : tr("nm.src.na")}</div>
+                      {data && data.indexHistory && data.indexHistory[key] && data.indexHistory[key].points && data.indexHistory[key].points.length>=2 ? (
                         <div style={{marginTop:4}}><Sparkline points={data.indexHistory[key].points} inverse={key==="VIX"} height={28}/></div>
-                      ) : null}
-                      {usingDemo && lvl ? (
-                        <div style={{marginTop:8,paddingTop:8,borderTop:"1px solid "+MT.BD,fontSize:11,color:MT.T2}}>
-                          <div>Support: <b style={{color:MT.T1}}>{lvl.support.toLocaleString("en-IN")}</b></div>
-                          <div>Resistance: <b style={{color:MT.T1}}>{lvl.resistance.toLocaleString("en-IN")}</b></div>
-                          <div>Trend: <b style={{color:MT.T1}}>{lvl.trend}</b></div>
-                        </div>
                       ) : null}
                     </div>
                   ) : <div style={{fontSize:11,color:MT.T2}}>Data unavailable</div>}
@@ -280,15 +273,16 @@ export default function MarketMood(props){
 
           <div style={{marginBottom:wideLayout?0:8}}>
             <SectionHead>MARKET BREADTH</SectionHead>
-            {usingDemo ? (
+            {breadth ? (
               <div style={{background:MT.CARD,border:"1px solid "+MT.BD,borderRadius:8,padding:padV}}>
                 <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,textAlign:"center"}}>
-                  <div><div style={{fontSize:10,color:MT.T3}}>Advances</div><div style={{fontSize:13,fontWeight:800,color:MT.SENT_GREEN}}>{DEMO_BREADTH.advances} ({DEMO_BREADTH.advPct}%)</div></div>
-                  <div><div style={{fontSize:10,color:MT.T3}}>Declines</div><div style={{fontSize:13,fontWeight:800,color:MT.SENT_RED}}>{DEMO_BREADTH.declines} ({DEMO_BREADTH.decPct}%)</div></div>
-                  <div><div style={{fontSize:10,color:MT.T3}}>Unchanged</div><div style={{fontSize:13,fontWeight:800,color:MT.T1}}>{DEMO_BREADTH.unchanged} ({DEMO_BREADTH.unchPct}%)</div></div>
+                  <div><div style={{fontSize:10,color:MT.T3}}>Advances</div><div style={{fontSize:13,fontWeight:800,color:MT.SENT_GREEN}}>{breadth.adv}</div></div>
+                  <div><div style={{fontSize:10,color:MT.T3}}>Declines</div><div style={{fontSize:13,fontWeight:800,color:MT.SENT_RED}}>{breadth.dec}</div></div>
+                  <div><div style={{fontSize:10,color:MT.T3}}>Unchanged</div><div style={{fontSize:13,fontWeight:800,color:MT.T1}}>{breadth.unch}</div></div>
                 </div>
+                <div style={{fontSize:9,color:MT.T3,marginTop:4}}>NIFTY 50 stocks scanned: {breadth.total}{scan.generatedAt ? " \u2022 " : ""}{scan.generatedAt ? formatIstTime(scan.generatedAt) : ""}</div>
               </div>
-            ) : <UnavailableCard title="Market Breadth" hideTitle={true} note="No verified advance/decline provider connected yet."/>}
+            ) : <UnavailableCard title="Market Breadth" hideTitle={true} note="Data unavailable"/>}
           </div>
 
           <div>
@@ -328,31 +322,12 @@ export default function MarketMood(props){
         <div style={{display:wideLayout?"grid":"block",gridTemplateColumns:wideLayout?"repeat(4, 1fr)":undefined,gap:gapV,marginBottom:gapV,alignItems:"start"}}>
           <div style={{marginBottom:wideLayout?0:8}}>
             <SectionHead>3-DAY EVOLUTION</SectionHead>
-            {usingDemo ? (
-              <div style={{background:MT.CARD,border:"1px solid "+MT.BD,borderRadius:8,padding:padV}}>
-                <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-                  {DEMO_EVOLUTION.map(function(m,i){
-                    return (
-                      <span key={i} style={{display:"flex",alignItems:"center",gap:8}}>
-                        <span style={{fontSize:12,fontWeight:700,color:MT.T1}}>{m}</span>
-                        {i<DEMO_EVOLUTION.length-1 ? <span style={{color:MT.T3}}>&#8594;</span> : null}
-                      </span>
-                    );
-                  })}
-                </div>
-                <div style={{fontSize:11,color:MT.T3,marginTop:6}}>{DEMO_EVOLUTION_DATES.join(" - ")}</div>
-              </div>
-            ) : <EvolutionCard evolution={evolution}/>}
+            <EvolutionCard evolution={evolution}/>
           </div>
           <div style={{marginBottom:wideLayout?0:8}}>
             <SectionHead>RISK LEVEL</SectionHead>
             <div style={{background:MT.CARD,border:"1px solid "+MT.BD,borderRadius:8,padding:padV}}>
-              {usingDemo ? (
-                <div>
-                  <div style={{fontSize:13,fontWeight:800,color:MT.WARN,marginBottom:4}}>{DEMO_RISK.level}</div>
-                  <div style={{fontSize:12,color:MT.T3}}>{DEMO_RISK.note}</div>
-                </div>
-              ) : vixRow && vixRow.available ? (function(){
+              {vixRow && vixRow.available ? (function(){
                 var vixNum = parseFloat(String(vixRow.ltp).replace(/,/g,""));
                 var riskLabel = isNaN(vixNum) ? null : (vixNum<13?"Low":(vixNum<=18?"Moderate":"High"));
                 var riskColor = riskLabel==="Low"?MT.BLUE:(riskLabel==="High"?MT.WARN:MT.SENT_YELLOW);
@@ -369,9 +344,9 @@ export default function MarketMood(props){
             <SectionHead>AI TRADE BIAS</SectionHead>
             <div style={{background:MT.CARD,border:"1px solid "+MT.BD,borderRadius:8,padding:padV}}>
               {mood && mood.score!=null ? (
-                <div style={{fontSize:13,fontWeight:800,color:mood.label.indexOf("Bullish")>=0?MT.SENT_GREEN:(mood.label.indexOf("Bearish")>=0?MT.SENT_RED:MT.SENT_YELLOW)}}>{usingDemo ? DEMO_TRADE_BIAS.label : mood.stage}</div>
+                <div style={{fontSize:13,fontWeight:800,color:mood.label.indexOf("Bullish")>=0?MT.SENT_GREEN:(mood.label.indexOf("Bearish")>=0?MT.SENT_RED:MT.SENT_YELLOW)}}>{mood.stage}</div>
               ) : <div style={{fontSize:11,color:MT.T2}}>No verified mood data available right now.</div>}
-              <div style={{fontSize:12,color:MT.T3,marginTop:6}}>{usingDemo ? DEMO_TRADE_BIAS.note : "Educational market bias only. Not a trading instruction."}</div>
+              <div style={{fontSize:12,color:MT.T3,marginTop:6}}>Educational market bias only. Not a trading instruction.</div>
             </div>
           </div>
           <div style={{background:MT.WARN+"14",border:"1px solid "+MT.WARN+"55",borderRadius:8,padding:padV}}>
@@ -382,7 +357,7 @@ export default function MarketMood(props){
 
         {/* FOOTER DATA STATUS - compact, real status only */}
         <div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:8,fontSize:9,color:MT.T3,paddingTop:5,borderTop:"1px solid "+MT.BD}}>
-          <span>All data is end-of-day unless otherwise stated &#8226; Market data providers not connected</span>
+          <span>Freshness is shown on each value &#8226; Sections without a verified source say Data unavailable</span>
           <span>Market Mood Score is deterministic and data-driven.</span>
         </div>
 

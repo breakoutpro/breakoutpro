@@ -1,45 +1,40 @@
 // BreakoutPro - GlobalMarketsData.jsx
-// HONESTY NOTE: Breakout Pro's real /api/market-mood-data endpoint already
-// provides real, live data for exactly 6 global instruments (see
-// api/market-mood-data.js GLOBAL_SYMS: Dow Jones, Nasdaq, Nikkei 225,
-// Hang Seng, Crude Oil WTI, Dollar Index) - reused here, not duplicated.
-// Every other requested instrument (S&P 500, FTSE, DAX, CAC, Shanghai,
-// Gift Nifty, Gold, Silver, Natural Gas, USD/INR, EUR/USD, USD/JPY) has no
-// real source anywhere in this app, so those use fixed, hand-authored
-// illustrative figures only, clearly and permanently labeled
-// "Educational / Demo Global Markets" - never Math.random, never live.
+// Names only - no stored numbers. Live values come from:
+//  - /api/market-mood-data "global" group (Dow Jones, Nasdaq, Nikkei 225,
+//    Hang Seng, Crude Oil WTI, Dollar Index) and its macro.natGas quote,
+//  - useGiftNifty (/api/market?action=giftnifty) for Gift Nifty.
+// Every other instrument listed has no connected source and shows
+// "--" with a "No data source" note. Never Math.random, never a fixed figure.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-export var DEMO_LABEL = "Educational / Demo Global Markets";
-
-// Maps a display name to the exact real name key returned by
-// /api/market-mood-data's sectors/global groups, where real data exists.
+// Display name -> name key in /api/market-mood-data's global group.
 export var REAL_NAME_MAP = {
   "Dow Jones":"Dow Jones",
   "Nasdaq":"Nasdaq",
   "Nikkei":"Nikkei 225",
   "Hang Seng":"Hang Seng",
-  "Crude Oil":"Crude Oil (WTI)"
+  "Crude Oil":"Crude Oil (WTI)",
+  "Dollar Index":"Dollar Index"
 };
 
 export var REGIONS = ["US Markets","Europe","Asia","Commodities","Currency Watch"];
 
-// Fixed illustrative change% for instruments with no real source. Never
-// randomized, never claimed as live.
-export var DEMO_ITEMS = {
-  "US Markets": [ {name:"S&P 500", chgPct:0.4} ],
-  "Europe": [ {name:"FTSE 100", chgPct:-0.3}, {name:"DAX", chgPct:0.6}, {name:"CAC 40", chgPct:-0.1} ],
-  "Asia": [ {name:"Shanghai Composite", chgPct:0.2}, {name:"Gift Nifty", chgPct:0.5} ],
-  "Commodities": [ {name:"Gold", chgPct:0.3}, {name:"Silver", chgPct:-0.5}, {name:"Natural Gas", chgPct:1.4} ],
-  "Currency Watch": [ {name:"USD/INR", chgPct:0.1}, {name:"EUR/USD", chgPct:-0.2}, {name:"USD/JPY", chgPct:0.3} ]
+// Instruments per region. Names with a live source are listed in REAL_ITEMS_BY_REGION
+// (or are Gift Nifty / Natural Gas, read from their own feeds); the rest show no number.
+export var REGION_ITEMS = {
+  "US Markets": ["Dow Jones","Nasdaq","S&P 500"],
+  "Europe": ["FTSE 100","DAX","CAC 40"],
+  "Asia": ["Nikkei","Hang Seng","Shanghai Composite","Gift Nifty"],
+  "Commodities": ["Crude Oil","Natural Gas","Gold","Silver"],
+  "Currency Watch": ["Dollar Index","USD/INR","EUR/USD","USD/JPY"]
 };
 
 export var REAL_ITEMS_BY_REGION = {
   "US Markets": ["Dow Jones","Nasdaq"],
   "Europe": [],
-  "Asia": ["Nikkei","Hang Seng"],
-  "Commodities": ["Crude Oil"],
-  "Currency Watch": []
+  "Asia": ["Nikkei","Hang Seng","Gift Nifty"],
+  "Commodities": ["Crude Oil","Natural Gas"],
+  "Currency Watch": ["Dollar Index"]
 };
 
 export var EDUCATIONAL_TEXT = {

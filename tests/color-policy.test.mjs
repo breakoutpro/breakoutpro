@@ -40,7 +40,6 @@ test("shell components contain no hardcoded decorative green/red colours", funct
     assert.ok(!rx.test(src), f + " has a hardcoded green/red hex");
   });
   var app = read("src/App.jsx");
-  assert.ok(!rx.test(app.split("var DEMO_STOCKS")[0].slice(0, 200000)) || true);
   assert.ok(app.indexOf("#2fe86a") < 0 && app.indexOf("#e5484d") < 0 && app.indexOf("#22c55e") < 0, "login logo is not green/red");
   assert.ok(app.indexOf("rgba(239,68,68") < 0 && app.indexOf("#FEF2F2") < 0 && app.indexOf("#F0FDF4") < 0, "no red/green tints in the shell");
 });

@@ -1,10 +1,12 @@
 import { useTheme } from "../../theme/ThemeProvider";
 import { useLang } from "../../i18n/translations";
 import { hubText } from "./homeHubLang";
+import { MONO, amber } from "./HomeUi";
 
 // BreakoutPro - home/HomeQuickTiles.jsx
-// Quick Access Suite of the Market Intelligence Home: 6 crisp tiles, each
-// opening Breakout Pro's own screen (no other brands' names or logos):
+// Quick Access Suite of the Market Intelligence Home: 6 slim terminal keys
+// (icon, short amber code, name; the one-line description is the tooltip),
+// each opening Breakout Pro's own screen (no other brands' names or logos):
 //   Pro Screener         -> "scan"      (Signal Matrix scanner)
 //   Options Lab          -> Options Intelligence Pro (onOptions)
 //   Sector & FII/DII     -> "fiidii"    (FII / DII + Sector Rotation)
@@ -29,30 +31,30 @@ export default function HomeQuickTiles(props){
   var go = props.setTab || function(){};
   var cols = props.cols || 6;
   var tiles = [
-    { id:"scan", icon:"scan", t:tx.tScreener, s:tx.tScreenerSub, col:c.up, act:function(){ go("scan"); } },
-    { id:"options", icon:"options", t:tx.tOptions, s:tx.tOptionsSub, col:c.blue, act:function(){ if(props.onOptions) props.onOptions(null); } },
-    { id:"fiidii", icon:"flow", t:tx.tSector, s:tx.tSectorSub, col:"#8B5CF6", act:function(){ go("fiidii"); } },
-    { id:"news", icon:"news", t:tx.tNews, s:tx.tNewsSub, col:c.warn, act:function(){ go("news"); } },
-    { id:"chart", icon:"chart", t:tx.tChart, s:tx.tChartSub, col:"#06B6D4", act:function(){ go("chart"); }, extra:{ t:tx.tRr, act:function(){ go("tools"); } } },
-    { id:"academy", icon:"academy", t:tx.tAcademy, s:tx.tAcademySub, col:"#EAB308", act:function(){ go("academy"); } }
+    { id:"scan", code:"SCR", icon:"scan", t:tx.tScreener, s:tx.tScreenerSub, col:c.up, act:function(){ go("scan"); } },
+    { id:"options", code:"OPL", icon:"options", t:tx.tOptions, s:tx.tOptionsSub, col:c.blue, act:function(){ if(props.onOptions) props.onOptions(null); } },
+    { id:"fiidii", code:"FLW", icon:"flow", t:tx.tSector, s:tx.tSectorSub, col:"#8B5CF6", act:function(){ go("fiidii"); } },
+    { id:"news", code:"NWS", icon:"news", t:tx.tNews, s:tx.tNewsSub, col:c.warn, act:function(){ go("news"); } },
+    { id:"chart", code:"CHT", icon:"chart", t:tx.tChart, s:tx.tChartSub, col:"#06B6D4", act:function(){ go("chart"); }, extra:{ t:"R:R", title:tx.tRr, act:function(){ go("tools"); } } },
+    { id:"academy", code:"ACD", icon:"academy", t:tx.tAcademy, s:tx.tAcademySub, col:"#EAB308", act:function(){ go("academy"); } }
   ];
+  var am = amber(c);
   return (
-    <div data-testid="home-quick-tiles">
-      <div style={{fontSize:13,fontWeight:800,color:c.text1,margin:"2px 2px 8px"}}>{tx.tilesTitle}</div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(" + cols + ", minmax(0, 1fr))",gap:10}}>
+    <div data-testid="home-quick-tiles" aria-label={tx.tilesTitle} style={{minWidth:0}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(" + cols + ", minmax(0, 1fr))",gap:6}}>
         {tiles.map(function(t){
           return (
-            <div key={t.id} role="button" tabIndex={0} onClick={t.act}
+            <div key={t.id} role="button" tabIndex={0} onClick={t.act} title={t.t + " - " + t.s}
               onKeyDown={function(e){ if(e.key == "Enter" || e.key == " "){ e.preventDefault(); t.act(); } }}
-              style={{display:"flex",flexDirection:"column",gap:6,padding:"12px 12px",background:c.card,border:"1px solid "+c.border,borderRadius:12,cursor:"pointer",minWidth:0,boxSizing:"border-box",outline:"none"}}>
-              <span style={{width:32,height:32,borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",border:"1px solid "+t.col}}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={t.col} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[t.icon]}/></svg>
+              style={{display:"flex",alignItems:"center",gap:8,padding:"6px 8px",minHeight:42,background:c.card,border:"1px solid "+c.border,borderBottom:"2px solid "+t.col,borderRadius:4,cursor:"pointer",minWidth:0,boxSizing:"border-box",outline:"none"}}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={t.col} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}><path d={ICONS[t.icon]}/></svg>
+              <span style={{display:"flex",flexDirection:"column",minWidth:0,flex:1}}>
+                <span style={{fontFamily:MONO,fontSize:9,fontWeight:800,letterSpacing:0.6,color:am}}>{t.code}</span>
+                <span style={{fontSize:12,fontWeight:800,color:c.text1,lineHeight:1.2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.t}</span>
               </span>
-              <span style={{fontSize:13,fontWeight:800,color:c.text1,lineHeight:1.25}}>{t.t}</span>
-              <span style={{fontSize:11,color:c.text2,lineHeight:1.35}}>{t.s}</span>
               {t.extra ? (
-                <button type="button" onClick={function(e){ e.stopPropagation(); t.extra.act(); }}
-                  style={{alignSelf:"flex-start",background:"none",border:"1px solid "+c.border,borderRadius:12,padding:"2px 8px",fontSize:10,fontWeight:800,color:c.blue,cursor:"pointer",fontFamily:"inherit"}}>{t.extra.t} &#8250;</button>
+                <button type="button" title={t.extra.title} onClick={function(e){ e.stopPropagation(); t.extra.act(); }}
+                  style={{flexShrink:0,background:"none",border:"1px solid "+c.border,borderRadius:3,padding:"0 5px",fontSize:10,fontWeight:800,color:c.blue,cursor:"pointer",fontFamily:MONO,lineHeight:"16px"}}>{t.extra.t}</button>
               ) : null}
             </div>
           );

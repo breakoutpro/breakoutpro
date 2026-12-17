@@ -79,10 +79,27 @@ export function buildTickerItems(data, opts){
     if(isNum(q.chgPct)){
       out.chgPct = q.chgPct;
       out.dir = q.chgPct > 0 ? "up" : (q.chgPct < 0 ? "down" : "neutral");
-      if(isNum(q.prevClose)) out.chgAbs = q.ltp - q.prevClose;
+      out.chgAbs = pointsFor(q.ltp, q.chgPct, q.prevClose);
     }
     return out;
   });
+}
+
+// Points change shown next to the % change. The feed's previous close can be
+// a different day from the one its % change uses (live site, Dec 17 2026:
+// NIFTY -271.25 next to -0.03%, BANK NIFTY -811.85 next to +0.52%). The %
+// drives the colour, so when the two disagree the points are worked out
+// from the % instead, and the line always reads one way.
+export function pointsFor(ltp, chgPct, prevClose){
+  if(!isNum(ltp) || !isNum(chgPct)) return null;
+  var fromPct = ltp - ltp / (1 + chgPct / 100);
+  if(isNum(prevClose) && prevClose > 0){
+    var pts = ltp - prevClose;
+    var pctOfPts = pts / prevClose * 100;
+    var sameSide = (pts >= 0) == (chgPct >= 0) || Math.abs(chgPct) < 0.005;
+    if(sameSide && Math.abs(pctOfPts - chgPct) <= 0.15) return pts;
+  }
+  return fromPct;
 }
 
 // GIFT NIFTY from its own feed: { ltp, chg, chgPct, asOf (ms), source }. Its own trade time decides

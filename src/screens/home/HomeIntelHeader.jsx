@@ -5,7 +5,7 @@ import { useStockSearch } from "../../market/instruments";
 import { useFiiDii, fmtCr } from "../../state/fiiDiiFeed";
 import { hubText } from "./homeHubLang";
 import { moodBadge, breadthBadge, flowBadge, vixBadge } from "./homeHubModel";
-import { NUMF, MONO, amber } from "./HomeUi";
+import { NUMF, MONO, amber, flatYellow } from "./HomeUi";
 
 // BreakoutPro - home/HomeIntelHeader.jsx
 // Command bar at the top of the Market Intelligence Home (terminal look,
@@ -24,7 +24,7 @@ import { NUMF, MONO, amber } from "./HomeUi";
 function toneCol(c, tone){
   if(tone == "up") return c.up;
   if(tone == "down") return c.down;
-  if(tone == "flat") return "#EAB308";
+  if(tone == "flat") return flatYellow(c);
   return c.text3;
 }
 

@@ -45,6 +45,8 @@ export function Chip(p){
 // corners and dense rows, so Home reads like a market terminal at a glance.
 export var MONO = "'JetBrains Mono','Roboto Mono','SFMono-Regular',Consolas,Menlo,monospace";
 export var NUMF = {fontFamily:MONO,fontVariantNumeric:"tabular-nums"};
+// Neutral yellow that stays readable on the white Light theme.
+export function flatYellow(c){ return c && c.scheme == "light" ? "#A16207" : "#EAB308"; }
 export function amber(c){ return c && c.scheme == "light" ? "#B45309" : "#F5A623"; }
 
 // Small amber code tag, e.g. RDR, OPT, BOT.

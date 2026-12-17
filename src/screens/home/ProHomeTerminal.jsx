@@ -58,7 +58,7 @@ function Terminal(props){
         {tablet ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot compact={true} fontSize={11}/><LangSwitch/>{!props.user && props.onLogin ? <AuthButton height={28} fontSize={11} onClick={props.onLogin}/> : null}</div> : null}
       </div>
       <MarketNewsTicker radius={6} mb={8}/>
-      <HomeHub variant={props.variant} mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem}/>
+      <HomeHub variant={props.variant} mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} onLogin={props.onLogin}/>
     </div>
   );
 }

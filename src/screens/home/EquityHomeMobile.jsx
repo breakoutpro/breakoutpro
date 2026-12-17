@@ -51,7 +51,7 @@ function MobileHome(props){
   alertCenter.rules.forEach(function(r){ if(r.enabled) armedRules++; });
   // Signed out: a Login / Sign Up button sits at the right end of the header.
   var guest = !props.user && !!props.onLogin;
-  var narrow = useResponsive().breakpoint=="xs";
+  var narrow = useResponsive().breakpoint=="xs" || theme.winW < 540;
   var iconBtn = {background:"none",border:"none",width:36,height:36,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",position:"relative"};
 
   return (
@@ -59,11 +59,11 @@ function MobileHome(props){
 
       {/* HEADER */}
       <div style={{background:BG,borderBottom:"1px solid "+BD,padding:"8px 10px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:6,boxSizing:"border-box"}}>
-        <div style={{display:"flex",alignItems:"center",gap:8,minWidth:0}}>
+        <div style={{display:"flex",alignItems:"center",gap:8,minWidth:0,flex:"1 1 auto",overflow:"hidden"}}>
           <BrandLogo size={26} fontSize={17}/>
-          <MarketStatusDot compact={true} fontSize={11}/>
+          {!(guest && narrow) ? <MarketStatusDot compact={true} fontSize={11}/> : null}
         </div>
-        <div style={{display:"flex",alignItems:"center",gap:2}}>
+        <div style={{display:"flex",alignItems:"center",gap:2,flexShrink:0}}>
           <button onClick={function(){setTab("search");}} aria-label="Search" style={iconBtn}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           </button>
@@ -87,7 +87,7 @@ function MobileHome(props){
       <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:10}}>
         <IndexStrip mm={mm} slim={true} setTab={setTab}/>
         <MarketNewsTicker compact={true} radius={8} mb={0}/>
-        <HomeHub variant="mobile" mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem}/>
+        <HomeHub variant="mobile" mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} onLogin={props.onLogin}/>
       </div>
     </div>
   );

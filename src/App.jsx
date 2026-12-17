@@ -351,7 +351,7 @@ function AppInner() {
     if (!document.getElementById("bp-global-css")) {
       var el = document.createElement("style");
       el.id = "bp-global-css";
-      el.textContent = "@keyframes slideDown{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:translateY(0)}} @keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}} @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}} body{background:var(--bp-bg,#090d16);color:var(--bp-text,#FFFFFF);} * {-webkit-tap-highlight-color:transparent;} body,table,input,button{font-variant-numeric:tabular-nums;} input,select,textarea{color:var(--bp-text,#FFFFFF);border-color:var(--bp-border,#1e293b);} ::-webkit-scrollbar{width:2px;height:2px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:var(--bp-border,#1e293b);border-radius:10px}";
+      el.textContent = "@keyframes slideDown{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:translateY(0)}} @keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}} @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}} body{background:var(--bp-bg,#FFFFFF);color:var(--bp-text,#0F172A);} * {-webkit-tap-highlight-color:transparent;} body,table,input,button{font-variant-numeric:tabular-nums;} input,select,textarea{color:var(--bp-text,#0F172A);border-color:var(--bp-border,#E2E8F0);} ::-webkit-scrollbar{width:2px;height:2px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:var(--bp-border,#E2E8F0);border-radius:10px}";
       document.head.appendChild(el);
     }
     return function(){clearTimeout(t);};
@@ -382,7 +382,7 @@ function AppInner() {
     if(!document.getElementById("bp-css")){
       var el=document.createElement("style");
       el.id="bp-css";
-      el.textContent="::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:var(--bp-border,#1e293b);border-radius:3px}"+
+      el.textContent="::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:var(--bp-border,#E2E8F0);border-radius:3px}"+
         "body{-webkit-user-select:none;user-select:none;}"+
         "input,textarea,[contenteditable=\"true\"],[contenteditable=\"\"]{-webkit-user-select:text;user-select:text;}"+
         "@keyframes bp-pulse{0%,100%{opacity:1}50%{opacity:0.3}}";

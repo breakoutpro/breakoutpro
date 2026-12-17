@@ -1,0 +1,82 @@
+// Light theme default, pre-login landing Home, no notification prompts and
+// phone polish (Dec 17 2026). Source and pure-function checks only.
+// Run: node --test tests/home-light-landing.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { THEMES, loadThemeMode, resolveTheme } from "../src/theme/tokens.js";
+import { pointsFor } from "../src/state/marketTickerModel.js";
+import { landingText } from "../src/screens/home/homeLandingLang.js";
+
+function read(rel){ return fs.readFileSync(new URL("../" + rel, import.meta.url), "utf8"); }
+
+test("Light is the default theme with the institutional palette; Dark is still selectable", function(){
+  var store = {};
+  globalThis.localStorage = { getItem: function(k){ return store[k] == null ? null : store[k]; }, setItem: function(k, v){ store[k] = String(v); } };
+  try{
+    assert.equal(loadThemeMode(), "light");
+    store.bp_theme = "dark";
+    assert.equal(loadThemeMode(), "dark");
+  } finally { delete globalThis.localStorage; }
+  assert.equal(THEMES.light.bg, "#FFFFFF");
+  assert.equal(THEMES.light.card, "#F8FAFC");
+  assert.equal(THEMES.light.text1, "#0F172A");
+  assert.equal(resolveTheme("nonsense").scheme, "light");
+  assert.ok(THEMES.dark, "dark theme kept as the secondary option");
+  var html = read("index.html");
+  assert.ok(html.indexOf('name="theme-color" content="#FFFFFF"') >= 0);
+  var hdr = read("src/App.jsx");
+  assert.ok(hdr.indexOf('theme.setTheme(isDarkTheme?"light":"dark")') >= 0, "header toggle still switches to Dark");
+});
+
+test("before login Home is the clean landing page; the pro workspace needs a login", function(){
+  var hub = read("src/screens/home/HomeHub.jsx");
+  var gate = hub.indexOf("if(!props.user) return <HomeLanding");
+  assert.ok(gate > 0, "HomeHub shows HomeLanding when signed out");
+  assert.ok(gate < hub.indexOf("<HomeBreakoutRadar"), "landing returns before the workspace widgets");
+  var land = read("src/screens/home/HomeLanding.jsx");
+  ["landing-cta", "landing-snapshot", "props.onLogin", "topMovers(scan.movers, 3)", "breadthBadge(scan.breadth)"].forEach(function(s){ assert.ok(land.indexOf(s) >= 0, s); });
+  ["HomeBreakoutRadar", "HomeOptionsPulse", "HomeVoiceCopilot", "HomeQuickTiles"].forEach(function(s){ assert.ok(land.indexOf(s) < 0, "landing must not show " + s); });
+  assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("onLogin={props.onLogin}/>") > 0);
+  assert.ok(read("src/screens/home/EquityHomeMobile.jsx").indexOf("onLogin={props.onLogin}/>") > 0);
+});
+
+test("landing text exists in English, Telugu and Hindi", function(){
+  var en = landingText("en"), te = landingText("te"), hi = landingText("hi");
+  assert.equal(en.cta, "Login / Get Started Free");
+  assert.notEqual(te.cta, en.cta);
+  assert.notEqual(hi.title, en.title);
+  Object.keys(en).forEach(function(k){ assert.ok(te[k] && hi[k], k); });
+});
+
+test("no screen asks for notification permission on its own", function(){
+  var app = read("src/App.jsx");
+  assert.ok(app.indexOf("notif.title") < 0 && app.indexOf("Enable Alert Notifications") < 0);
+  assert.ok(app.indexOf("requestPermission") < 0);
+});
+
+test("phones: radar signal tags sit on their own line and the header cannot overlap", function(){
+  var radar = read("src/screens/home/HomeBreakoutRadar.jsx");
+  assert.ok(radar.indexOf('gridColumn:compact ? "1 / -1" : "auto"') > 0);
+  assert.ok(radar.indexOf("{compact ? tags : null}") > 0);
+  var mob = read("src/screens/home/EquityHomeMobile.jsx");
+  assert.ok(mob.indexOf('flex:"1 1 auto",overflow:"hidden"') > 0 && mob.indexOf("gap:2,flexShrink:0") > 0);
+});
+
+test("ticker points always agree with the % change", function(){
+  assert.ok(Math.abs(pointsFor(100, 1, 99) - 1) < 1e-9);                  // feed agrees: keep its points
+  var p = pointsFor(25660.25, -0.03, 25931.5);                              // feed disagrees (live Dec 17)
+  assert.ok(p < 0 && p > -10, "points follow the % change: " + p);
+  var b = pointsFor(63579.75, 0.52, 64391.6);
+  assert.ok(b > 0, "green % never shows negative points: " + b);
+  assert.equal(pointsFor(100, null, 99), null);
+});
+
+test("repo rules on new files", function(){
+  ["src/screens/home/HomeLanding.jsx", "src/screens/home/homeLandingLang.js", "src/theme/tokens.js"].forEach(function(f){
+    var s = read(f);
+    assert.ok(s.indexOf(String.fromCharCode(96)) < 0, f + " backtick");
+    assert.ok(s.indexOf("===") < 0, f + " triple equals");
+    assert.ok(/^[\x00-\x7F]*$/.test(s), f + " ASCII only");
+  });
+});

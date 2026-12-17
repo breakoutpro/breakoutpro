@@ -3,7 +3,7 @@ import { useLang } from "../../i18n/translations";
 import { hubText } from "./homeHubLang";
 import { radarRows } from "./homeHubModel";
 import { signedNum } from "./homeCleanModel";
-import { HubCard, num, NUMF } from "./HomeUi";
+import { HubCard, num, NUMF, flatYellow } from "./HomeUi";
 
 // BreakoutPro - home/HomeBreakoutRadar.jsx
 // Card 1 of the Market Intelligence Home: "Live Breakout Radar - Why it's
@@ -17,7 +17,7 @@ import { HubCard, num, NUMF } from "./HomeUi";
 // Rules: no backtick, no triple-equals, ASCII only.
 
 function Reason(p){
-  return <span style={{fontSize:9,fontWeight:800,color:p.color,background:p.bg,border:"1px solid "+p.color,borderRadius:3,padding:"0 5px",lineHeight:"15px",whiteSpace:"nowrap"}}>{p.text}</span>;
+  return <span style={{fontSize:9,fontWeight:800,color:p.color,background:p.bg,border:"1px solid "+p.color,borderRadius:3,padding:"0 5px",lineHeight:"15px",whiteSpace:"nowrap",maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis",boxSizing:"border-box"}}>{p.text}</span>;
 }
 
 export default function HomeBreakoutRadar(props){
@@ -27,13 +27,16 @@ export default function HomeBreakoutRadar(props){
   var onStock = props.onStock || function(){};
   var go = props.setTab || function(){};
   var rows = radarRows(scan, props.max || 5);
-  var GRID = props.compact ? "minmax(64px, 0.9fr) 64px 54px minmax(0, 1.6fr) 40px" : "minmax(78px, 1fr) 76px 60px minmax(0, 2fr) 42px";
+  // Phone: symbol, LTP, CHG% and 360 on one line, the signal tags wrap on a
+  // second line under them, so tags never run into the numbers or the button.
+  var compact = !!props.compact;
+  var GRID = compact ? "minmax(0, 1fr) 72px 60px 42px" : "minmax(78px, 1fr) 76px 60px minmax(0, 2fr) 42px";
 
   function reasonText(r){
     if(r.k == "res") return { t:tx.res, col:c.up };
     if(r.k == "sup") return { t:tx.sup, col:c.down };
     if(r.k == "vol") return { t:num(r.v, 1) + "x " + tx.vol, col:c.warn };
-    return { t:tx.cpr, col:"#EAB308" };
+    return { t:tx.cpr, col:flatYellow(c) };
   }
 
   var right = <button type="button" onClick={function(){ go("scan"); }} style={{background:"none",border:"none",color:c.blue,fontSize:11,fontWeight:800,cursor:"pointer",padding:0,fontFamily:"inherit",whiteSpace:"nowrap"}}>{tx.allSetups} &#8250;</button>;
@@ -45,21 +48,25 @@ export default function HomeBreakoutRadar(props){
   else body = (
     <div role="table" aria-label={tx.radarTitle} style={{display:"flex",flexDirection:"column",minWidth:0}}>
       <div role="row" style={{display:"grid",gridTemplateColumns:GRID,gap:8,padding:"0 6px 4px",borderBottom:"1px solid "+c.border,fontSize:9,fontWeight:800,letterSpacing:0.5,color:c.text3}}>
-        <span>SYMBOL</span><span style={{textAlign:"right"}}>LTP</span><span style={{textAlign:"right"}}>CHG%</span><span>SIGNAL</span><span></span>
+        <span>SYMBOL</span><span style={{textAlign:"right"}}>LTP</span><span style={{textAlign:"right"}}>CHG%</span>{compact ? null : <span>SIGNAL</span>}<span></span>
       </div>
       {rows.map(function(r){
         var p = signedNum(r.chgPct, 2);
         var col = r.chgPct == null ? c.text2 : (r.chgPct > 0 ? c.up : (r.chgPct < 0 ? c.down : c.text2));
+        var tags = (
+          <span style={{display:"flex",flexWrap:"wrap",gap:3,minWidth:0,gridColumn:compact ? "1 / -1" : "auto"}}>
+            {r.reasons.map(function(x){ var rt = reasonText(x); return <Reason key={x.k} text={rt.t} color={rt.col} bg="transparent"/>; })}
+          </span>
+        );
         return (
-          <div role="row" key={r.sym} style={{display:"grid",gridTemplateColumns:GRID,gap:8,alignItems:"center",padding:"5px 6px",borderBottom:"1px solid "+c.border,borderLeft:"2px solid "+(r.dir == "down" ? c.down : c.up),minWidth:0}}>
+          <div role="row" key={r.sym} style={{display:"grid",gridTemplateColumns:GRID,gap:8,alignItems:"center",rowGap:compact ? 4 : 0,padding:compact ? "6px 6px" : "5px 6px",borderBottom:"1px solid "+c.border,borderLeft:"2px solid "+(r.dir == "down" ? c.down : c.up),minWidth:0}}>
             <span style={{fontSize:12,fontWeight:800,color:c.text1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",...NUMF}}>{r.sym}</span>
             <span style={{fontSize:12,color:c.text1,textAlign:"right",whiteSpace:"nowrap",...NUMF}}>{num(r.ltp, 2)}</span>
             <span style={{fontSize:12,fontWeight:700,color:col,textAlign:"right",whiteSpace:"nowrap",...NUMF}}>{p ? p + "%" : "--"}</span>
-            <span style={{display:"flex",flexWrap:"wrap",gap:3,minWidth:0}}>
-              {r.reasons.map(function(x){ var rt = reasonText(x); return <Reason key={x.k} text={rt.t} color={rt.col} bg="transparent"/>; })}
-            </span>
+            {compact ? null : tags}
             <button type="button" onClick={function(){ onStock(r.sym); }} title={tx.analyze}
               style={{background:"none",border:"1px solid "+c.blue,borderRadius:3,color:c.blue,fontSize:10,fontWeight:800,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>360&#176;</button>
+            {compact ? tags : null}
           </div>
         );
       })}

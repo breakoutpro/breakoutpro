@@ -23,7 +23,8 @@ import HomeHub from "./HomeHub";
 //     Co-Pilot & Smart Watchlist Bot (HomeHub)
 //   4 Quick Access Suite: 6 feature tiles
 // No disclaimer here: the app shell shows the single one. Analysis only:
-// no order buttons.
+// no order buttons. Terminal look (Dec 17): fills the full browser width
+// (no centred cap) and fits one laptop screen at 100% zoom.
 //
 // DATA RULES (nothing invented):
 //  - Indices: the ONE app-wide market feed (MoodProvider). Outside the app
@@ -51,15 +52,13 @@ function Terminal(props){
   var mm = props.mm;
 
   return (
-    <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:"8px 14px 18px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
+    <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:"6px 10px 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
       <div style={{display:"flex",gap:8,marginBottom:6,alignItems:"stretch",minWidth:0}}>
         <IndexStrip mm={mm} slim={true} setTab={setTab}/>
         {tablet ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot compact={true} fontSize={11}/><LangSwitch/>{!props.user && props.onLogin ? <AuthButton height={28} fontSize={11} onClick={props.onLogin}/> : null}</div> : null}
       </div>
-      <MarketNewsTicker radius={6} mb={12}/>
-      <div style={{maxWidth:1480,margin:"0 auto",width:"100%"}}>
-        <HomeHub variant={props.variant} mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem}/>
-      </div>
+      <MarketNewsTicker radius={6} mb={8}/>
+      <HomeHub variant={props.variant} mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem}/>
     </div>
   );
 }

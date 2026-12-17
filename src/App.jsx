@@ -21,7 +21,7 @@ import DisclaimerTicker from "./components/DisclaimerTicker";
 import TopBar from "./components/TopBar";
 import LangSwitch from "./components/LangSwitch";
 import TabBar from "./components/TabBar";
-import { FirstRunTutorial, shouldShowTutorial, OfflineBanner, AlertHistory as AlertHistoryScreen } from "./components/LaunchKit";
+import { FirstRunTutorial, OfflineBanner, AlertHistory as AlertHistoryScreen } from "./components/LaunchKit";
 import AlertBanner from "./components/AlertBanner";
 import { ToolsScreen, ChallengesScreen, SubScreen } from "./screens/InlineScreens";
 var TradingJournalHome = lazy(function(){ return import("./screens/TradingJournalHome"); });
@@ -252,7 +252,8 @@ function AppInner() {
   }
   var saved = getSess();
   var [splash,setSplash] = useState(true);
-  var [showTutorial,setShowTutorial] = useState(function(){ try{ return shouldShowTutorial(); }catch(e){ return false; } });
+  // No welcome popup on open: a pro terminal opens straight onto Home.
+  var [showTutorial,setShowTutorial] = useState(false);
   var [user,setUser] = useState(saved);
   // Latest user for navigation callbacks (history listener is set up once).
   var userRef = useRef(saved);
@@ -308,7 +309,6 @@ function AppInner() {
   // Section to open in Options Intelligence Pro when a Home tile is tapped.
   var [optsSection,setOptsSection] = useState(null);
   function openOptionsPro(section){ setOptsSection(section || null); setTab("optionsintelpro"); }
-  var [notifAsked,setNotifAsked] = useState(false);
   var [selectedStock,setSelectedStock] = useState(null);
   var [academyDeepLink,setAcademyDeepLink] = useState(null);
   var [learnTopicDeepLink,setLearnTopicDeepLink] = useState(null);
@@ -586,7 +586,7 @@ function AppInner() {
   var showRightPanel = (bp=="xl" || isXxl || isTvClass) && tab!="home" && tab!="scan" && tab!="optionsintelpro" && tab!="guardian";
   var rightW = 280;
   var shellMax = isXxl?2200:(isTvClass?2200:1800);
-  var shellPad = isXxl?32:(isTvClass?32:24);
+  var shellPad = tab=="home" ? 8 : (isXxl?32:(isTvClass?32:24));
   var shellGap = isXxl?28:(isTvClass?28:24);
   var zoomLevel = isTvClass?1.5:1; // lg/xl/xxl: no zoom (locked contract). tv/tv4k: unchanged current value.
   var centerMaxW = isDesktop ? "none" : (isTablet ? 1000 : 430);
@@ -601,24 +601,7 @@ function AppInner() {
         {renderScreen()}
       </div>
       {/* BUILD FIX: ExpiryAlertPopup render removed with its import above. */}
-      {!notifAsked && typeof Notification != "undefined" && Notification.permission == "default" ? (
-        <div style={{flexShrink:0,padding:"8px 14px 0"}}>
-          <div style={{background:theme.c.card,border:"1px solid "+theme.c.border,borderRadius:14,padding:"12px 16px",display:"flex",alignItems:"center",gap:12,boxShadow:"0 -4px 20px rgba(0,0,0,0.15)"}}>
-            <div style={{fontSize:22}}>&#128276;</div>
-            <div style={{flex:1}}>
-              <div style={{fontSize:12,fontWeight:700,color:theme.c.text1,marginBottom:4}}>Enable Alert Notifications</div>
-              <div style={{fontSize:12,color:theme.c.text2}}>Get breakout & pattern alerts on your phone</div>
-            </div>
-            <button onClick={function(){
-              setNotifAsked(true);
-              if (typeof Notification != "undefined") {
-                Notification.requestPermission();
-              }
-            }} style={{background:theme.c.brand,border:"none",borderRadius:10,padding:"8px 16px",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>Enable</button>
-            <button onClick={function(){setNotifAsked(true);}} style={{background:"none",border:"none",color:theme.c.text3,fontSize:14,cursor:"pointer",padding:4}}>X</button>
-          </div>
-        </div>
-      ) : null}
+      {/* No alert-permission banner on open: alerts ask for permission from Settings and the Watchlist Bot. */}
       <DisclaimerTicker/>
       {!isDesktop ? <TabBar tab={tab} setTab={setTab}/> : null}
       {sidebar?(

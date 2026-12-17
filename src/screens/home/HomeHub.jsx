@@ -5,6 +5,7 @@ import HomeOptionsPulse from "./HomeOptionsPulse";
 import HomeVoiceCopilot from "./HomeVoiceCopilot";
 import HomeQuickTiles from "./HomeQuickTiles";
 import HomeTraderDesk from "./HomeTraderDesk";
+import HomeLanding from "./HomeLanding";
 
 // BreakoutPro - home/HomeHub.jsx
 // The Market Intelligence body of Home, shared by Mobile, Tablet, Laptop and
@@ -22,7 +23,10 @@ import HomeTraderDesk from "./HomeTraderDesk";
 // variant: "mobile" (1 column, keys 2 across), "tablet" (cards 2 + 1,
 // keys 3 across), "laptop" / "desktop" (cards 3 across, desk + 6 keys in
 // one row).
-// props: variant, mm, setTab, onStock(sym), onOptions, user, isPrem
+// Before login (no user) Home is the clean landing page (HomeLanding):
+// hero + one Market snapshot panel. The pro workspace below shows only
+// after login (Dec 17 2026).
+// props: variant, mm, setTab, onStock(sym), onOptions, user, isPrem, onLogin
 // Rules: no backtick, no triple-equals, ASCII only.
 
 export default function HomeHub(props){
@@ -33,6 +37,8 @@ export default function HomeHub(props){
   var scan = useScannerData();
   var gap = mobile ? 8 : 10;
   var wide = !mobile && !tablet;
+
+  if(!props.user) return <HomeLanding scan={scan} variant={v} onLogin={props.onLogin} onStock={onStock}/>;
 
   var cardsCols = mobile ? "minmax(0, 1fr)" : (tablet ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))");
   return (

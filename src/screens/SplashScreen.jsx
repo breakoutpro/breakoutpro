@@ -76,7 +76,7 @@ export default function SplashScreen(props){
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 1fr",gap:8}}>
           {FEATURES.map(function(f,i){
             return (
-              <div key={f.name} style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:11,padding:"12px 4px",textAlign:"center",animation:"sp-pop 0.35s ease both",animationDelay:(i*0.04)+"s"}}>
+              <div key={f.name} style={{background:theme.c.card,border:"1px solid "+theme.c.border,borderRadius:11,padding:"12px 4px",textAlign:"center",animation:"sp-pop 0.35s ease both",animationDelay:(i*0.04)+"s"}}>
                 <span style={{fontSize:16,color:f.c}} dangerouslySetInnerHTML={{__html:f.ic}}/>
                 <div style={{fontSize:12,fontWeight:700,color:T1,marginTop:4,lineHeight:1.15}}>{f.name}</div>
               </div>
@@ -92,7 +92,7 @@ export default function SplashScreen(props){
           <div style={{fontSize:12,color:BLUE,fontWeight:700,marginTop:4}}>For Traders. For Investors. For Tomorrow.</div>
         </div>
         <div style={{fontSize:12,color:T2,textAlign:"center",marginBottom:8}}>Loading Breakout Opportunities...</div>
-        <div style={{height:4,background:"rgba(255,255,255,0.08)",borderRadius:3,overflow:"hidden"}}>
+        <div style={{height:4,background:theme.c.border,borderRadius:3,overflow:"hidden"}}>
           <div style={{height:"100%",width:prog+"%",background:"#2563EB",borderRadius:3,transition:"width 0.1s"}}></div>
         </div>
       </div>

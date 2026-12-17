@@ -3,7 +3,7 @@
 // Supports exactly two official themes: Dark and Light (plus System, which resolves
 // to one of the two based on OS preference). Rules: no backtick, no triple-equals, ASCII.
 
-// ---- DARK THEME (default, current app palette) ----
+// ---- DARK THEME (secondary: header toggle / Settings) ----
 var DARK = {
   scheme:"dark",
   // backgrounds
@@ -24,18 +24,20 @@ var DARK = {
   overlay:"rgba(0,0,0,0.7)"
 };
 
-// ---- LIGHT THEME (mapped, same semantic roles) ----
-// Crisp Light: #f8fafc page, pure white cards.
+// ---- LIGHT THEME (DEFAULT since Dec 17 2026) ----
+// Institutional daytime look: pure white #FFFFFF page, light grey #F8FAFC
+// cards, dark slate #0F172A text, subtle slate borders. Dark stays one tap
+// away (sun / moon toggle in the header, and Settings > Theme).
 var LIGHT = {
   scheme:"light",
-  bg:"#f8fafc", bgAlt:"#F1F5F9",
-  card:"#ffffff", card2:"#F1F5F9",
-  border:"#E5E7EB", border2:"#F1F5F9",
-  text1:"#111111", text2:"#3F3F46", text3:"#6B7280",
-  up:"#00632F", down:"#DC2626",
-  blue:"#2563EB", blueSoft:"rgba(37,99,235,0.1)",
-  gold:"#B7902B", warn:"#EA580C",
-  brand:"#00A040", brandDark:"#00803A",
+  bg:"#FFFFFF", bgAlt:"#F8FAFC",
+  card:"#F8FAFC", card2:"#F1F5F9",
+  border:"#E2E8F0", border2:"#EEF2F6",
+  text1:"#0F172A", text2:"#334155", text3:"#5B6577",
+  up:"#047857", down:"#DC2626",
+  blue:"#2563EB", blueSoft:"rgba(37,99,235,0.08)",
+  gold:"#A16207", warn:"#C2410C",
+  brand:"#047857", brandDark:"#065F46",
   overlay:"rgba(15,23,42,0.4)"
 };
 
@@ -80,7 +82,9 @@ export function deviceFor(w){
 // Reuses the existing "bp_theme" key already present in this file - no
 // new/duplicate localStorage key introduced.
 export function loadThemeMode(){
-  try{ return localStorage.getItem("bp_theme")||"dark"; }catch(e){ return "dark"; }
+  // Light is the default on open. Only a theme the user picked themselves
+  // (saved by setTheme) overrides it.
+  try{ return localStorage.getItem("bp_theme")||"light"; }catch(e){ return "light"; }
 }
 export function saveThemeMode(m){ try{ localStorage.setItem("bp_theme",m); }catch(e){} }
 export function systemPrefersDark(){
@@ -91,7 +95,7 @@ export function systemPrefersDark(){
 export function resolveTheme(mode){
   var m=mode||loadThemeMode();
   if(m=="system") m=systemPrefersDark()?"dark":"light";
-  return THEMES[m] || DARK;
+  return THEMES[m] || LIGHT;
 }
 
 
@@ -103,7 +107,7 @@ export function applyThemeToDocument(mode){
   try{
     var m = mode || loadThemeMode();
     if(m=="system") m = systemPrefersDark() ? "dark" : "light";
-    var pal = THEMES[m] || DARK;
+    var pal = THEMES[m] || LIGHT;
     var root = document.documentElement;
     root.setAttribute("data-theme", m);
     root.style.colorScheme = m;

@@ -38,8 +38,9 @@ test("top movers: five biggest absolute moves", function(){
 });
 
 test("theme palettes: crisp light and pitch dark", function(){
-  assert.equal(THEMES.light.bg.toLowerCase(), "#f8fafc");
-  assert.equal(THEMES.light.card.toLowerCase(), "#ffffff");
+  // Dec 17 2026: white #FFFFFF page with light grey #F8FAFC cards.
+  assert.equal(THEMES.light.bg.toLowerCase(), "#ffffff");
+  assert.equal(THEMES.light.card.toLowerCase(), "#f8fafc");
   assert.equal(THEMES.dark.bg.toLowerCase(), "#090d16");
   assert.equal(THEMES.dark.card.toLowerCase(), "#111827");
   assert.equal(THEMES.light.scheme, "light");

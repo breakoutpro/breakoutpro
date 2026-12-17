@@ -4,7 +4,7 @@ import { useLang } from "../../i18n/translations";
 import { useOptionChainSnapshot } from "../../hooks/useOptionChainSnapshot";
 import { hubText } from "./homeHubLang";
 import { optionsBias, wallPosition } from "./homeHubModel";
-import { HubCard, num, NUMF } from "./HomeUi";
+import { HubCard, num, NUMF, flatYellow } from "./HomeUi";
 
 // BreakoutPro - home/HomeOptionsPulse.jsx
 // Card 2 of the Market Intelligence Home: "Options & Smart Money Pulse".
@@ -25,7 +25,7 @@ export default function HomeOptionsPulse(props){
   var open = function(id){ if(props.onOptions) props.onOptions(id); };
   var bias = optionsBias(s);
   var pos = wallPosition(s);
-  var BIAS = { bull:{ t:tx.biasBull, col:c.up }, bear:{ t:tx.biasBear, col:c.down }, range:{ t:tx.biasRange, col:"#EAB308" } };
+  var BIAS = { bull:{ t:tx.biasBull, col:c.up }, bear:{ t:tx.biasBear, col:c.down }, range:{ t:tx.biasRange, col:flatYellow(c) } };
   var b = bias ? BIAS[bias] : null;
 
   var right = (

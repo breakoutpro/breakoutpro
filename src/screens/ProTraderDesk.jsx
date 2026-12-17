@@ -40,6 +40,12 @@ function toneCol(c, tone){
   return c.blue;
 }
 
+function dayLabel(d){
+  var t = new Date(String(d) + "T12:00:00+05:30");
+  if(!isFinite(t.getTime())) return null;
+  try { return t.toLocaleDateString("en-IN", { day:"numeric", month:"short", timeZone:"Asia/Kolkata" }); } catch(e){ return String(d); }
+}
+
 function istTime(ms){
   var d = new Date(ms + 19800000);
   var h = d.getUTCHours(), m = d.getUTCMinutes();
@@ -259,6 +265,9 @@ function MentorPanel(p){
   function ask(k){ setQ(k); setAskedAt(Date.now()); }
 
   var idx = mm.data && mm.data.indices ? mm.data.indices : {};
+  var scanDay = (scan.sectors && scan.sectors[0] && scan.sectors[0].date) || null;
+  (scan.levels || []).forEach(function(l){ if(l && l.sym == "NIFTY" && l.prevDate) scanDay = l.prevDate; });
+  var scanDate = scanDay ? dayLabel(scanDay) : null;
   var data = { idx:idx, levels:scan.levels, breadth:scan.breadth, sectors:scan.sectors, benchmark:scan.benchmark, opt:opt.summary, sym:"NIFTY" };
   var ans = null, waiting = false;
   if(q == "nifty"){ ans = niftyAnswer(data, tx); waiting = !ans.ok && (mm.status == "loading" || scan.state == "loading"); }
@@ -311,7 +320,7 @@ function MentorPanel(p){
           }) : null}
           <div style={{fontSize:10,color:c.text3,marginTop:10,lineHeight:1.5}}>
             {askedAt ? fmt(tx.checkedAt, { t:istTime(askedAt) }) : ""}
-            {ans.src && ans.src.length ? " | " + tx.sources + ": " + ans.src.map(function(s){ return tx[s]; }).join(", ") : ""}
+            {ans.src && ans.src.length ? " | " + tx.sources + ": " + ans.src.map(function(s){ return s == "srcScan" && scanDate ? tx[s] + " (" + fmt(tx.dataAsOf, { d:scanDate }) + ")" : tx[s]; }).join(", ") : ""}
             {q != "rr" && q != "journal" && !nseSessionOpen() ? <span style={{display:"block"}}>{tx.closed}</span> : null}
           </div>
         </div>

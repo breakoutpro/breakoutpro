@@ -26,7 +26,10 @@ function computeTrade(raw){
   var stoploss = raw.stoploss!=null && raw.stoploss!=="" ? parseFloat(raw.stoploss) : null;
   var target = raw.target!=null && raw.target!=="" ? parseFloat(raw.target) : null;
   var dir = raw.side=="Sell" ? -1 : 1;
-  var pnl = (exit-entry)*qty*dir;
+  // Pro Trader Desk trades may carry a typed P&L (option lots, charges).
+  // When present it is the trade's real P&L; otherwise it is worked out.
+  var manual = raw.pnlManual!=null && raw.pnlManual!=="" ? parseFloat(raw.pnlManual) : NaN;
+  var pnl = isFinite(manual) ? manual : (exit-entry)*qty*dir;
   var isWin = pnl>0;
   var rr = null;
   if(stoploss!=null){

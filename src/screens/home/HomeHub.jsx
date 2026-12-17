@@ -4,6 +4,7 @@ import HomeBreakoutRadar from "./HomeBreakoutRadar";
 import HomeOptionsPulse from "./HomeOptionsPulse";
 import HomeVoiceCopilot from "./HomeVoiceCopilot";
 import HomeQuickTiles from "./HomeQuickTiles";
+import HomeTraderDesk from "./HomeTraderDesk";
 
 // BreakoutPro - home/HomeHub.jsx
 // The Market Intelligence body of Home, shared by Mobile, Tablet, Laptop and
@@ -13,7 +14,9 @@ import HomeQuickTiles from "./HomeQuickTiles";
 //   1 Intelligence Search Header + 4 market mood badges
 //   2 three intelligence cards: Live Breakout Radar | Options & Smart Money
 //     Pulse | 24x7 Voice Co-Pilot & Smart Watchlist Bot
-//   3 Quick Access Suite: 6 feature tiles
+//   3 Pro Trader Desk quick card: journal win rate / net P&L, Log trade,
+//     Ask AI Mentor (one slim row)
+//   4 Quick Access Suite: 6 feature tiles
 // variant: "mobile" (1 column, tiles 2 across), "tablet" (cards 2 + 1,
 // tiles 3 across), "laptop" / "desktop" (cards 3 across, tiles 6 across).
 // props: variant, mm, setTab, onStock(sym), onOptions, user, isPrem
@@ -38,6 +41,7 @@ export default function HomeHub(props){
           <HomeVoiceCopilot setTab={setTab} user={props.user} isPrem={props.isPrem}/>
         </div>
       </div>
+      <HomeTraderDesk setTab={setTab}/>
       <HomeQuickTiles setTab={setTab} onOptions={props.onOptions} cols={mobile ? 2 : (tablet ? 3 : 6)}/>
     </div>
   );

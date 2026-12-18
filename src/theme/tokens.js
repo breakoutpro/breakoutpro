@@ -34,10 +34,11 @@ var LIGHT = {
   scheme:"light",
   bg:"#FFFFFF", bgAlt:"#F8FAFC",
   card:"#F8FAFC", card2:"#F1F5F9",
-  border:"#E2E8F0", border2:"#EEF2F6",
-  text1:"#0F172A", text2:"#334155", text3:"#5B6577",
+  border:"#D5DEEA", border2:"#E6ECF3",
+  // Dec 18 follow-up: stronger text so the light theme reads with impact.
+  text1:"#0B1220", text2:"#1E293B", text3:"#475569",
   up:"#047857", down:"#DC2626",
-  blue:"#2563EB", blueSoft:"rgba(37,99,235,0.08)",
+  blue:"#1D5BFF", blueSoft:"rgba(29,91,255,0.10)",
   gold:"#A16207", warn:"#C2410C",
   brand:"#047857", brandDark:"#065F46",
   overlay:"rgba(15,23,42,0.4)"

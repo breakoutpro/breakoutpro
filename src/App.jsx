@@ -19,7 +19,6 @@ import DisclaimerTicker from "./components/DisclaimerTicker";
 // does not resolve on the deploying branch (Vercel build error). Component
 // had zero other consumers (confirmed), safe to remove.
 import TopBar from "./components/TopBar";
-import LangSwitch from "./components/LangSwitch";
 import TabBar from "./components/TabBar";
 import SectionTabs, { isSectionTab } from "./components/SectionTabs";
 import { FirstRunTutorial, OfflineBanner, AlertHistory as AlertHistoryScreen } from "./components/LaunchKit";
@@ -463,18 +462,16 @@ function AppInner() {
       .catch(function(){setBriefing("Could not load. Check internet.");setBriefingLoading(false);});
   }
 
-  // Side menu (menu button, top left). Dec 18: the bottom bar is now Home /
-  // Markets / Scanner / Options / Portfolio, so Scalper, Learn and the rest
-  // of the tools live here.
+  // Side menu (menu button, top left, after login). Dec 18 follow-up: each
+  // feature has ONE home. The Home feature grid holds the main tools
+  // (Scanner, Options, Scalper, AI Guardian, Voice Alerts, Charts, Paper,
+  // Journal, Heatmap, Calendar, Tools, Learn), the top tabs hold Indices /
+  // FII/DII / News, so this menu only lists what is not on Home.
   var navItems=[
-    {label:"Home",id:"home"},{label:"Scalper Mode",id:"scalper"},
-    {label:"Market Pulse",id:"markets"},{label:"Tools Hub",id:"scanner"},
-    {label:"OI Chain",id:"oi"},{label:"Chart Engine",id:"chart"},
-    {label:"AI Market Guardian",id:"guardian"},{label:"Paper Trading",id:"paper"},
-    {label:"Trading Journal",id:"journal"},{label:"Smart Alerts",id:"alerts"},
+    {label:"Home",id:"home"},
+    {label:"Market Pulse",id:"markets"},
     {label:"Candle Detector",id:"detector"},{label:"Market Analysis",id:"analysis"},
-    {label:"Learn",id:"learn"},{label:"AI Chat",id:"ai"},
-    {label:"News",id:"news"},{label:"Quiz",id:"quiz"},
+    {label:"AI Chat",id:"ai"},{label:"Quiz",id:"quiz"},
     {label:"Settings",id:"settings"},{label:"More",id:"more"},
   ];
 
@@ -491,10 +488,10 @@ function AppInner() {
       <ErrorBoundary key={tab}>
       <Suspense fallback={<Loader/>}>
         <AlertBanner/>
-        {tab=="home"     ? <HomeScreen mm={mm} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}} onLogin={function(){openLogin(null);}}/> : null}
+        {tab=="home"     ? <HomeScreen mm={mm} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem || isAdmin} isAdmin={isAdmin} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}} onLogin={function(){openLogin(null);}}/> : null}
         {tab=="markets"  ? <MarketsScreen setTab={setTab} onStock={open360}/> : null}
         {tab=="indices"  ? <MarketsScreen key="indices" initialTab="indices" setTab={setTab} onStock={open360}/> : null}
-        {tab=="scan"     ? <ScannerScreen onStock={open360}/> : null}
+        {tab=="scan"     ? <ScannerScreen onStock={open360} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){goBack("home");}} /> : null}
         {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){goBack("home");}} /> : null}
         {tab=="backtest" ? <Backtesting     setTab={setTab} onBack={function(){goBack("home");}} /> : null}
@@ -634,7 +631,6 @@ function AppInner() {
               ) : (
               <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:12}}>
                 <BrandLogo size={26} fontSize={16}/>
-                <AuthButton onClick={function(){setSidebar(false);openLogin(null);}}/>
               </div>
               )}
             </div>
@@ -745,19 +741,12 @@ function GlobalHeader(props){
           {moreOpen ? (
             <div style={{position:"absolute",top:"130%",left:0,minWidth:200,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)",padding:"6px 0"}}>
               {[
-                {label:"Scalper Mode",id:"scalper"},
-                {label:"AI Market Guardian",id:"guardian"},
-                {label:"News",id:"news"},
+                {label:"Market Pulse",id:"markets"},
                 {label:"Smart Price Action Zones",id:"pazones"},
-                {label:"Market Heatmap",id:"heatmap"},
-                {label:"FII / DII Activity",id:"fiidii"},
                 {label:"Sector Rotation",id:"rotation"},
-                {label:"Learn",id:"learn"},
                 {label:"My Watchlist",id:"watchlist"},
-                {label:"Portfolio Analytics",id:"portfolio"},
-                {label:"Trading Journal",id:"journal"},
                 {label:"Pro Trader Desk",id:"prodesk"},
-                {label:"Economic Calendar Pro",id:"econcalendar"},
+                {label:"AI Chat",id:"ai"},
                 {label:"Settings",id:"settings"}
               ].map(function(n){
                 return <button key={n.id} onMouseDown={function(){props.setTab(n.id);}} style={{width:"100%",boxSizing:"border-box",background:"none",border:"none",textAlign:"left",padding:"9px 14px",color:T2,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>{n.label}</button>;
@@ -768,7 +757,6 @@ function GlobalHeader(props){
       </div> : null}
       <div style={{flex:1}}></div>
       <button onClick={function(){theme.setTheme(isDarkTheme?"light":"dark");}} title={isDarkTheme?"Switch to Light":"Switch to Dark"} style={{background:"none",border:"1px solid "+BD,borderRadius:8,width:30,height:30,cursor:"pointer",color:T1,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center"}}>{isDarkTheme?"\u2600":"\u263E"}</button>
-      <LangSwitch height={30} fontSize={12}/>
       {props.user ? <button onClick={function(){props.setTab("alerts");}} title="Alerts" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128276;</button> : null}
       {!props.user ? <AuthButton onClick={props.onLogin}/> : (
       <div style={{position:"relative"}}>

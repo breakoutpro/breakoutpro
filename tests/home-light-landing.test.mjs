@@ -20,7 +20,7 @@ test("Dark navy is the default theme (Dec 18 concept); Light is still selectable
   } finally { delete globalThis.localStorage; }
   assert.equal(THEMES.light.bg, "#FFFFFF");
   assert.equal(THEMES.light.card, "#F8FAFC");
-  assert.equal(THEMES.light.text1, "#0F172A");
+  assert.equal(THEMES.light.text1, "#0B1220");
   assert.equal(resolveTheme("nonsense").scheme, "dark");
   assert.equal(THEMES.dark.bg, "#060B18");
   var html = read("index.html");
@@ -33,10 +33,14 @@ test("before login Home is the clean landing page; the pro workspace needs a log
   var hub = read("src/screens/home/HomeHub.jsx");
   var gate = hub.indexOf("if(!props.user) return <HomeLanding");
   assert.ok(gate > 0, "HomeHub shows HomeLanding when signed out");
-  assert.ok(gate < hub.indexOf("<HomeBreakoutRadar"), "landing returns before the workspace widgets");
+  assert.ok(gate < hub.indexOf("<HomeFeatureGrid"), "landing returns before the workspace");
   var land = read("src/screens/home/HomeLanding.jsx");
-  ["landing-cta", "landing-snapshot", "props.onLogin", "topMovers(scan.movers, 3)", "breadthBadge(scan.breadth)"].forEach(function(s){ assert.ok(land.indexOf(s) >= 0, s); });
-  ["HomeBreakoutRadar", "HomeOptionsPulse", "HomeVoiceCopilot", "HomeQuickTiles"].forEach(function(s){ assert.ok(land.indexOf(s) < 0, "landing must not show " + s); });
+  ["landing-hero", "props.onLogin", "<LandingFeatureGrid", "<LandingWhy"].forEach(function(s){ assert.ok(land.indexOf(s) >= 0, s); });
+  ["landing-cta", "HomeFeatureGrid", "HomeDailyBanner", "TickerBar", "MarketNewsTicker"].forEach(function(s){ assert.ok(land.indexOf(s) < 0, "Dec 18: landing must not show " + s); });
+  var mob = read("src/screens/home/EquityHomeMobile.jsx");
+  assert.ok(mob.indexOf("{!guest ? <TickerBar") > 0 && mob.indexOf("{!guest ? <MarketNewsTicker") > 0, "phone: ticker and news after login only");
+  var pro = read("src/screens/home/ProHomeTerminal.jsx");
+  assert.ok(pro.indexOf("{props.user ? <IndexStrip") > 0 && pro.indexOf("{props.user ? <MarketNewsTicker") > 0, "laptop: ticker and news after login only");
   assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("onLogin={props.onLogin}/>") > 0);
   assert.ok(read("src/screens/home/EquityHomeMobile.jsx").indexOf("onLogin={props.onLogin}/>") > 0);
 });

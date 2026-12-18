@@ -18,7 +18,10 @@ export var BRAND = {
   tileBottom:"#1240D8",
   green:"#22C55E",
   red:"#EF4444",
-  blue:"#2F7BFF"
+  blue:"#2F7BFF",
+  // Dec 18 follow-up: stylish display font for headings and the wordmark;
+  // body text stays Inter (both loaded in index.html).
+  headFont:"'Plus Jakarta Sans',Inter,Arial,sans-serif"
 };
 
 // The "B": outer shape plus two counters (even-odd fill), on a 32 x 32 grid.

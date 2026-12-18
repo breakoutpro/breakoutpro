@@ -92,8 +92,9 @@ test("Home shows the Daily Market Banner bar with Download and Share; nothing is
   assert.ok(bar.indexOf("/api/social/news-poster?kind=daily&format=json") > 0);
   ["daily-banner-download", "daily-banner-share", "navigator.share", "a.download", "<BrandMark"].forEach(function(s){ assert.ok(bar.indexOf(s) >= 0, s); });
   assert.ok(!/method:\s*"POST"|publish|webhook/i.test(bar), "the bar never posts anywhere");
-  assert.ok(read("src/screens/home/HomeHub.jsx").indexOf("<HomeDailyBanner") > 0, "after login");
-  assert.ok(read("src/screens/home/HomeLanding.jsx").indexOf("<HomeDailyBanner") > 0, "before login");
+  var hub = read("src/screens/home/HomeHub.jsx");
+  assert.ok(hub.indexOf("props.isAdmin ? <div data-testid=\"home-admin-banner\"><HomeDailyBanner") > 0, "Dec 18: the poster is for admins only");
+  assert.ok(read("src/screens/home/HomeLanding.jsx").indexOf("<HomeDailyBanner") < 0, "no poster before login");
 });
 
 test("Trader Modes: Scalping, F&O, Swing, Delivery and Learn tabs open real screens", function(){

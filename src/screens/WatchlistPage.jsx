@@ -109,7 +109,7 @@ export default function WatchlistPage(props){
                     <div style={{fontSize:12,color:T2,marginTop:4}}>Alerts active</div>
                   </div>
                   <div style={{textAlign:"right",marginRight:12}}>
-                    {m.ltp!=null?<div style={{fontSize:14,fontWeight:800,color:m.up==null?T1:(m.up?UP:DOWN),fontFamily:"monospace"}}>Rs {m.ltp.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</div>:<div style={{fontSize:12,color:T2}}>Data unavailable</div>}
+                    {m.ltp!=null?<div style={{fontSize:14,fontWeight:800,color:m.up==null?T1:(m.up?UP:DOWN),fontFamily:"inherit"}}>Rs {m.ltp.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}</div>:<div style={{fontSize:12,color:T2}}>Data unavailable</div>}
                     {m.pct!=null?<div style={{fontSize:12,fontWeight:700,color:m.up?UP:DOWN}}>{m.up?"+":""}{m.pct.toFixed(2)}%</div>:null}
                   </div>
                   <button onClick={function(){remove(sym);}} style={{background:"none",border:"none",color:T3,fontSize:16,cursor:"pointer",padding:4}}>&#215;</button>

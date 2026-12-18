@@ -9,6 +9,8 @@
 import { readFileSync } from "fs";
 import path from "path";
 import { displaySym, fmtPrice, fmtPct, DISCLAIMER_EN } from "./captions.js";
+import { brandMarkDataUri, BRAND } from "../../../src/brand/brandMark.js";
+import { dailyTitle } from "./daily.js";
 
 export var SIZE = 1080;
 var BG = "#050505", CARD = "#101318", BORDER = "#20242D", T1 = "#FFFFFF", T2 = "#A0A7B4", T3 = "#6B7280";
@@ -37,15 +39,8 @@ function row(style, children){ return h("div", Object.assign({ display:"flex", f
 function col(style, children){ return h("div", Object.assign({ display:"flex", flexDirection:"column" }, style), children); }
 function text(style, s){ return h("div", Object.assign({ display:"flex" }, style), String(s)); }
 
-// Same mark as src/components/BrandLogo.jsx (rising candles breaking a dashed line).
-var LOGO_SVG = "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 32 32'>" +
-  "<rect x='0.5' y='0.5' width='31' height='31' rx='8' fill='#3B82F6' fill-opacity='0.14' stroke='#3B82F6' stroke-opacity='0.55'/>" +
-  "<line x1='5' y1='13' x2='27' y2='13' stroke='#6B7280' stroke-width='1.2' stroke-dasharray='2 2'/>" +
-  "<rect x='7' y='17' width='3.4' height='8' rx='0.8' fill='#6B7280'/><line x1='8.7' y1='15.5' x2='8.7' y2='26.5' stroke='#6B7280' stroke-width='1'/>" +
-  "<rect x='13' y='15' width='3.4' height='9' rx='0.8' fill='#3B82F6'/><line x1='14.7' y1='13.5' x2='14.7' y2='25.5' stroke='#3B82F6' stroke-width='1'/>" +
-  "<rect x='19' y='9' width='3.4' height='12' rx='0.8' fill='#22C55E'/><line x1='20.7' y1='7.5' x2='20.7' y2='22.5' stroke='#22C55E' stroke-width='1'/>" +
-  "<path d='M22.5 8.5 L27 4 M27 4 L23.4 4 M27 4 L27 7.6' stroke='#22C55E' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>";
-var LOGO_URI = "data:image/svg+xml;base64," + Buffer.from(LOGO_SVG).toString("base64");
+// The ONE brand mark (src/brand/brandMark.js), the same SVG the app header draws.
+var LOGO_URI = brandMarkDataUri(64);
 
 function istLabel(ms){
   var d = new Date(ms + 330 * 60000);
@@ -175,12 +170,166 @@ export function wrapPosterTree(wrap, now){
   ]);
 }
 
+// ---- Daily Market Banner (1080 x 1350, the 4:5 size Instagram, WhatsApp and X show in full) ----
+// Same logo, same font (Geist) and, inside each row, the same size for words and numbers.
+export var DAILY_W = 1080, DAILY_H = 1350;
+var NA = "Data unavailable";
+
+function tri(up, size){
+  var col = up ? UP : DOWN;
+  var d = up ? "M6 1 L11 10 L1 10 Z" : "M1 2 L11 2 L6 11 Z";
+  var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='" + d + "' fill='" + col + "'/></svg>";
+  return h("img", { width:size, height:size }, null, { src:"data:image/svg+xml;base64," + Buffer.from(svg).toString("base64"), width:size, height:size });
+}
+function toneCol(p){ return typeof p == "number" ? (p > 0 ? UP : (p < 0 ? DOWN : T2)) : T2; }
+function signed(n){ return typeof n != "number" || !isFinite(n) ? null : (n > 0 ? "+" : "") + n.toLocaleString("en-IN", { minimumFractionDigits:2, maximumFractionDigits:2 }); }
+
+function panel(title, accent, children, style){
+  return col(Object.assign({ background:"rgba(16,19,24,0.92)", border:"2px solid " + accent, borderRadius:20, padding:"14px 18px 16px", gap:10, boxSizing:"border-box" }, style || {}), [
+    row({ alignItems:"center", gap:10 }, [
+      h("div", { width:6, height:26, borderRadius:3, background:accent, display:"flex" }),
+      text({ fontSize:24, fontWeight:900, color:GOLD, letterSpacing:0.5 }, title)
+    ])
+  ].concat(children));
+}
+
+function dailyIndexCard(i){
+  var pct = i.changePct, c = toneCol(pct);
+  var hasChg = typeof pct == "number";
+  var chgTxt = hasChg ? ((signed(i.chg) || "") + " (" + fmtPct(pct) + ")") : NA;
+  return col({ flex:1, borderRadius:20, border:"2px solid " + (hasChg ? c : BORDER), background:CARD, overflow:"hidden" }, [
+    row({ justifyContent:"center", padding:"10px 0", background:hasChg ? (pct >= 0 ? "rgba(34,197,94,0.22)" : "rgba(239,68,68,0.22)") : "#161A22" }, [
+      text({ fontSize:28, fontWeight:900, color:T1 }, displaySym(i.sym) == "BANK NIFTY" ? "NIFTY BANK" : displaySym(i.sym))
+    ]),
+    col({ alignItems:"center", padding:"12px 10px 16px", gap:6 }, [
+      text({ fontSize:i.ltp != null ? 50 : 28, fontWeight:900, color:i.ltp != null ? T1 : T3 }, fmtPrice(i.ltp) || NA),
+      row({ alignItems:"center", gap:8 }, [ hasChg && pct != 0 ? tri(pct > 0, 22) : null, text({ fontSize:26, fontWeight:900, color:hasChg ? c : T3 }, chgTxt) ].filter(Boolean))
+    ])
+  ]);
+}
+
+function pctRow(name, pct, size, noTri){
+  return row({ justifyContent:"space-between", alignItems:"center", width:"100%", gap:6 }, [
+    row({ alignItems:"center", gap:7, flex:1, minWidth:0 }, [ noTri ? null : tri(pct > 0, size - 6), text({ fontSize:size, fontWeight:700, color:T1 }, name) ].filter(Boolean)),
+    text({ fontSize:size, fontWeight:900, color:toneCol(pct) }, fmtPct(pct))
+  ]);
+}
+function pctList(title, list, color, size, empty, noTri){
+  return col({ flex:1, gap:9, minWidth:0 }, [
+    row({ justifyContent:"center", borderRadius:10, padding:"5px 0", background:color == UP ? "rgba(34,197,94,0.22)" : "rgba(239,68,68,0.22)" }, [ text({ fontSize:size, fontWeight:900, color:T1 }, title) ])
+  ].concat(list.length ? list.map(function(x){ return pctRow(x.name || x.sym, x.changePct, size, noTri); }) : [ text({ fontSize:size, color:T3 }, empty || NA) ]));
+}
+
+// b: buildDaily() output
+export function dailyPosterTree(b){
+  var t = dailyTitle(b);
+  var accent = t.tone == "up" ? UP : (t.tone == "down" ? DOWN : GOLD);
+  var glow = t.tone == "up" ? "rgba(34,197,94,0.30)" : (t.tone == "down" ? "rgba(239,68,68,0.32)" : "rgba(245,183,0,0.22)");
+  var nifty = b.indices[0] || {};
+  var br = b.breadth;
+  var sub = [
+    typeof nifty.changePct == "number" ? "NIFTY 50 " + fmtPct(nifty.changePct) : null,
+    br ? br.adv + " up / " + br.dec + " down" : null,
+    b.time ? (b.live ? "As of " : "Close, ") + b.time : null
+  ].filter(Boolean).join("   |   ");
+  var total = br ? br.adv + br.dec : 0;
+  var advW = total ? Math.max(4, Math.min(96, Math.round(br.adv / total * 100))) : 50;
+  var moneyNum = function(v){ return v && typeof v.ltp == "number" ? v.ltp.toFixed(2) : null; };
+
+  return col({
+    width:"100%", height:"100%", boxSizing:"border-box", background:BG, padding:"30px 40px 22px", fontFamily:"Geist", color:T1, gap:12,
+    backgroundImage:"radial-gradient(circle at 78% 18%, " + glow + " 0%, rgba(5,5,5,0) 52%)"
+  }, [
+    // 1 header: the one logo + name + tagline, and the date
+    row({ alignItems:"center", justifyContent:"space-between", width:"100%" }, [
+      row({ alignItems:"center", gap:18 }, [
+        h("img", { width:84, height:84 }, null, { src:brandMarkDataUri(84), width:84, height:84 }),
+        col({ gap:4 }, [
+          row({ fontSize:54, fontWeight:900, letterSpacing:-1 }, [ text({ color:T1 }, "BREAKOUT"), text({ color:BLUE, marginLeft:14 }, "PRO") ]),
+          row({ fontSize:24, fontWeight:700 }, [ text({ color:T1 }, "See the Move."), text({ color:GOLD, marginLeft:8 }, "Spot the Opportunity.") ])
+        ])
+      ]),
+      col({ alignItems:"center", border:"3px solid " + GOLD, borderRadius:18, padding:"8px 20px", gap:2 }, [
+        text({ fontSize:26, fontWeight:900, color:T1 }, b.day),
+        text({ fontSize:34, fontWeight:900, color:GOLD }, b.date)
+      ])
+    ]),
+    // 2 title from data only
+    col({ gap:4 }, [
+      text({ fontSize:72, fontWeight:900, color:T1, letterSpacing:-1, lineHeight:1 }, t.top),
+      text({ fontSize:84, fontWeight:900, color:accent, letterSpacing:-1, lineHeight:1 }, t.main + (b.live ? "" : "!")),
+      row({ marginTop:8 }, [ text({ fontSize:26, fontWeight:900, color:"#0B0E13", background:GOLD, borderRadius:12, padding:"8px 18px" }, sub || "Live prices: Data unavailable") ])
+    ]),
+    // 3 indices
+    row({ gap:16, width:"100%" }, b.indices.map(dailyIndexCard)),
+    // 4 headlines | sectors
+    row({ gap:16, width:"100%" }, [
+      panel("MARKET HEADLINES", BLUE, b.heads.length ? b.heads.map(function(n, i){
+        return col({ gap:3, paddingTop:i ? 9 : 0, borderTop:i ? "1px solid " + BORDER : "none" }, [
+          text({ fontSize:21, fontWeight:700, color:T1, lineHeight:1.22 }, n.t),
+          n.src ? text({ fontSize:17, fontWeight:700, color:T3 }, n.src) : null
+        ].filter(Boolean));
+      }) : [ text({ fontSize:21, color:T3 }, NA) ], { flex:1, minWidth:0 }),
+      panel("SECTORAL PERFORMANCE", accent, [
+        b.sectorsKnown ? row({ gap:14, width:"100%" }, [
+          pctList("Top Gainers", b.secUp, UP, 21, "None up"),
+          pctList("Top Losers", b.secDown, DOWN, 21, "None down")
+        ]) : text({ fontSize:21, color:T3 }, NA)
+      ], { flex:1, minWidth:0 })
+    ]),
+    // 5 stock movers | USD/INR + VIX | breadth
+    row({ gap:16, width:"100%" }, [
+      panel("TOP STOCK MOVERS", UP, [
+        row({ gap:12, width:"100%" }, [
+          pctList("Gainers", b.gainers, UP, 18, NA, true),
+          pctList("Losers", b.losers, DOWN, 18, NA, true)
+        ])
+      ], { flex:1.7, minWidth:0 }),
+      panel("USD/INR | VIX", GOLD, [
+        col({ gap:2 }, [
+          text({ fontSize:20, fontWeight:700, color:T2 }, "USD/INR"),
+          text({ fontSize:moneyNum(b.usdinr) ? 36 : 20, fontWeight:900, color:moneyNum(b.usdinr) ? GOLD : T3 }, moneyNum(b.usdinr) || NA),
+          b.usdinr && typeof b.usdinr.changePct == "number" ? text({ fontSize:20, fontWeight:900, color:toneCol(b.usdinr.changePct) }, fmtPct(b.usdinr.changePct)) : null
+        ].filter(Boolean)),
+        col({ gap:2 }, [
+          text({ fontSize:20, fontWeight:700, color:T2 }, "INDIA VIX"),
+          row({ alignItems:"baseline", gap:10 }, [
+            text({ fontSize:moneyNum(b.vix) ? 30 : 20, fontWeight:900, color:moneyNum(b.vix) ? T1 : T3 }, moneyNum(b.vix) || NA),
+            b.vix && typeof b.vix.changePct == "number" ? text({ fontSize:20, fontWeight:900, color:toneCol(b.vix.changePct) }, fmtPct(b.vix.changePct)) : null
+          ].filter(Boolean))
+        ])
+      ], { flex:0.85, minWidth:0 }),
+      panel("BREADTH", BLUE, br ? [
+        row({ justifyContent:"space-between", width:"100%" }, [
+          col({ gap:0 }, [ text({ fontSize:44, fontWeight:900, color:UP }, String(br.adv)), text({ fontSize:20, fontWeight:700, color:T2 }, "Advances") ]),
+          col({ gap:0, alignItems:"flex-end" }, [ text({ fontSize:44, fontWeight:900, color:DOWN }, String(br.dec)), text({ fontSize:20, fontWeight:700, color:T2 }, "Declines") ])
+        ]),
+        row({ width:"100%", height:16, borderRadius:999, background:DOWN, overflow:"hidden" }, [ h("div", { width:advW + "%", height:16, background:UP, display:"flex" }) ]),
+        text({ fontSize:17, fontWeight:700, color:T3 }, "NIFTY 50: " + br.scanned + " of 50 priced")
+      ] : [ text({ fontSize:20, color:T3 }, NA) ], { flex:0.85, minWidth:0 })
+    ]),
+    // 6 slogan + footer
+    row({ justifyContent:"center", width:"100%", marginTop:2 }, [
+      text({ fontSize:36, fontWeight:900, color:T1 }, "Stay Alert."), text({ fontSize:36, fontWeight:900, color:GOLD, marginLeft:12 }, "Spot the Next Breakout.")
+    ]),
+    row({ alignItems:"center", justifyContent:"space-between", width:"100%", border:"2px solid " + BORDER, borderRadius:16, padding:"10px 18px", background:CARD, boxSizing:"border-box" }, [
+      row({ alignItems:"center", gap:12 }, [
+        h("img", { width:40, height:40 }, null, { src:brandMarkDataUri(40), width:40, height:40 }),
+        text({ fontSize:26, fontWeight:900, color:T1 }, BRAND.site)
+      ]),
+      text({ fontSize:22, fontWeight:700, color:T2 }, "Scalping | F&O | Swing | Delivery | Learn"),
+      text({ fontSize:24, fontWeight:900, color:"#0B0E13", background:GOLD, borderRadius:10, padding:"6px 14px" }, "#BreakoutPro")
+    ]),
+    text({ fontSize:15, color:T3, justifyContent:"center", width:"100%" }, "Education and information only. Not investment advice. Not a SEBI registered adviser. Prices: Yahoo Finance.")
+  ]);
+}
+
 // Renders a tree to PNG bytes (Buffer).
 // @vercel/og is loaded only when a poster is drawn, so the cron and JSON paths never depend on it.
 var ogMod = null;
-export async function renderPng(tree){
+export async function renderPng(tree, width, height){
   if(!ogMod) ogMod = await import("@vercel/og");
-  var img = new ogMod.ImageResponse(tree, { width:SIZE, height:SIZE, fonts:fonts() });
+  var img = new ogMod.ImageResponse(tree, { width:width || SIZE, height:height || SIZE, fonts:fonts() });
   var ab = await img.arrayBuffer();
   return Buffer.from(ab);
 }

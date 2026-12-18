@@ -50,7 +50,7 @@ export default function OptionsIntel(props){
                 return (
                   <div key={r[0]}>
                     <div title={termHelp(r[0])} style={{fontSize:11,color:c.text3}}>{r[0]}</div>
-                    <div style={{fontSize:14,fontWeight:800,color:c.text1,fontFamily:"monospace"}}>{r[1]}</div>
+                    <div style={{fontSize:14,fontWeight:800,color:c.text1,fontFamily:"inherit"}}>{r[1]}</div>
                   </div>
                 );
               })}
@@ -62,7 +62,7 @@ export default function OptionsIntel(props){
                   return (
                     <div key={b.strike + b.side} style={{display:"flex",justifyContent:"space-between",fontSize:12,padding:"2px 0"}}>
                       <span style={{color:c.text1,fontWeight:700}}>{fmt(b.strike)} {b.side}</span>
-                      <span style={{color:c.text2,fontFamily:"monospace"}}>+{fmtOi(b.add)}</span>
+                      <span style={{color:c.text2,fontFamily:"inherit"}}>+{fmtOi(b.add)}</span>
                     </div>
                   );
                 })}

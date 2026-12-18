@@ -253,7 +253,7 @@ export default function OIChainScreen(){
                 <div style={{fontSize:12,fontWeight:700,color:act?BLUE:T1}}>{s.sym}</div>
                 {r ? (
                   <div>
-                    <div style={{fontFamily:"monospace",fontSize:12,fontWeight:900,color:r.up?G2:R}}>{r.ltp.toLocaleString("en-IN",{minimumFractionDigits:2})}</div>
+                    <div style={{fontFamily:"inherit",fontSize:12,fontWeight:900,color:r.up?G2:R}}>{r.ltp.toLocaleString("en-IN",{minimumFractionDigits:2})}</div>
                     <div style={{fontSize:12,color:r.up?G2:R}}>{r.up?"+":""}{r.change!=null?r.change.toFixed(2):""} ({r.up?"+":""}{r.chgPct}%)</div>
                   </div>
                 ) : <div style={{fontSize:12,color:T2}}>--</div>}
@@ -346,7 +346,7 @@ export default function OIChainScreen(){
                 {r.atm?(
                   <div style={{background:"rgba(0,200,83,0.08)",borderTop:"1px solid rgba(0,200,83,0.2)",borderBottom:"1px solid rgba(0,200,83,0.2)",padding:"4px 12px",display:"flex",justifyContent:"space-between"}}>
                     {atmSig ? <span style={{fontSize:12,fontWeight:700,color:atmC}}>{atmSig}</span> : <span></span>}
-                    <span style={{fontFamily:"monospace",fontSize:12,fontWeight:900,color:T1}}>{oiData.underlyingLtp!=null?oiData.underlyingLtp.toLocaleString("en-IN",{minimumFractionDigits:2}):"--"}</span>
+                    <span style={{fontFamily:"inherit",fontSize:12,fontWeight:900,color:T1}}>{oiData.underlyingLtp!=null?oiData.underlyingLtp.toLocaleString("en-IN",{minimumFractionDigits:2}):"--"}</span>
                   </div>
                 ):null}
                 <div style={{display:"grid",gridTemplateColumns:"0.8fr 0.9fr 0.8fr 0.8fr 0.8fr 0.9fr 0.8fr",gap:4,padding:"8px 4px",background:r.d<0?"rgba(0,200,83,0.03)":r.d>0?"rgba(239,68,68,0.03)":"transparent",borderBottom:"1px solid rgba(255,255,255,0.03)"}}>

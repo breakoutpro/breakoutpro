@@ -37,14 +37,16 @@ export function Section(p){
 }
 
 export function Chip(p){
-  return <span style={{fontSize:9,fontWeight:800,color:p.color,border:"1px solid "+p.color,borderRadius:4,padding:"1px 5px",whiteSpace:"nowrap"}}>{p.text}</span>;
+  return <span style={{fontSize:11,fontWeight:800,color:p.color,border:"1px solid "+p.color,borderRadius:4,padding:"1px 5px",whiteSpace:"nowrap"}}>{p.text}</span>;
 }
 
-// Terminal look shared by every Home panel (Dec 17 redesign): numbers in a
-// monospace face, an amber function code on each panel header, square-ish
-// corners and dense rows, so Home reads like a market terminal at a glance.
-export var MONO = "'JetBrains Mono','Roboto Mono','SFMono-Regular',Consolas,Menlo,monospace";
-export var NUMF = {fontFamily:MONO,fontVariantNumeric:"tabular-nums"};
+// Terminal look shared by every Home panel (Dec 17 redesign): an amber
+// function code on each panel header, square-ish corners and dense rows.
+// Dec 18: words and numbers use the same app font and size (no separate
+// monospace face); numbers only switch on tabular figures so columns of
+// prices still line up.
+export var MONO = "inherit";
+export var NUMF = {fontFamily:"inherit",fontVariantNumeric:"tabular-nums"};
 // Neutral yellow that stays readable on the white Light theme.
 export function flatYellow(c){ return c && c.scheme == "light" ? "#A16207" : "#EAB308"; }
 export function amber(c){ return c && c.scheme == "light" ? "#B45309" : "#F5A623"; }
@@ -53,7 +55,7 @@ export function amber(c){ return c && c.scheme == "light" ? "#B45309" : "#F5A623
 export function FnTag(p){
   var c = useTheme().c;
   var col = amber(c);
-  return <span style={{fontFamily:MONO,fontSize:10,fontWeight:800,letterSpacing:0.6,color:c.scheme == "light" ? "#FFFFFF" : "#0B0E13",background:col,borderRadius:3,padding:"1px 5px",lineHeight:"15px",flexShrink:0}}>{p.code}</span>;
+  return <span style={{fontFamily:MONO,fontSize:11,fontWeight:800,letterSpacing:0.6,color:c.scheme == "light" ? "#FFFFFF" : "#0B0E13",background:col,borderRadius:3,padding:"1px 5px",lineHeight:"15px",flexShrink:0}}>{p.code}</span>;
 }
 
 // Terminal panel for the Market Intelligence Home: a slim header bar (code
@@ -72,7 +74,7 @@ export function HubCard(p){
         {p.right ? <div style={{flexShrink:0,display:"flex",alignItems:"center"}}>{p.right}</div> : null}
       </div>
       <div style={{padding:"8px 10px 9px",display:"flex",flexDirection:"column",gap:8,flex:1,minWidth:0}}>
-        {p.sub ? <div style={{fontSize:10,color:c.text3,lineHeight:1.3}}>{p.sub}</div> : null}
+        {p.sub ? <div style={{fontSize:11,color:c.text3,lineHeight:1.3}}>{p.sub}</div> : null}
         {p.children}
       </div>
     </div>

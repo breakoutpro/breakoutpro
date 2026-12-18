@@ -123,7 +123,7 @@ export default function Watchlist(props) {
                     <div style={{fontSize:12,color:T3}}>{s.sect}</div>
                   </div>
                   <div style={{textAlign:"right",minWidth:96}}>
-                    <div style={{fontFamily:"monospace",fontSize:12,fontWeight:800,color:has?T1:T3}}>{has ? q.price.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}) : "--"}</div>
+                    <div style={{fontFamily:"inherit",fontSize:12,fontWeight:800,color:has?T1:T3}}>{has ? q.price.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}) : "--"}</div>
                     <div style={{fontSize:12,fontWeight:700,color:dirCol}}>{pct == null ? "" : (pct > 0 ? "+" : "") + pct.toFixed(2) + "%"}</div>
                     <QuoteBadge quote={q} compact={true} size={10}/>
                   </div>

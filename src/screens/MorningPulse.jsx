@@ -128,7 +128,7 @@ export default function MorningPulse(props){
               return (
                 <div key={x.key} onClick={function(){setSelKey(x.key);}} style={{background:theme.c.card2,border:"1px solid "+BD,borderRadius:12,padding:"10px 12px",minWidth:115,flexShrink:0,cursor:"pointer"}}>
                   <div style={{fontSize:12,color:T2,marginBottom:4,fontWeight:600}}>{x.label}</div>
-                  {x.ltp!=null?<div style={{fontSize:16,fontWeight:800,color:T1,fontFamily:"monospace",marginBottom:4}}>{fmtNum(x.ltp)}</div>:<div style={{fontSize:12,color:T2,marginBottom:4}}>Data unavailable</div>}
+                  {x.ltp!=null?<div style={{fontSize:16,fontWeight:800,color:T1,fontFamily:"inherit",marginBottom:4}}>{fmtNum(x.ltp)}</div>:<div style={{fontSize:12,color:T2,marginBottom:4}}>Data unavailable</div>}
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                     <span style={{fontSize:12,fontWeight:700,color:x.up==null?T2:(x.up?G2:R)}}>{x.pct!=null?fmtPct(x.pct):""}</span>
                     <span style={{fontSize:12,color:T3}}>&#8250;</span>
@@ -180,7 +180,7 @@ export default function MorningPulse(props){
                         <span style={{fontSize:12,color:T2,fontWeight:600}}>{g.name}</span>
                         <span style={{fontSize:12,fontWeight:700,color:g.chgPct==null?T2:(g.chgPct>=0?G2:R)}}>{fmtPct(g.chgPct)}</span>
                       </div>
-                      <div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"monospace"}}>{fmtNum(g.ltp)}</div>
+                      <div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"inherit"}}>{fmtNum(g.ltp)}</div>
                       {g.freshness?<div style={{fontSize:11,color:T3,marginTop:2}}>{g.freshness}</div>:null}
                     </div>
                   );

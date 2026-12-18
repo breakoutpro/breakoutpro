@@ -52,7 +52,7 @@ export var radius = { sm:8, md:11, lg:14, xl:18, pill:999 };
 // ---- TYPOGRAPHY (size scale + weights) ----
 export var font = {
   family:"Inter,Arial,sans-serif",
-  mono:"monospace",
+  mono:"inherit", // Dec 18: numbers use the app font, same as words
   size:{ xs:8, sm:9, base:11, md:12.5, lg:14, xl:16, x2:19, x3:24, x4:30 },
   // Named semantic scale, per the professional-trading-platform hierarchy -
   // use these for new work; the scale above stays for existing screens.

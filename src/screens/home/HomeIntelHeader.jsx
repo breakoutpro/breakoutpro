@@ -34,9 +34,9 @@ function Badge(p){
   return (
     <button type="button" onClick={p.onClick} title={p.title || p.label}
       style={{display:"flex",flexDirection:"column",alignItems:"flex-start",justifyContent:"center",gap:1,minWidth:0,padding:p.compact ? "5px 8px" : "4px 10px",background:c.bg,border:"1px solid "+c.border,borderLeft:"2px solid "+col,borderRadius:4,cursor:p.onClick ? "pointer" : "default",fontFamily:"inherit",textAlign:"left",color:c.text1,boxSizing:"border-box",width:"100%"}}>
-      <span style={{fontSize:9,fontWeight:800,letterSpacing:0.5,color:c.text3,textTransform:"uppercase",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:"100%"}}>{p.label}</span>
+      <span style={{fontSize:11,fontWeight:800,letterSpacing:0.5,color:c.text3,textTransform:"uppercase",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:"100%"}}>{p.label}</span>
       <span style={{fontSize:p.compact ? 12 : 13,fontWeight:800,color:p.tone == "na" ? c.text3 : col,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:"100%",...NUMF}}>{p.value}</span>
-      {p.sub ? <span style={{fontSize:10,color:c.text2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:"100%",...NUMF}}>{p.sub}</span> : null}
+      {p.sub ? <span style={{fontSize:11,color:c.text2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:"100%",...NUMF}}>{p.sub}</span> : null}
     </button>
   );
 }
@@ -56,7 +56,7 @@ function IstClock(){
   }, []);
   return (
     <div data-testid="home-ist-clock" title="India Standard Time" style={{display:"flex",flexDirection:"column",justifyContent:"center",padding:"0 4px",flexShrink:0}}>
-      <span style={{fontSize:9,fontWeight:800,letterSpacing:0.5,color:c.text3}}>IST</span>
+      <span style={{fontSize:11,fontWeight:800,letterSpacing:0.5,color:c.text3}}>IST</span>
       <span style={{fontSize:14,fontWeight:800,color:amber(c),fontFamily:MONO,fontVariantNumeric:"tabular-nums"}}>{t}</span>
     </div>
   );
@@ -140,7 +140,7 @@ export default function HomeIntelHeader(props){
           onKeyDown={function(e){ if(e.key == "Enter" && hits.length){ e.preventDefault(); pick(hits[0].sym); } if(e.key == "Escape"){ setQ(""); } }}
           placeholder={tx.searchPh} aria-label={tx.searchTitle} title={tx.searchTitle}
           style={{flex:1,minWidth:0,background:"none",border:"none",outline:"none",fontSize:13,color:c.text1,fontFamily:"inherit"}}/>
-        {!compact ? <span aria-hidden="true" style={{fontFamily:MONO,fontSize:10,fontWeight:800,color:c.text3,border:"1px solid "+c.border,borderRadius:3,padding:"0 5px",lineHeight:"16px"}}>/</span> : null}
+        {!compact ? <span aria-hidden="true" style={{fontFamily:MONO,fontSize:11,fontWeight:800,color:c.text3,border:"1px solid "+c.border,borderRadius:3,padding:"0 5px",lineHeight:"16px"}}>/</span> : null}
       </div>
       {list}
     </div>

@@ -35,12 +35,12 @@ export default function HomeVoiceCopilot(props){
   var active = activeSmart(list, pro);
   var count = signedIn ? list.length : 0;
 
-  var right = <span style={{fontSize:10,fontWeight:900,color:pro ? c.gold || "#D4AF37" : c.text2,border:"1px solid "+(pro ? (c.gold || "#D4AF37") : c.border),borderRadius:3,padding:"1px 6px",whiteSpace:"nowrap",fontFamily:MONO}}>{pro ? "PRO" : count + " / " + FREE_LIMIT + " " + tx.free}</span>;
+  var right = <span style={{fontSize:11,fontWeight:900,color:pro ? c.gold || "#D4AF37" : c.text2,border:"1px solid "+(pro ? (c.gold || "#D4AF37") : c.border),borderRadius:3,padding:"1px 6px",whiteSpace:"nowrap",fontFamily:MONO}}>{pro ? "PRO" : count + " / " + FREE_LIMIT + " " + tx.free}</span>;
 
   return (
     <HubCard testid="home-voice-copilot" code="BOT" title={tx.copilotTitle} sub={tx.copilotSub} accent={c.warn} right={right}>
       <div>
-        <div style={{fontSize:9,fontWeight:800,letterSpacing:0.4,color:c.text3,marginBottom:4}}>{tx.voiceLang}</div>
+        <div style={{fontSize:11,fontWeight:800,letterSpacing:0.4,color:c.text3,marginBottom:4}}>{tx.voiceLang}</div>
         <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
           {VOICE_LANGS.map(function(l){
             var on = lang == l.code;
@@ -50,7 +50,7 @@ export default function HomeVoiceCopilot(props){
         </div>
       </div>
       <div>
-        <div style={{fontSize:9,fontWeight:800,letterSpacing:0.4,color:c.text3,marginBottom:4}}>{tx.watching}</div>
+        <div style={{fontSize:11,fontWeight:800,letterSpacing:0.4,color:c.text3,marginBottom:4}}>{tx.watching}</div>
         {signedIn && list.length ? (
           <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
             {list.slice(0, 6).map(function(s){
@@ -70,7 +70,7 @@ export default function HomeVoiceCopilot(props){
             style={{flex:"0 1 auto",background:"none",border:"1px solid "+(c.gold || "#D4AF37"),borderRadius:4,color:c.gold || "#D4AF37",fontSize:12,fontWeight:800,padding:"7px 10px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{tx.upgrade}</button>
         ) : null}
       </div>
-      <div style={{fontSize:9,color:c.text3}}>{pro ? tx.pro + ". " : ""}{tx.scanHours}</div>
+      <div style={{fontSize:11,color:c.text3}}>{pro ? tx.pro + ". " : ""}{tx.scanHours}</div>
     </HubCard>
   );
 }

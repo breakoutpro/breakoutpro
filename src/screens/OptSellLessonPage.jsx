@@ -122,7 +122,7 @@ export default function OptSellLessonPage(props){
         {d.formula?(
           <Sec t="KEY FORMULA">
             <div style={{background:CARD2,border:"1px solid "+BD,borderRadius:12,padding:12}}>
-              <div style={{fontSize:12,color:BLUE,fontFamily:"monospace",lineHeight:1.6}}>{d.formula}</div>
+              <div style={{fontSize:12,color:BLUE,fontFamily:"inherit",lineHeight:1.6}}>{d.formula}</div>
             </div>
           </Sec>
         ):null}

@@ -130,3 +130,21 @@ export function telegramCaption(c){
   if(both.length <= 1024) return both;
   return c.en.length <= 1024 ? c.en : c.en.slice(0, 1020) + "...";
 }
+
+// Daily Market Banner captions (Home "Share"): the same facts as the banner, nothing more.
+export function dailyCaptions(b){
+  var idx = (b.indices || []).filter(function(i){ return fmtPrice(i.ltp); }).map(function(i){
+    return displaySym(i.sym) + " " + fmtPrice(i.ltp) + (fmtPct(i.changePct) ? " (" + fmtPct(i.changePct) + ")" : "");
+  });
+  var br = b.breadth ? (b.breadth.adv + " / " + b.breadth.dec) : "";
+  var g = (b.gainers || []).map(function(x){ return x.sym + " " + fmtPct(x.changePct); }).join(", ");
+  var l = (b.losers || []).map(function(x){ return x.sym + " " + fmtPct(x.changePct); }).join(", ");
+  var tags = BASE_TAGS.slice().concat(["#MarketUpdate"]);
+  var head = "[" + (b.live ? "MARKET UPDATE" : "MARKET CLOSE") + "] " + (b.day || "") + " " + (b.date || "");
+  var en = [head, idx.join("\n"), br ? "NIFTY 50 advances / declines: " + br : "", g ? "Top gainers: " + g : "", l ? "Top losers: " + l : "",
+    "Daily banner by Breakout Pro - breakoutpro.in", DISCLAIMER_EN, tags.join(" ")].filter(Boolean).join("\n\n");
+  var te = [TE.WRAP + " | " + (b.date || ""), idx.join("\n"), br ? TE.BREADTH + ": " + br : "", g ? TE.GAINERS + ": " + g : "", l ? TE.LOSERS + ": " + l : "",
+    TE.CTA + ": breakoutpro.in", TE.DISC, tags.join(" ")].filter(Boolean).join("\n\n");
+  var short = head + (idx[0] ? " | " + idx[0] : "") + " | breakoutpro.in";
+  return { en:en, te:te, short:short, tags:tags };
+}

@@ -17,7 +17,7 @@ import { HubCard, num, NUMF, flatYellow } from "./HomeUi";
 // Rules: no backtick, no triple-equals, ASCII only.
 
 function Reason(p){
-  return <span style={{fontSize:9,fontWeight:800,color:p.color,background:p.bg,border:"1px solid "+p.color,borderRadius:3,padding:"0 5px",lineHeight:"15px",whiteSpace:"nowrap",maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis",boxSizing:"border-box"}}>{p.text}</span>;
+  return <span style={{fontSize:11,fontWeight:800,color:p.color,background:p.bg,border:"1px solid "+p.color,borderRadius:3,padding:"0 5px",lineHeight:"15px",whiteSpace:"nowrap",maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis",boxSizing:"border-box"}}>{p.text}</span>;
 }
 
 export default function HomeBreakoutRadar(props){
@@ -47,7 +47,7 @@ export default function HomeBreakoutRadar(props){
   else if(!rows.length) body = <div style={{fontSize:12,color:c.text2}}>{tx.noRadar}</div>;
   else body = (
     <div role="table" aria-label={tx.radarTitle} style={{display:"flex",flexDirection:"column",minWidth:0}}>
-      <div role="row" style={{display:"grid",gridTemplateColumns:GRID,gap:8,padding:"0 6px 4px",borderBottom:"1px solid "+c.border,fontSize:9,fontWeight:800,letterSpacing:0.5,color:c.text3}}>
+      <div role="row" style={{display:"grid",gridTemplateColumns:GRID,gap:8,padding:"0 6px 4px",borderBottom:"1px solid "+c.border,fontSize:11,fontWeight:800,letterSpacing:0.5,color:c.text3}}>
         <span>SYMBOL</span><span style={{textAlign:"right"}}>LTP</span><span style={{textAlign:"right"}}>CHG%</span>{compact ? null : <span>SIGNAL</span>}<span></span>
       </div>
       {rows.map(function(r){
@@ -65,7 +65,7 @@ export default function HomeBreakoutRadar(props){
             <span style={{fontSize:12,fontWeight:700,color:col,textAlign:"right",whiteSpace:"nowrap",...NUMF}}>{p ? p + "%" : "--"}</span>
             {compact ? null : tags}
             <button type="button" onClick={function(){ onStock(r.sym); }} title={tx.analyze}
-              style={{background:"none",border:"1px solid "+c.blue,borderRadius:3,color:c.blue,fontSize:10,fontWeight:800,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>360&#176;</button>
+              style={{background:"none",border:"1px solid "+c.blue,borderRadius:3,color:c.blue,fontSize:11,fontWeight:800,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>360&#176;</button>
             {compact ? tags : null}
           </div>
         );
@@ -76,7 +76,7 @@ export default function HomeBreakoutRadar(props){
   return (
     <HubCard testid="home-breakout-radar" code="RDR" title={tx.radarTitle} sub={tx.radarSub} accent={c.up} right={right}>
       {body}
-      <div style={{fontSize:9,color:c.text3,marginTop:"auto"}}>{tx.radarNote}</div>
+      <div style={{fontSize:11,color:c.text3,marginTop:"auto"}}>{tx.radarNote}</div>
     </HubCard>
   );
 }

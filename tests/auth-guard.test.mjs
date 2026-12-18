@@ -30,10 +30,10 @@ test("App routes every locked tab to the login modal and hides the bottom nav be
   assert.ok(app.indexOf("loginReasonFor(t, LOGIN_TABS)") > 0);
 });
 
-test("landing shows the Pro tools as locked chips that open login", function(){
+test("landing shows the trader modes and Pro tools as locked chips that open login", function(){
   var land = read("src/screens/home/HomeLanding.jsx");
   assert.ok(land.indexOf('data-testid="landing-features"') > 0);
-  ["Breakout Radar", "Options Pulse", "Voice Co-Pilot", "Pro Screener", "Options Lab"].forEach(function(f){ assert.ok(land.indexOf('"' + f + '"') > 0, f); });
+  ["Scalping", "F&O Options Lab", "Swing scans", "Delivery research", "Learn for beginners", "Breakout Radar", "Voice Co-Pilot"].forEach(function(f){ assert.ok(land.indexOf('"' + f + '"') > 0, f); });
   assert.ok(land.indexOf("<LockIcon") > 0);
 });
 

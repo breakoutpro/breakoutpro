@@ -172,7 +172,7 @@ export default function PriceActionZones(props){
     return (
       <div style={{display:"flex",alignItems:"center",padding:"9px 12px",borderBottom:"1px solid "+BD2,gap:10}}>
         <span style={{fontSize:12,fontWeight:900,color:color,width:24,flexShrink:0}}>{level}</span>
-        <span style={{fontSize:13,fontWeight:800,color:T1,fontFamily:"monospace",width:82,flexShrink:0}}>{zn.price.toLocaleString("en-IN")}</span>
+        <span style={{fontSize:13,fontWeight:800,color:T1,fontFamily:"inherit",width:82,flexShrink:0}}>{zn.price.toLocaleString("en-IN")}</span>
         <span style={{width:70,flexShrink:0}}><Stars n={starRating(zn)} color={color}/></span>
         <span style={{fontSize:12,color:T2,width:32,flexShrink:0,textAlign:"center"}}>{zn.touches}</span>
         <span style={{fontSize:11,color:T3,flex:1,textAlign:"right"}}>{zn.lastTested}</span>
@@ -294,7 +294,7 @@ export default function PriceActionZones(props){
         <div style={{display:"flex",flexWrap:"wrap",alignItems:"flex-end",gap:isMobile?14:32}}>
           <div>
             {curPrice != null ? (
-              <div style={{fontSize:isMobile?22:30,fontWeight:900,color:dirCol,fontFamily:"monospace",lineHeight:1}}>{curPrice.toLocaleString("en-IN",{maximumFractionDigits:2})}</div>
+              <div style={{fontSize:isMobile?22:30,fontWeight:900,color:dirCol,fontFamily:"inherit",lineHeight:1}}>{curPrice.toLocaleString("en-IN",{maximumFractionDigits:2})}</div>
             ) : (
               <div style={{fontSize:isMobile?14:16,fontWeight:800,color:T3,lineHeight:1.2}}>{quoteStore.info.status=="loading"||quoteStore.info.status=="idle" ? "Loading..." : "Data unavailable"}</div>
             )}

@@ -28,7 +28,7 @@ function Shell(props){
         </div>
         {props.val?(
           <div style={{textAlign:"right"}}>
-            <div style={{fontSize:props.noDir&&!props.chg?12:16,fontWeight:900,fontFamily:"monospace",color:props.noDir?T2:(props.up?UP:DOWN)}}>{props.val}</div>
+            <div style={{fontSize:props.noDir&&!props.chg?12:16,fontWeight:900,fontFamily:"inherit",color:props.noDir?T2:(props.up?UP:DOWN)}}>{props.val}</div>
             <div style={{fontSize:12,fontWeight:700,color:props.noDir?T2:(props.up?UP:DOWN)}}>{props.chg}</div>
           </div>
         ):null}
@@ -116,7 +116,7 @@ export function VIXDetailPage(props){
           return (
             <div key={i} style={{display:"flex",alignItems:"center",padding:"12px 12px",borderBottom:i<d.history.length-1?"1px solid "+BD:"none"}}>
               <span style={{width:70,fontSize:12,color:T2}}>{h.date}</span>
-              <span style={{width:54,fontSize:14,fontWeight:800,color:T1,fontFamily:"monospace"}}>{h.val}</span>
+              <span style={{width:54,fontSize:14,fontWeight:800,color:T1,fontFamily:"inherit"}}>{h.val}</span>
               <span style={{flex:1,fontSize:12,color:T3,textAlign:"right"}}>{h.note}</span>
             </div>
           );

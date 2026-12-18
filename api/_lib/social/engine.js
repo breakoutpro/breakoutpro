@@ -7,8 +7,9 @@
 
 import { pickStory, slotWindow, istMinutes } from "./newsPicker.js";
 import { latestNews, marketQuotes, storyQuote, buildWrap } from "./data.js";
-import { newsCaptions, wrapCaptions, telegramCaption } from "./captions.js";
-import { newsPosterTree, wrapPosterTree, renderPng } from "./poster.js";
+import { newsCaptions, wrapCaptions, dailyCaptions, telegramCaption } from "./captions.js";
+import { newsPosterTree, wrapPosterTree, dailyPosterTree, renderPng, DAILY_W, DAILY_H } from "./poster.js";
+import { dailyExtras, buildDaily } from "./daily.js";
 import { socialConfig, openSocialStore, socialLimits, sendTelegram, sendWebhook, signPayload, posterUrl } from "./publish.js";
 
 // The auto run posts from 9:00 AM to 9:00 PM IST.
@@ -53,15 +54,33 @@ export async function buildWrapPayload(opts){
   return { ok:true, payload:{ k:"wrap", w:wrap, t:now }, meta:{ quotes:Object.keys(quotes).length } };
 }
 
+// Daily Market Banner: indices + VIX + NIFTY 50 stocks (one quote batch), sector indices and
+// USD/INR (Yahoo daily candles) and the newest publisher headlines, fetched in parallel.
+export async function buildDailyPayload(opts){
+  opts = opts || {};
+  var now = opts.now != null ? opts.now : Date.now();
+  var got = await Promise.all([
+    marketQuotes(["VIX"]).catch(function(){ return {}; }),
+    dailyExtras().catch(function(){ return {}; }),
+    latestNews().catch(function(){ return { items:[], sources:[] }; })
+  ]);
+  var b = buildDaily(got[0], got[1], got[2].items, now);
+  var any = b.indices.some(function(i){ return i.ltp != null; });
+  if(!any) return { ok:false, reason:"no_market_data", meta:{ quotes:Object.keys(got[0]).length } };
+  return { ok:true, payload:{ k:"daily", b:b, t:now }, meta:{ quotes:Object.keys(got[0]).length, extras:Object.keys(got[1]).length, headlines:got[2].items.length } };
+}
+
 export function payloadTree(p){
+  if(p.k == "daily") return dailyPosterTree(p.b);
   if(p.k == "wrap") return wrapPosterTree(p.w, p.t);
   return newsPosterTree(p.s, p.q, p.t);
 }
 export function payloadCaptions(p){
+  if(p.k == "daily") return dailyCaptions(p.b);
   if(p.k == "wrap") return wrapCaptions(p.w);
   return newsCaptions(p.s, p.q);
 }
-export async function payloadPng(p){ return renderPng(payloadTree(p)); }
+export async function payloadPng(p){ return p.k == "daily" ? renderPng(payloadTree(p), DAILY_W, DAILY_H) : renderPng(payloadTree(p)); }
 
 // Sends one payload. opts: { now, manual, env, store, dryRun }
 // Returns { ok, posted:{ telegram, webhook }, skipped:{...}, imageUrl }
@@ -93,7 +112,7 @@ export async function publishPayload(p, opts){
   }
   if(cfg.webhook && lim.webhook.ok && imageUrl){
     result.posted.webhook = await sendWebhook({
-      event:"breakoutpro.poster", kind:p.k == "wrap" ? "market_wrap" : "news_alert",
+      event:"breakoutpro.poster", kind:p.k == "wrap" ? "market_wrap" : (p.k == "daily" ? "daily_banner" : "news_alert"),
       platforms:["x", "instagram", "facebook", "linkedin", "youtube"],
       imageUrl:imageUrl, caption:caps.en, caption_te:caps.te, caption_short:caps.short, hashtags:caps.tags,
       tone:p.k == "news" ? p.s.tone : null, symbol:p.k == "news" ? p.s.sym : null, headline:p.k == "news" ? p.s.headline : null,
@@ -110,7 +129,7 @@ export async function publishPayload(p, opts){
       if(whOk){ await store.bump("wh", day); await store.setLast("wh", now); }
       if(result.ok && p.k == "news") await store.markPosted(p.s.id, { at:now, sym:p.s.sym });
       await store.log({ at:now, kind:p.k, sym:p.k == "news" ? p.s.sym : null, tone:p.k == "news" ? p.s.tone : null,
-        headline:p.k == "news" ? p.s.headline.slice(0, 120) : "Market wrap", telegram:tgOk ? "sent" : (result.skipped.telegram || (result.posted.telegram ? result.posted.telegram.reason : "")),
+        headline:p.k == "news" ? p.s.headline.slice(0, 120) : (p.k == "daily" ? "Daily market banner" : "Market wrap"), telegram:tgOk ? "sent" : (result.skipped.telegram || (result.posted.telegram ? result.posted.telegram.reason : "")),
         webhook:whOk ? "sent" : (result.skipped.webhook || (result.posted.webhook ? result.posted.webhook.reason : "")), manual:!!opts.manual });
     }catch(e){}
   }

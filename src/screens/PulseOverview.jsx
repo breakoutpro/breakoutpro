@@ -66,7 +66,7 @@ export default function PulseOverview(){
               <div style={{fontSize:12,color:T2,marginBottom:4,fontWeight:600}}>{x.label}</div>
               {x.ltp!=null ? (
                 <div>
-                  <div style={{fontSize:18,fontWeight:800,color:T1,fontFamily:"monospace",marginBottom:4}}>{fmtNum(x.ltp)}</div>
+                  <div style={{fontSize:18,fontWeight:800,color:T1,fontFamily:"inherit",marginBottom:4}}>{fmtNum(x.ltp)}</div>
                   <span style={{fontSize:12,fontWeight:700,color:x.up==null?T2:(x.up?G2:R)}}>{fmtPct(x.pct)}</span>
                 </div>
               ) : <div style={{fontSize:12,color:T2}}>Data unavailable</div>}
@@ -173,7 +173,7 @@ export default function PulseOverview(){
                   <span style={{fontSize:12,color:T2}}>{o.label}</span>
                   {o.tag ? <span style={{fontSize:11,fontWeight:700,color:BLUE,background:theme.c.blueSoft,borderRadius:4,padding:"2px 6px"}}>{o.tag}</span> : null}
                 </div>
-                <div style={{fontSize:16,fontWeight:800,color:T1,fontFamily:"monospace",marginTop:4}}>{o.val}</div>
+                <div style={{fontSize:16,fontWeight:800,color:T1,fontFamily:"inherit",marginTop:4}}>{o.val}</div>
               </div>
             );
           })}

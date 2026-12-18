@@ -474,7 +474,7 @@ export default function ChartScreen(props) {
             <div style={{fontSize:12,color:T2}}>Historical candles</div>
           </div>
           <div style={{textAlign:"right"}}>
-            <div style={{fontFamily:"monospace",fontSize:18,fontWeight:900,color:hasData?(bull?G2:R):T2}}>
+            <div style={{fontFamily:"inherit",fontSize:18,fontWeight:900,color:hasData?(bull?G2:R):T2}}>
               {hasData ? lastC.close.toLocaleString("en-IN",{minimumFractionDigits:2}) : "--"}
             </div>
             <div style={{fontSize:12,fontWeight:700,color:hasData?(bull?G2:R):T2}}>{hasData ? ((bull?"+":"")+chgPct+"%") : "--"}</div>
@@ -520,7 +520,7 @@ export default function ChartScreen(props) {
             return (
               <div key={r[0]} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:"8px",textAlign:"center"}}>
                 <div style={{fontSize:12,color:T2,marginBottom:4}}>{r[0]}</div>
-                <div style={{fontFamily:"monospace",fontSize:12,fontWeight:700,color:T1}}>{typeof r[1]=="number"?r[1].toLocaleString("en-IN",{maximumFractionDigits:0}):r[1]}</div>
+                <div style={{fontFamily:"inherit",fontSize:12,fontWeight:700,color:T1}}>{typeof r[1]=="number"?r[1].toLocaleString("en-IN",{maximumFractionDigits:0}):r[1]}</div>
               </div>
             );
           })}
@@ -576,7 +576,7 @@ export default function ChartScreen(props) {
             return (
               <div key={ind.label} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:12}}>
                 <div style={{fontSize:12,color:T2,marginBottom:4}}>{ind.label}</div>
-                <div style={{fontFamily:"monospace",fontSize:14,fontWeight:800,color:ind.color}}>{typeof ind.val=="number"?ind.val.toLocaleString("en-IN",{maximumFractionDigits:2}):ind.val}</div>
+                <div style={{fontFamily:"inherit",fontSize:14,fontWeight:800,color:ind.color}}>{typeof ind.val=="number"?ind.val.toLocaleString("en-IN",{maximumFractionDigits:2}):ind.val}</div>
                 <div style={{fontSize:12,color:ind.color,marginTop:4}}>{ind.sub}</div>
               </div>
             );

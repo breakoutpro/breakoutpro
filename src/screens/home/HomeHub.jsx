@@ -6,6 +6,7 @@ import HomeVoiceCopilot from "./HomeVoiceCopilot";
 import HomeQuickTiles from "./HomeQuickTiles";
 import HomeTraderDesk from "./HomeTraderDesk";
 import HomeLanding from "./HomeLanding";
+import HomeDailyBanner from "./HomeDailyBanner";
 
 // BreakoutPro - home/HomeHub.jsx
 // The Market Intelligence body of Home, shared by Mobile, Tablet, Laptop and
@@ -16,10 +17,12 @@ import HomeLanding from "./HomeLanding";
 //   2 three intelligence cards: Live Breakout Radar | Options & Smart Money
 //     Pulse | 24x7 Voice Co-Pilot & Smart Watchlist Bot
 //   3 dock row: Pro Trader Desk slim bar (win rate / net P&L, Log trade,
-//     Ask AI Mentor) beside the Quick Access Suite (6 terminal keys)
-// Terminal look (Dec 17): dense panels with amber function codes, monospace
-// numbers, fills the full width so the whole Home fits one laptop screen
-// at 100% zoom.
+//     Ask AI Mentor) over the Daily Market Banner bar (download / share
+//     today's banner), beside the Trader Modes panel (Scalping / F&O /
+//     Swing / Delivery / Learn tabs, 6 keys each)
+// Terminal look (Dec 17): dense panels with amber function codes, one font
+// for words and numbers (Dec 18), fills the full width so the whole Home
+// fits one laptop screen at 100% zoom.
 // variant: "mobile" (1 column, keys 2 across), "tablet" (cards 2 + 1,
 // keys 3 across), "laptop" / "desktop" (cards 3 across, desk + 6 keys in
 // one row).
@@ -52,7 +55,10 @@ export default function HomeHub(props){
         </div>
       </div>
       <div data-testid="home-dock" style={{display:"grid",gridTemplateColumns:wide ? "minmax(340px, 1.2fr) minmax(0, 3.2fr)" : "minmax(0, 1fr)",gap:gap,alignItems:"stretch"}}>
-        <HomeTraderDesk setTab={setTab}/>
+        <div style={{display:"flex",flexDirection:"column",gap:gap,minWidth:0}}>
+          <HomeTraderDesk setTab={setTab}/>
+          <HomeDailyBanner compact={mobile}/>
+        </div>
         <HomeQuickTiles setTab={setTab} onOptions={props.onOptions} cols={mobile ? 2 : (tablet ? 3 : 6)}/>
       </div>
     </div>

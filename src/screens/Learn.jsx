@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { takeLearnModule } from "../learn/learnNav";
 import { CANDLE_PATTERNS, OI_TOPICS, STRATEGIES, RISK_TOPICS, PSYCH_TOPICS, PRICE_TOPICS, LESSONS, TIPS, TOPICS } from "./LearnData";
 
 import { useTheme } from "../theme/ThemeProvider";
@@ -109,7 +110,7 @@ export default function LearnScreen(props){
   DB=theme.c.bg; CB=theme.c.card; BD=theme.c.border; T2=theme.c.text2;
 
   var [sec,setSec]=useState("home");
-  var [mod,setMod]=useState(null);
+  var [mod,setMod]=useState(takeLearnModule);
   var [llang,setLlang]=useState(initialLearnLang);
   var [prog,setProg]=useState(readProgress);
   var back=function(){setSec("home");};

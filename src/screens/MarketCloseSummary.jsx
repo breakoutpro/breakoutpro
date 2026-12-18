@@ -44,12 +44,12 @@ export default function MarketCloseSummary(props){
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
             <div>
               <div style={{fontSize:12,color:T3,marginBottom:4}}>NIFTY 50</div>
-              <div style={{fontSize:18,fontWeight:900,color:T1,fontFamily:"monospace"}}>{summary.niftyClose.toLocaleString("en-IN")}</div>
+              <div style={{fontSize:18,fontWeight:900,color:T1,fontFamily:"inherit"}}>{summary.niftyClose.toLocaleString("en-IN")}</div>
               <div style={{fontSize:12,fontWeight:700,color:UP}}>+{summary.niftyChg}%</div>
             </div>
             <div>
               <div style={{fontSize:12,color:T3,marginBottom:4}}>SENSEX</div>
-              <div style={{fontSize:18,fontWeight:900,color:T1,fontFamily:"monospace"}}>{summary.sensexClose.toLocaleString("en-IN")}</div>
+              <div style={{fontSize:18,fontWeight:900,color:T1,fontFamily:"inherit"}}>{summary.sensexClose.toLocaleString("en-IN")}</div>
               <div style={{fontSize:12,fontWeight:700,color:UP}}>+{summary.sensexChg}%</div>
             </div>
           </div>

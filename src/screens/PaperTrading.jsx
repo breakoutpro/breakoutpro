@@ -297,7 +297,7 @@ export default function PaperTrading(props) {
                 return (
                   <button key={s.sym} onClick={function(){setSelSym(s.sym);}} style={{background:act?MARKETS[mkt].color+"22":"rgba(255,255,255,0.04)",border:"1px solid "+(act?MARKETS[mkt].color:BD),borderRadius:8,padding:"8px 8px",flexShrink:0,cursor:"pointer",fontFamily:"inherit",textAlign:"center",minWidth:70}}>
                     <div style={{fontSize:12,fontWeight:700,color:act?MARKETS[mkt].color:T1}}>{s.sym}</div>
-                    <div style={{fontFamily:"monospace",fontSize:12,color:act?MARKETS[mkt].color:T2}}>{lp!=null?"Rs"+(lp>=1000?(lp/1000).toFixed(1)+"K":lp.toFixed(2)):"--"}</div>
+                    <div style={{fontFamily:"inherit",fontSize:12,color:act?MARKETS[mkt].color:T2}}>{lp!=null?"Rs"+(lp>=1000?(lp/1000).toFixed(1)+"K":lp.toFixed(2)):"--"}</div>
                     {s.lot>1?<div style={{fontSize:12,color:T2}}>Lot:{s.lot}</div>:null}
                   </button>
                 );
@@ -308,7 +308,7 @@ export default function PaperTrading(props) {
           {/* LTP Card */}
           <div style={{background:CB,border:"1px solid rgba(0,200,83,0.2)",borderRadius:16,padding:"12px 16px",marginBottom:12,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
             <div>
-              {hasPx?<div style={{fontSize:22,fontWeight:900,fontFamily:"monospace",color:T1}}>Rs{ltp.toLocaleString("en-IN",{minimumFractionDigits:2})}</div>:<div style={{fontSize:14,fontWeight:700,color:T2}}>Live price unavailable</div>}
+              {hasPx?<div style={{fontSize:22,fontWeight:900,fontFamily:"inherit",color:T1}}>Rs{ltp.toLocaleString("en-IN",{minimumFractionDigits:2})}</div>:<div style={{fontSize:14,fontWeight:700,color:T2}}>Live price unavailable</div>}
               <div style={{fontSize:12,color:T2,marginTop:4}}>{selStock.sym} &#8226; {hasPx?(selQuote.status=="LIVE"?"Live price":"Last price ("+selQuote.status+")"):(LIVE_MARKETS[mkt]?"Waiting for a live quote":"No live source for this segment")}</div>
             </div>
             <div style={{textAlign:"right"}}>

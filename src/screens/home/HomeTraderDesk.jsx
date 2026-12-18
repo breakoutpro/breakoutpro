@@ -35,7 +35,7 @@ export default function HomeTraderDesk(props){
             <span>{tx.netPnl} <b style={{color:st.netPnl >= 0 ? c.up : c.down}}>{rupees(st.netPnl, true)}</b></span>
             <span>{fmt(tx.tradesN, { n:st.total })}</span>
           </div>
-        ) : <div style={{fontSize:10,color:c.text2,marginTop:1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{tx.homeEmpty}</div>}
+        ) : <div style={{fontSize:11,color:c.text2,marginTop:1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{tx.homeEmpty}</div>}
       </div>
       <div style={{display:"flex",gap:6,flexWrap:"nowrap"}}>
         <button type="button" onClick={function(){ go("log"); }} style={btn}>{tx.homeLog}</button>

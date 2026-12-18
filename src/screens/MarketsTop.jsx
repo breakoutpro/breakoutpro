@@ -89,7 +89,7 @@ export default function MarketsTop(props){
           return (
             <div key={x.key} onClick={function(){openIdx(x.key);}} style={{background:CARD,border:"1px solid "+BD,borderRadius:D.on?12:16,padding:"8px 12px",minWidth:108,flexShrink:0,cursor:"pointer"}}>
               <div style={{fontSize:12,color:T2,fontWeight:600,marginBottom:4}}>{x.name}</div>
-              <div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"monospace"}}>{x.val}</div>
+              <div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"inherit"}}>{x.val}</div>
               <div style={{fontSize:12,fontWeight:700,color:x.noDir?T2:(x.up?UP:DOWN),marginTop:4,minHeight:16}}>{x.chg}</div>
               <QuoteBadge quote={x.q} compact={true} size={10}/>
             </div>
@@ -128,7 +128,7 @@ export default function MarketsTop(props){
           return (
             <div key={x.name} style={{background:CARD2,border:"1px solid "+BD,borderRadius:D.on?12:16,padding:"8px 12px",minWidth:D.on?0:96,flexShrink:0}}>
               <div style={{fontSize:12,color:T2,marginBottom:4}}>{x.name}</div>
-              <div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"monospace"}}>{isNum(x.ltp) ? x.ltp.toLocaleString("en-IN",{maximumFractionDigits:2}) : "--"}</div>
+              <div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"inherit"}}>{isNum(x.ltp) ? x.ltp.toLocaleString("en-IN",{maximumFractionDigits:2}) : "--"}</div>
               <div style={{fontSize:12,fontWeight:700,color:gp==null?T2:(gp>=0?UP:DOWN),marginTop:4}}>{fmtPctS(gp)}</div>
             </div>
           );

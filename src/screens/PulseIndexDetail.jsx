@@ -42,7 +42,7 @@ export default function PulseIndexDetail(props){
         </div>
         {idx.ltp!=null ? (
           <div style={{display:"flex",alignItems:"flex-end",gap:12}}>
-            <div style={{fontSize:30,fontWeight:900,color:col,fontFamily:"monospace",lineHeight:1}}>{fmtNum(idx.ltp)}</div>
+            <div style={{fontSize:30,fontWeight:900,color:col,fontFamily:"inherit",lineHeight:1}}>{fmtNum(idx.ltp)}</div>
             <div style={{paddingBottom:4,fontSize:14,fontWeight:800,color:col}}>{fmtPct(idx.pct)}</div>
           </div>
         ) : <div style={{fontSize:14,color:T2}}>Data unavailable</div>}
@@ -56,7 +56,7 @@ export default function PulseIndexDetail(props){
             return (
               <div key={r[0]} style={{background:CB,border:"1px solid "+BD,borderRadius:14,padding:"10px 8px",textAlign:"center"}}>
                 <div style={{fontSize:12,color:T2,marginBottom:4}}>{r[0]}</div>
-                <div style={{fontSize:12,fontWeight:800,color:T1,fontFamily:"monospace"}}>{r[1]}</div>
+                <div style={{fontSize:12,fontWeight:800,color:T1,fontFamily:"inherit"}}>{r[1]}</div>
               </div>
             );
           })}
@@ -71,7 +71,7 @@ export default function PulseIndexDetail(props){
                 return (
                   <div key={r[0]} style={{background:CB,border:"1px solid "+BD,borderRadius:12,padding:"10px 8px",textAlign:"center"}}>
                     <div style={{fontSize:12,color:T2,marginBottom:4}}>{r[0]}</div>
-                    <div style={{fontSize:13,fontWeight:800,color:T1,fontFamily:"monospace"}}>{fmtNum(r[1])}</div>
+                    <div style={{fontSize:13,fontWeight:800,color:T1,fontFamily:"inherit"}}>{fmtNum(r[1])}</div>
                   </div>
                 );
               })}

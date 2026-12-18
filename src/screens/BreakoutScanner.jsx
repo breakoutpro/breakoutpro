@@ -11,7 +11,7 @@ import { useTheme } from "../theme/ThemeProvider";
 var FILTERS = [
   { id:"all",      label:"All" },
   { id:"breakout", label:"Breakout" },
-  { id:"breakdown",label:"Breakdown" },
+  { id:"breakdown",label:"Below Support" },
   { id:"volspike", label:"Volume Spike" }
 ];
 

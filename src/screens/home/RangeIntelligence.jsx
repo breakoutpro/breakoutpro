@@ -130,7 +130,7 @@ function computeCPR(idx){
     s2: Math.round(s2*100)/100,
     widthPct: Math.round(widthPct*10000)/10000,
     status: widthPct < 0.15 ? "Narrow CPR" : "Wide CPR",
-    note: widthPct < 0.15 ? "Potential volatile move" : "Range-bound bias"
+    note: widthPct < 0.15 ? "Potential volatile move" : "Range-bound"
   };
 }
 

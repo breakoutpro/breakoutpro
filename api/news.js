@@ -19,7 +19,7 @@
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import * as indian from "./_lib/providers/indianapi.js";
-import { filterIndianMarketNews } from "./_lib/newsScope.js";
+import { filterIndianMarketNews, dropAdviceHeadlines } from "./_lib/newsScope.js";
 import { MARKET_FEEDS, stockSearchUrl, fetchFeed, mergeItems, stockKeywords, mentionsStock } from "./_lib/rss.js";
 
 var TIMEOUT_MS = 7000;
@@ -81,7 +81,7 @@ export default async function handler(req, res){
       ]);
       var fromSearch = results[0].items.filter(function(it){ return mentionsStock(it.title, keys); });
       var fromMarket = results[1].items.filter(function(it){ return mentionsStock(it.title, keys); });
-      var items = mergeItems([fromSearch, fromMarket], 20);
+      var items = dropAdviceHeadlines(mergeItems([fromSearch, fromMarket], 20));
       if(!items.length) return fail(res, "no_items");
       var body = { ok:true, provider:"RSS", sym:sym, sources:["Google News search"].concat(results[1].sources), fetchedAt:new Date().toISOString(), items:items };
       CACHE.stock[ck] = { at:Date.now(), body:body };
@@ -91,13 +91,14 @@ export default async function handler(req, res){
 
     var india = q.scope == "india";
     var m = await marketRss();
-    var mItems = india ? filterIndianMarketNews(m.items) : m.items;
+    var mItems = dropAdviceHeadlines(india ? filterIndianMarketNews(m.items) : m.items);
     if(mItems.length){
       res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
       return res.status(200).json({ ok:true, provider:"RSS", scope:india ? "india" : "all", sources:m.sources, fetchedAt:new Date().toISOString(), items:mItems });
     }
     var fb = await indianFallback();
     if(india) fb = filterIndianMarketNews(fb);
+    fb = dropAdviceHeadlines(fb);
     if(fb.length){
       res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
       return res.status(200).json({ ok:true, provider:"IndianAPI", sources:["IndianAPI"], fetchedAt:new Date().toISOString(), items:fb });

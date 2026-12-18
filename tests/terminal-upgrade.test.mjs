@@ -56,7 +56,7 @@ test("matrix lists every scanned stock, most signals first, and chips filter wit
 });
 test("Scanner screen is one matrix with chips, not 11 tabs", function(){
   var s = fs.readFileSync("src/screens/Scanner.jsx", "utf8");
-  assert.ok(s.indexOf("Live Signal Matrix") >= 0 && s.indexOf("MATRIX_CHIPS") >= 0 && s.indexOf("useLiveScanner") >= 0);
+  assert.ok(s.indexOf("Live Scanner Results") >= 0 && s.indexOf("MATRIX_CHIPS") >= 0 && s.indexOf("useLiveScanner") >= 0);
   assert.ok(s.indexOf("fetch(") < 0, "Scanner must use the shared store");
 });
 

@@ -324,8 +324,8 @@ export default function OIChainScreen(){
           <span style={{fontSize:12,fontWeight:700,color:theme.c.violet}}>AI OPTION ANALYSIS</span>
         </div>
         <div style={{fontSize:12,color:T1,lineHeight:1.6}}>
-          {pcr!=null ? ("OI PCR "+pcr.toFixed(2)+" - "+(pcr>1?"Bullish (Puts dominating, supports likely held)":"Bearish (Calls dominating, resistance likely)")+". ") : null}
-          {maxPain!=null ? ("Max Pain at "+maxPain.toLocaleString("en-IN")+" - market likely to gravitate here near expiry. ") : null}
+          {pcr!=null ? ("OI PCR "+pcr.toFixed(2)+" - "+(pcr>1?"more put OI than call OI":"more call OI than put OI")+". ") : null}
+          {maxPain!=null ? ("Max Pain at "+maxPain.toLocaleString("en-IN")+" - the strike where option buyers lose the most at expiry. Data only. ") : null}
           {avgIV!=null ? ("Avg IV "+avgIV.toFixed(1)+"% ("+ivTrend+" volatility, this expiry's visible window). ") : null}
           <span style={{color:G2,fontWeight:600}}>Key support: {oiBuildup[1]?oiBuildup[1].s:"--"}</span>, <span style={{color:R,fontWeight:600}}>Key resistance: {oiBuildup[0]?oiBuildup[0].s:"--"}</span>.
         </div>

@@ -8,9 +8,9 @@ import { HubCard, num, NUMF, flatYellow } from "./HomeUi";
 // BreakoutPro - home/HomeBreakoutRadar.jsx
 // Card 1 of the Market Intelligence Home: "Live Breakout Radar - Why it's
 // moving". Top 5 actionable alerts from the daily NIFTY 50 scan as dense
-// terminal rows (symbol, LTP, % change, reason tags such as Resistance
-// Breakout, Support Breakdown, 3.2x Volume Surge, Narrow CPR Ready) and a
-// 1-tap "360" button. Signals only, no full price table.
+// terminal rows (symbol, LTP, % change, filter tags such as Resistance
+// Breakout, Below Support Level, 3.2x Volume Surge, Narrow CPR) and a
+// 1-tap "360" button. Filter results only (data, not a call), no full price table.
 // DATA: scan.rows + scan.levels from the shared /api/scanner-data store
 // (see homeHubModel.radarRows). Nothing found -> an honest empty line.
 // props: scan, onStock(sym), setTab, max (default 5), compact (phone)
@@ -27,10 +27,12 @@ export default function HomeBreakoutRadar(props){
   var onStock = props.onStock || function(){};
   var go = props.setTab || function(){};
   var rows = radarRows(scan, props.max || 5);
-  // Phone: symbol, LTP, CHG% and 360 on one line, the signal tags wrap on a
-  // second line under them, so tags never run into the numbers or the button.
+  // Every width: symbol, LTP, CHG% and the 360 button on the first line,
+  // the filter tags on their own line under them. The 360 button has its own
+  // auto-width column, so it never sits on the tag text, and a long symbol
+  // (SHRIRAMFIN) wraps to two lines instead of being cut (Dec 18 fix).
   var compact = !!props.compact;
-  var GRID = compact ? "minmax(0, 1fr) 72px 60px 42px" : "minmax(78px, 1fr) 76px 60px minmax(0, 2fr) 42px";
+  var GRID = compact ? "minmax(0, 1fr) 70px 58px auto" : "minmax(0, 1fr) 76px 60px auto";
 
   function reasonText(r){
     if(r.k == "res") return { t:tx.res, col:c.up };
@@ -48,25 +50,24 @@ export default function HomeBreakoutRadar(props){
   else body = (
     <div role="table" aria-label={tx.radarTitle} style={{display:"flex",flexDirection:"column",minWidth:0}}>
       <div role="row" style={{display:"grid",gridTemplateColumns:GRID,gap:8,padding:"0 6px 4px",borderBottom:"1px solid "+c.border,fontSize:11,fontWeight:800,letterSpacing:0.5,color:c.text3}}>
-        <span>SYMBOL</span><span style={{textAlign:"right"}}>LTP</span><span style={{textAlign:"right"}}>CHG%</span>{compact ? null : <span>SIGNAL</span>}<span></span>
+        <span>SYMBOL</span><span style={{textAlign:"right"}}>LTP</span><span style={{textAlign:"right"}}>CHG%</span><span></span>
       </div>
       {rows.map(function(r){
         var p = signedNum(r.chgPct, 2);
         var col = r.chgPct == null ? c.text2 : (r.chgPct > 0 ? c.up : (r.chgPct < 0 ? c.down : c.text2));
         var tags = (
-          <span style={{display:"flex",flexWrap:"wrap",gap:3,minWidth:0,gridColumn:compact ? "1 / -1" : "auto"}}>
+          <span style={{display:"flex",flexWrap:"wrap",gap:3,minWidth:0,gridColumn:"1 / -1"}}>
             {r.reasons.map(function(x){ var rt = reasonText(x); return <Reason key={x.k} text={rt.t} color={rt.col} bg="transparent"/>; })}
           </span>
         );
         return (
-          <div role="row" key={r.sym} style={{display:"grid",gridTemplateColumns:GRID,gap:8,alignItems:"center",rowGap:compact ? 4 : 0,padding:compact ? "6px 6px" : "5px 6px",borderBottom:"1px solid "+c.border,borderLeft:"2px solid "+(r.dir == "down" ? c.down : c.up),minWidth:0}}>
-            <span style={{fontSize:12,fontWeight:800,color:c.text1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",...NUMF}}>{r.sym}</span>
+          <div role="row" key={r.sym} style={{display:"grid",gridTemplateColumns:GRID,gap:8,alignItems:"center",rowGap:4,padding:compact ? "6px 6px" : "5px 6px",borderBottom:"1px solid "+c.border,borderLeft:"2px solid "+(r.dir == "down" ? c.down : c.up),minWidth:0}}>
+            <span style={{fontSize:12,fontWeight:800,color:c.text1,whiteSpace:"normal",overflowWrap:"anywhere",wordBreak:"break-word",lineHeight:1.25,minWidth:0,...NUMF}}>{r.sym}</span>
             <span style={{fontSize:12,color:c.text1,textAlign:"right",whiteSpace:"nowrap",...NUMF}}>{num(r.ltp, 2)}</span>
             <span style={{fontSize:12,fontWeight:700,color:col,textAlign:"right",whiteSpace:"nowrap",...NUMF}}>{p ? p + "%" : "--"}</span>
-            {compact ? null : tags}
             <button type="button" onClick={function(){ onStock(r.sym); }} title={tx.analyze}
-              style={{background:"none",border:"1px solid "+c.blue,borderRadius:3,color:c.blue,fontSize:11,fontWeight:800,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>360&#176;</button>
-            {compact ? tags : null}
+              style={{justifySelf:"end",marginLeft:4,background:"none",border:"1px solid "+c.blue,borderRadius:3,color:c.blue,fontSize:11,fontWeight:800,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>360&#176;</button>
+            {tags}
           </div>
         );
       })}

@@ -57,8 +57,9 @@ test("no screen asks for notification permission on its own", function(){
 
 test("phones: radar signal tags sit on their own line and the header cannot overlap", function(){
   var radar = read("src/screens/home/HomeBreakoutRadar.jsx");
-  assert.ok(radar.indexOf('gridColumn:compact ? "1 / -1" : "auto"') > 0);
-  assert.ok(radar.indexOf("{compact ? tags : null}") > 0);
+  // Dec 18: tags always get their own full-width line, so the 360 button never sits on them.
+  assert.ok(radar.indexOf('gridColumn:"1 / -1"') > 0);
+  assert.ok(radar.indexOf("{tags}") > 0);
   var mob = read("src/screens/home/EquityHomeMobile.jsx");
   assert.ok(mob.indexOf('flex:"1 1 auto",overflow:"hidden"') > 0 && mob.indexOf("gap:2,flexShrink:0") > 0);
 });

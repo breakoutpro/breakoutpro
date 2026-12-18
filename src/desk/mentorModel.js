@@ -1,4 +1,10 @@
-import { optionsBias } from "../screens/home/homeHubModel.js";
+// PCR band only (data, no Bullish / Bearish verdict, Dec 18): "bull" key =
+// PCR above 1.2, "bear" key = below 0.8, "range" key = 0.8 to 1.2. The key
+// names stay for the language packs; the words they show are data words.
+function pcrBand(s){
+  if(!s || typeof s.pcr != "number" || !isFinite(s.pcr)) return null;
+  return s.pcr > 1.2 ? "bull" : (s.pcr < 0.8 ? "bear" : "range");
+}
 import { rupees } from "./deskModel.js";
 
 // BreakoutPro - src/desk/mentorModel.js
@@ -108,12 +114,10 @@ export function niftyAnswer(d, tx){
     if(bTone == "up") votes++; else if(bTone == "down") votes--;
     if(src.indexOf("srcScan") < 0) src.push("srcScan");
   }
-  var bias = optionsBias(d && d.opt);
+  var bias = pcrBand(d && d.opt);
   if(bias){
     src.push("srcDhan");
-    var bt = bias == "bull" ? "up" : (bias == "bear" ? "down" : "warn");
-    lines.push(L(fmt(tx.nPcr, { pcr:d.opt.pcr.toFixed(2), b:tx["bias_" + bias] }), bt));
-    if(bt == "up") votes++; else if(bt == "down") votes--;
+    lines.push(L(fmt(tx.nPcr, { pcr:d.opt.pcr.toFixed(2), b:tx["bias_" + bias] }), "info"));
   } else {
     lines.push(L(tx.nPcrNa, "na"));
   }
@@ -209,8 +213,8 @@ export function optionsAnswer(d, tx){
   if(!s || !fin(s.pcr)) return { ok:false, head:tx.oNa, tone:"na", lines:[], src:["srcDhan"] };
   var lines = [];
   if(fin(s.spot)) lines.push(L(fmt(tx.oSpot, { sym:d.sym || "NIFTY", s:n2(s.spot), e:s.expiry || "--" }), "info"));
-  var bias = optionsBias(s);
-  var bt = bias == "bull" ? "up" : (bias == "bear" ? "down" : "warn");
+  var bias = pcrBand(s);
+  var bt = "info";
   lines.push(L(fmt(tx.nPcr, { pcr:s.pcr.toFixed(2), b:tx["bias_" + bias] }), bt));
   if(fin(s.maxPain) && fin(s.spot)){
     var diff = r2(s.spot - s.maxPain);
@@ -221,9 +225,9 @@ export function optionsAnswer(d, tx){
   if(cw != null && pw != null){
     lines.push(L(fmt(tx.oWalls, { cw:n2(cw, 0), pw:n2(pw, 0) }), "info"));
     if(fin(s.spot)){
-      if(s.spot > cw) lines.push(L(tx.oAbove, "up"));
-      else if(s.spot < pw) lines.push(L(tx.oBelow, "down"));
-      else lines.push(L(fmt(tx.oInside, { cw:n2(cw, 0), pw:n2(pw, 0) }), "warn"));
+      if(s.spot > cw) lines.push(L(tx.oAbove, "info"));
+      else if(s.spot < pw) lines.push(L(tx.oBelow, "info"));
+      else lines.push(L(fmt(tx.oInside, { cw:n2(cw, 0), pw:n2(pw, 0) }), "info"));
     }
   }
   return { ok:true, head:tx["bias_" + bias + "Head"], tone:bt, lines:lines, src:["srcDhan"] };

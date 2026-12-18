@@ -65,3 +65,16 @@ export function isIndianMarketNews(item){
 export function filterIndianMarketNews(items){
   return (items || []).filter(isIndianMarketNews);
 }
+
+// Headlines that read as a stock tip, call or forecast (Dec 18). Breakout Pro is
+// not SEBI registered, so these third-party headlines are left out of every feed
+// the app shows. The text of other headlines is shown as the publisher wrote it.
+var ADVICE_RE = /\b(predictions?|predict|forecast|stocks? to (buy|sell|watch)|top picks?|picks? for|should you (buy|sell)|buy or sell|buy,? sell|target price|price target|multibagger|jackpot|rocket|trading ideas?|technical picks?|tips?|recommends?|recommendations?|guaranteed|sure.?shot|stop.?loss)\b/i;
+
+export function isAdviceHeadline(item){
+  return !!(item && typeof item.title == "string" && ADVICE_RE.test(item.title));
+}
+
+export function dropAdviceHeadlines(items){
+  return (items || []).filter(function(it){ return !isAdviceHeadline(it); });
+}

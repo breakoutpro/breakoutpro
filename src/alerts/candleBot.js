@@ -21,7 +21,7 @@ export var SIGNAL_LABELS = {
   bullish_engulfing:"Bullish Engulfing", bearish_engulfing:"Bearish Engulfing",
   bullish_harami:"Bullish Harami", bearish_harami:"Bearish Harami",
   morning_star:"Morning Star", evening_star:"Evening Star",
-  breakout:"Breakout", breakdown:"Breakdown", breakout_ready:"Breakout Ready", breakdown_ready:"Breakdown Ready"
+  breakout:"Above Resistance Level", breakdown:"Below Support Level", breakout_ready:"Near Resistance Level", breakdown_ready:"Near Support Level"
 };
 
 function isNum(v){ return typeof v == "number" && isFinite(v); }
@@ -105,8 +105,9 @@ export function tfWord(min){ return min + "-minute"; }
 // "NIFTY 5-minute Doji formed", "RELIANCE 15-minute Breakout Ready"
 export function signalText(sym, min, sig){
   var name = sym == "BANKNIFTY" ? "BANK NIFTY" : sym;
-  var tail = (sig.id == "breakout_ready" || sig.id == "breakdown_ready") ? "" : (sig.id == "breakout" || sig.id == "breakdown" ? " confirmed" : " formed");
-  return name + " " + tfWord(min) + " " + sig.label + tail;
+  // Data wording only (Dec 18): a filter result plus "check the chart", never a call.
+  var lvl = sig.id == "breakout" || sig.id == "breakdown" || sig.id == "breakout_ready" || sig.id == "breakdown_ready";
+  return name + " " + tfWord(min) + " " + sig.label + (lvl ? "" : " formed") + ". Filter result, check the chart.";
 }
 
 export function eventKey(sym, min, sig){ return sym + "|" + min + "|" + sig.id + "|" + sig.t; }

@@ -224,7 +224,7 @@ test("market context: mood shown as background context with the required sentenc
   var r = make(CASES.live());
   var c = r.v.context;
   assert.equal(c.available, true);
-  assert.equal(c.mood, "Bullish");
+  assert.equal(c.mood, "Up"); // data word, not a Bullish verdict (Dec 18)
   assert.ok(c.score.indexOf("67") >= 0);
   assert.equal(tfn("nm.da.c.note"), "The market mood is background context. It is not a probability that the next move will occur.");
   [c.mood, c.score, c.trend].forEach(function(s){ assert.ok(!/probab|chance|likelihood|accuracy|win rate/i.test(s), s); });

@@ -95,7 +95,7 @@ export default function SignalsPage(props){
                     <div style={{fontSize:12,color:T2,marginTop:4}}>{s.pname}  &#8226;  {s.tf}</div>
                   </div>
                   <div style={{textAlign:"right"}}>
-                    <div style={{fontSize:14,fontWeight:800,color:col,fontFamily:"monospace"}}>Rs {s.price}</div>
+                    <div style={{fontSize:14,fontWeight:800,color:col,fontFamily:"inherit"}}>Rs {s.price}</div>
                     <div style={{fontSize:12,color:BLUE,fontWeight:700,marginTop:4}}>Learn &#8594;</div>
                   </div>
                 </div>

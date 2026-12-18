@@ -245,7 +245,7 @@ export default function Backtesting(props){
                 return (
                   <div key={r[0]} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:"12px 16px"}}>
                     <div style={{fontSize:12,color:T3,marginBottom:4}}>{r[0]}</div>
-                    <div style={{fontSize:16,fontWeight:900,color:r[2],fontFamily:"monospace"}}>{r[1]}</div>
+                    <div style={{fontSize:16,fontWeight:900,color:r[2],fontFamily:"inherit"}}>{r[1]}</div>
                   </div>
                 );
               })}
@@ -280,8 +280,8 @@ export default function Backtesting(props){
                   return (
                     <div key={i} style={{display:"grid",gridTemplateColumns:"0.5fr 1fr 1fr 1fr",padding:"8px 12px",borderBottom:i<result.trades.length-1?"1px solid rgba(30,42,77,0.4)":"none",alignItems:"center"}}>
                       <div style={{fontSize:12,color:T3}}>#{i+1}</div>
-                      <div style={{fontSize:12,color:T1,fontFamily:"monospace"}}>{fmtN(t.entry)}</div>
-                      <div style={{fontSize:12,color:T1,fontFamily:"monospace"}}>{fmtN(t.exit)}</div>
+                      <div style={{fontSize:12,color:T1,fontFamily:"inherit"}}>{fmtN(t.entry)}</div>
+                      <div style={{fontSize:12,color:T1,fontFamily:"inherit"}}>{fmtN(t.exit)}</div>
                       <div style={{fontSize:12,fontWeight:700,color:t.win?UP:DOWN}}>{t.win?"+":""}{t.pnlPct}%</div>
                     </div>
                   );

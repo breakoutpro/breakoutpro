@@ -3,6 +3,7 @@ import { useLang } from "../../i18n/translations";
 import { landingText } from "./homeLandingLang";
 import { breadthBadge } from "./homeHubModel";
 import { signedNum } from "./homeCleanModel";
+import HomeDailyBanner from "./HomeDailyBanner";
 import { num, NUMF } from "./HomeUi";
 
 // BreakoutPro - home/HomeLanding.jsx
@@ -10,7 +11,8 @@ import { num, NUMF } from "./HomeUi";
 // high-trust landing page instead of the dense pro workspace:
 //   1 bold hero: what Breakout Pro does for Indian scalpers and traders,
 //     with one "Login / Get Started Free" button
-//   2 one small Market snapshot panel: NIFTY 50 breadth bar + top 3 movers
+//   2 one small Market snapshot panel: NIFTY 50 breadth bar + top 3 movers,
+//     with the Daily Market Banner bar (download / share) under it
 // The index ticker and the breaking news ticker sit above it (layout files),
 // and the app header / bottom bar give the navigation tabs. The full pro
 // workspace (Breakout Radar, Options Pulse, Voice Co-Pilot, Trader Desk,
@@ -27,7 +29,7 @@ export function topMovers(movers, n){
 }
 
 // Pro tools shown as locked chips before login. Each chip opens login.
-var LOCKED_FEATURES = ["Breakout Radar", "Options Pulse", "Voice Co-Pilot", "Pro Screener", "Options Lab"];
+var LOCKED_FEATURES = ["Scalping", "F&O Options Lab", "Swing scans", "Delivery research", "Learn for beginners", "Breakout Radar", "Voice Co-Pilot"];
 
 function LockIcon(props){
   return (
@@ -117,7 +119,10 @@ export default function HomeLanding(props){
           </div>
         </div>
       </div>
-      {snapshot}
+      <div style={{display:"flex",flexDirection:"column",gap:10,minWidth:0}}>
+        {snapshot}
+        <HomeDailyBanner compact={mobile}/>
+      </div>
     </div>
   );
 }

@@ -95,7 +95,7 @@ export default function ReferralSystem(props){
         <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:"16px",marginBottom:16}}>
           <div style={{fontSize:12,fontWeight:700,color:T3,marginBottom:8}}>YOUR REFERRAL CODE</div>
           <div style={{display:"flex",alignItems:"center",gap:8,background:"rgba(37,99,235,0.08)",border:"1px dashed "+BLUE,borderRadius:12,padding:"12px 16px",marginBottom:12}}>
-            <span style={{fontSize:18,fontWeight:900,color:BLUE,fontFamily:"monospace",letterSpacing:2,flex:1}}>{data.code}</span>
+            <span style={{fontSize:18,fontWeight:900,color:BLUE,fontFamily:"inherit",letterSpacing:2,flex:1}}>{data.code}</span>
             <button onClick={copyCode} style={{background:copied?"rgba(34,197,94,0.2)":"rgba(37,99,235,0.2)",border:"1px solid "+(copied?UP:BLUE),borderRadius:8,padding:"8px 12px",color:copied?UP:BLUE,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>
               {copied?"Copied!":"Copy Link"}
             </button>

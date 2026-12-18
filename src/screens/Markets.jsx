@@ -98,7 +98,7 @@ export default function MarketsScreen(props) {
             <div style={{fontSize:11,color:T3}}>{p.high?"52W H: "+fmtPrice(s.high52):"52W L: "+fmtPrice(s.low52)}{s.days<240?" ("+s.days+" sessions)":""}</div>
           </div>
           <div style={{textAlign:"right"}}>
-            <div style={{fontSize:12,fontWeight:700,color:T1,fontFamily:"monospace"}}>{fmtPrice(s.ltp)}</div>
+            <div style={{fontSize:12,fontWeight:700,color:T1,fontFamily:"inherit"}}>{fmtPrice(s.ltp)}</div>
             <div style={{fontSize:12,fontWeight:700,color:p.high?TH.up:TH.down}}>{s.dist>0?"+":""}{s.dist.toFixed(1)}{p.high?t("mk.from_h"):t("mk.from_l")}</div>
           </div>
         </div>
@@ -184,7 +184,7 @@ export default function MarketsScreen(props) {
                   <div style={{fontSize:11,color:T3}}>{ix.name}</div>
                 </div>
                 <div style={{textAlign:"right"}}>
-                  <div style={{fontSize:16,fontWeight:900,fontFamily:"monospace",color:has?col:T3}}>{has?fmtPrice(q.price):"--"}</div>
+                  <div style={{fontSize:16,fontWeight:900,fontFamily:"inherit",color:has?col:T3}}>{has?fmtPrice(q.price):"--"}</div>
                   {pct!=null?<div style={{fontSize:12,fontWeight:700,color:col}}>{fmtPct(pct)}</div>:null}
                   <QuoteBadge quote={q} compact={true} size={10}/>
                 </div>

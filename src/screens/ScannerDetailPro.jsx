@@ -86,7 +86,7 @@ export default function ScannerDetailPro(props){
                 <div style={{display:"flex",gap:12,alignItems:"center",fontSize:12}}>
                   {s.volRatio!=null?<span style={{color:s.volRatio>=2?BLUE:T2}}>RVOL {s.volRatio.toFixed(2)}x</span>:null}
                   {s.rsi14!=null&&it.id=="rsi"?<span style={{color:T2}}>RSI {s.rsi14.toFixed(1)}</span>:null}
-                  <span style={{fontFamily:"monospace",fontWeight:800,color:T1}}>Rs {fmtPx(s.ltp)}</span>
+                  <span style={{fontFamily:"inherit",fontWeight:800,color:T1}}>Rs {fmtPx(s.ltp)}</span>
                   {up!=null?<span style={{fontWeight:700,color:up?UP:DOWN}}>{up?"+":""}{s.chgPct.toFixed(2)}%</span>:null}
                 </div>
               </div>

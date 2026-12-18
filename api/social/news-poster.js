@@ -3,6 +3,9 @@
 //
 // GET  /api/social/news-poster?kind=news            PNG of the newest strong Good / Bad News story
 // GET  /api/social/news-poster?kind=wrap            PNG of the market wrap (indices, breadth, movers)
+// GET  /api/social/news-poster?kind=daily           PNG (1080 x 1350) of the Daily Market Banner that
+//                                                    Home offers to download and share
+// GET  /api/social/news-poster?kind=daily&format=json  its data, captions and a signed image link
 // GET  /api/social/news-poster?kind=news&format=json  the same as data for Social Studio: story,
 //                                                    LTP, English + Telugu captions and a signed
 //                                                    image link (imageUrl) that always shows this one
@@ -17,7 +20,7 @@
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import { verifySession } from "../_lib/alertAuth.js";
-import { buildNewsPayload, buildWrapPayload, payloadPng, payloadCaptions, publishPayload } from "../_lib/social/engine.js";
+import { buildNewsPayload, buildWrapPayload, buildDailyPayload, payloadPng, payloadCaptions, publishPayload } from "../_lib/social/engine.js";
 import { signPayload, verifyPayload, publicStatus, openSocialStore } from "../_lib/social/publish.js";
 
 function bearer(req){
@@ -41,6 +44,7 @@ function validPayload(p){
   if(!p || typeof p != "object") return false;
   if(p.k == "news") return !!(p.s && typeof p.s.headline == "string" && (p.s.tone == "good" || p.s.tone == "bad") && typeof p.s.sym == "string");
   if(p.k == "wrap") return !!(p.w && Array.isArray(p.w.indices));
+  if(p.k == "daily") return !!(p.b && Array.isArray(p.b.indices) && Array.isArray(p.b.heads));
   return false;
 }
 
@@ -53,8 +57,8 @@ export default async function handler(req, res){
         if(!validPayload(p)) return res.status(403).json({ ok:false, reason:"bad_signature" });
         return sendPng(res, await payloadPng(p), "public, max-age=86400, s-maxage=604800, immutable");
       }
-      var kind = q.kind == "wrap" ? "wrap" : "news";
-      var built = kind == "wrap" ? await buildWrapPayload({}) : await buildNewsPayload({ mode:"preview", store:openSocialStore() });
+      var kind = q.kind == "wrap" ? "wrap" : (q.kind == "daily" ? "daily" : "news");
+      var built = kind == "wrap" ? await buildWrapPayload({}) : (kind == "daily" ? await buildDailyPayload({}) : await buildNewsPayload({ mode:"preview", store:openSocialStore() }));
       if(q.format == "json"){
         res.setHeader("Cache-Control", "s-maxage=120, stale-while-revalidate=300");
         if(!built.ok) return res.status(200).json({ ok:false, kind:kind, reason:built.reason, meta:built.meta });

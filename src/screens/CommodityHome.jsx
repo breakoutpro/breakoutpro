@@ -67,7 +67,7 @@ export default function CommodityHome(props){
               <div style={{fontSize:16,fontWeight:800,color:T1}}>{props.user&&props.user.name?props.user.name:"Trader"}</div>
             </div>
           </div>
-          <div style={{fontFamily:"monospace",fontSize:12,fontWeight:600,color:T2}}>{timeStr}</div>
+          <div style={{fontFamily:"inherit",fontSize:12,fontWeight:600,color:T2}}>{timeStr}</div>
         </div>
       </div>
 
@@ -87,7 +87,7 @@ export default function CommodityHome(props){
                   </div>
                   {c.ltp != null ? (
                     <div>
-                      <div style={{fontFamily:"monospace",fontSize:16,fontWeight:800,color:T1}}>{fmt(c.ltp)}</div>
+                      <div style={{fontFamily:"inherit",fontSize:16,fontWeight:800,color:T1}}>{fmt(c.ltp)}</div>
                       {c.fresh ? <div style={{fontSize:11,color:T3}}>{c.fresh}</div> : null}
                     </div>
                   ) : <div style={{fontSize:12,color:T2}}>{loading && c.unit.indexOf("MCX") < 0 ? "Loading..." : "Data unavailable"}</div>}

@@ -38,7 +38,7 @@ function StockRow(props) {
         <div style={{fontSize:11,color:T3,marginTop:2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{s.name||""}</div>
       </div>
       <div style={{textAlign:"right",minWidth:96}}>
-        <div style={{fontFamily:"monospace",fontSize:12,fontWeight:800,color:s.price==null?T3:T1}}>{s.price==null?"--":fmtPrice(s.price)}</div>
+        <div style={{fontFamily:"inherit",fontSize:12,fontWeight:800,color:s.price==null?T3:T1}}>{s.price==null?"--":fmtPrice(s.price)}</div>
         <div style={{fontSize:12,fontWeight:700,color:col}}>{pct==null?"":fmtPct(pct)}</div>
         {s.q ? <QuoteBadge quote={s.q} compact={true} size={10}/> : (s.note ? <div style={{fontSize:10,color:T3}}>{s.note}</div> : null)}
       </div>
@@ -94,7 +94,7 @@ function SectorDetail(props) {
                   <div style={{fontSize:11,color:T3}}>{STATUS_LABEL[r.status]||""}{r.volRatio!=null?" - Vol "+r.volRatio+"x avg":""}</div>
                 </div>
                 <div style={{textAlign:"right",minWidth:90}}>
-                  <div style={{fontFamily:"monospace",fontSize:12,fontWeight:700,color:T1}}>{fmtPrice(r.ltp)}</div>
+                  <div style={{fontFamily:"inherit",fontSize:12,fontWeight:700,color:T1}}>{fmtPrice(r.ltp)}</div>
                   <div style={{fontSize:12,fontWeight:700,color:col}}>{fmtPct(r.chgPct)}</div>
                 </div>
               </div>

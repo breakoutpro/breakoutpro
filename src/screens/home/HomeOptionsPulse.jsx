@@ -32,7 +32,7 @@ export default function HomeOptionsPulse(props){
     <span style={{display:"flex",gap:4}}>
       {["NIFTY", "BANKNIFTY"].map(function(k){
         var on = sym == k;
-        return <button key={k} type="button" onClick={function(){ setSym(k); }} style={{background:on ? c.blue : "none",border:"1px solid "+(on ? c.blue : c.border),borderRadius:3,padding:"1px 7px",fontSize:10,fontWeight:800,color:on ? "#FFFFFF" : c.text2,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{k == "NIFTY" ? "NIFTY" : "BANK NIFTY"}</button>;
+        return <button key={k} type="button" onClick={function(){ setSym(k); }} style={{background:on ? c.blue : "none",border:"1px solid "+(on ? c.blue : c.border),borderRadius:3,padding:"1px 7px",fontSize:11,fontWeight:800,color:on ? "#FFFFFF" : c.text2,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{k == "NIFTY" ? "NIFTY" : "BANK NIFTY"}</button>;
       })}
     </span>
   );
@@ -50,7 +50,7 @@ export default function HomeOptionsPulse(props){
   return (
     <HubCard testid="home-options-pulse" code="OPT" title={tx.pulseTitle} sub={s && s.expiry ? "Expiry " + s.expiry : (loading ? tx.loading : tx.noChain)} accent={c.blue} right={right}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"6px 10px",borderRadius:4,background:c.bg,border:"1px solid "+(b ? b.col : c.border),borderLeft:"3px solid "+(b ? b.col : c.border),...NUMF}}>
-        <span style={{fontSize:9,fontWeight:800,letterSpacing:0.5,color:c.text3,fontFamily:"inherit"}}>{tx.bias}</span>
+        <span style={{fontSize:11,fontWeight:800,letterSpacing:0.5,color:c.text3,fontFamily:"inherit"}}>{tx.bias}</span>
         <span style={{fontSize:16,fontWeight:900,color:b ? b.col : c.text3}}>{b ? b.t : na}</span>
         <span style={{fontSize:11,color:c.text2,whiteSpace:"nowrap"}}>{s && s.spot != null ? tx.spot + " " + num(s.spot, 1) : ""}</span>
       </div>
@@ -59,7 +59,7 @@ export default function HomeOptionsPulse(props){
           return (
             <button key={x.label} type="button" onClick={function(){ open(x.id); }}
               style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:1,padding:"5px 7px",background:"none",border:"1px solid "+c.border,borderRadius:4,cursor:"pointer",fontFamily:"inherit",textAlign:"left",minWidth:0}}>
-              <span style={{fontSize:9,fontWeight:800,letterSpacing:0.3,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:"100%"}}>{x.label}</span>
+              <span style={{fontSize:11,fontWeight:800,letterSpacing:0.3,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:"100%"}}>{x.label}</span>
               <span style={{fontSize:x.v ? 14 : 10,fontWeight:800,color:x.v ? x.col : c.text3,whiteSpace:x.v ? "nowrap" : "normal",lineHeight:1.2,...NUMF}}>{x.v || na}</span>
             </button>
           );
@@ -71,7 +71,7 @@ export default function HomeOptionsPulse(props){
             {pos.maxPain != null ? <span title={tx.maxPain} style={{position:"absolute",left:"calc("+pos.maxPain+"% - 1px)",top:-4,width:2,height:14,background:c.text2}}></span> : null}
             {pos.spot != null ? <span title={tx.spot} style={{position:"absolute",left:"calc("+pos.spot+"% - 6px)",top:-3,width:12,height:12,borderRadius:"50%",background:c.card,border:"2px solid "+c.text1}}></span> : null}
           </div>
-          <div style={{display:"flex",justifyContent:"space-between",fontSize:10,fontWeight:700,marginTop:5,...NUMF}}>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:11,fontWeight:700,marginTop:5,...NUMF}}>
             <span style={{color:c.up}}>{tx.putWall} {num(pos.lo, 0)}</span>
             <span style={{color:c.text3}}>{"\u25cf " + tx.spot + "  | " + tx.maxPain}</span>
             <span style={{color:c.down}}>{tx.callWall} {num(pos.hi, 0)}</span>
@@ -79,7 +79,7 @@ export default function HomeOptionsPulse(props){
         </div>
       ) : null}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginTop:"auto"}}>
-        <span style={{fontSize:9,color:c.text3}}>{tx.biasNote}</span>
+        <span style={{fontSize:11,color:c.text3}}>{tx.biasNote}</span>
         <button type="button" onClick={function(){ open(null); }} style={{background:"none",border:"none",fontSize:11,fontWeight:800,color:c.blue,cursor:"pointer",padding:0,whiteSpace:"nowrap",fontFamily:"inherit"}}>{tx.openOptions} &#8250;</button>
       </div>
     </HubCard>

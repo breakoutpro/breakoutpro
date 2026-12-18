@@ -262,8 +262,8 @@ export default function SmartAlerts(props){
                           </div>
                           {/* trading details */}
                           <div style={{display:"flex",gap:12,marginTop:8,paddingTop:8,borderTop:"1px solid "+BD2}}>
-                            <div><div style={{fontSize:12,color:T3}}>{t("al.trigger")}</div><div style={{fontSize:12,fontWeight:700,color:T1,fontFamily:"monospace"}}>{al.trig?"\u20B9"+al.trig:"--"}</div></div>
-                            <div><div style={{fontSize:12,color:T3}}>{t("al.current")}</div><div style={{fontSize:12,fontWeight:700,color:T1,fontFamily:"monospace"}}>{al.cur?"\u20B9"+al.cur:"--"}</div></div>
+                            <div><div style={{fontSize:12,color:T3}}>{t("al.trigger")}</div><div style={{fontSize:12,fontWeight:700,color:T1,fontFamily:"inherit"}}>{al.trig?"\u20B9"+al.trig:"--"}</div></div>
+                            <div><div style={{fontSize:12,color:T3}}>{t("al.current")}</div><div style={{fontSize:12,fontWeight:700,color:T1,fontFamily:"inherit"}}>{al.cur?"\u20B9"+al.cur:"--"}</div></div>
                             <div><div style={{fontSize:12,color:T3}}>{t("al.change")}</div><div style={{fontSize:12,fontWeight:700,color:parseFloat(al.chg)>=0?UP:DOWN}}>{al.chg?(parseFloat(al.chg)>=0?"+":"")+al.chg+"%":"--"}</div></div>
                             <div style={{flex:1}}></div>
                             <div style={{textAlign:"right"}}><div style={{fontSize:12,color:T3}}>{t("al.volume")}</div><div style={{fontSize:12,fontWeight:700,color:al.vol?BLUE2:T3}}>{al.vol?t("al.vol_conf"):t("al.vol_norm")}</div></div>

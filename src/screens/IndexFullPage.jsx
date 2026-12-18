@@ -78,7 +78,7 @@ export default function IndexFullPage(props){
         <div style={{textAlign:"right"}}>
           {ltp != null ? (
             <div>
-              <div style={{fontSize:18,fontWeight:900,fontFamily:"monospace",color:pct == null ? T1 : (up?UP:DOWN)}}>{fmt(ltp)}</div>
+              <div style={{fontSize:18,fontWeight:900,fontFamily:"inherit",color:pct == null ? T1 : (up?UP:DOWN)}}>{fmt(ltp)}</div>
               <div style={{fontSize:12,fontWeight:700,color:pct == null ? T2 : (up?UP:DOWN)}}>{pct == null ? "" : fmtP(pct)}</div>
             </div>
           ) : <div style={{fontSize:12,color:T2}}>Data unavailable</div>}
@@ -98,7 +98,7 @@ export default function IndexFullPage(props){
               return (
                 <div key={r[0]} style={{background:CARD,border:"1px solid "+BD,borderRadius:12,padding:"8px 12px",display:"flex",justifyContent:"space-between"}}>
                   <span style={{fontSize:12,color:T2}}>{r[0]}</span>
-                  <span style={{fontSize:12,fontWeight:800,color:T1,fontFamily:"monospace"}}>{fmt(r[1])}</span>
+                  <span style={{fontSize:12,fontWeight:800,color:T1,fontFamily:"inherit"}}>{fmt(r[1])}</span>
                 </div>
               );
             })}
@@ -113,7 +113,7 @@ export default function IndexFullPage(props){
               return (
                 <div key={i} style={{display:"flex",justifyContent:"space-between",padding:"8px 12px",borderBottom:i<levelRows.length-1?"1px solid "+BD:"none"}}>
                   <span style={{fontSize:12,color:r[2],fontWeight:700}}>{r[0]}</span>
-                  <span style={{fontSize:12,fontWeight:800,color:T1,fontFamily:"monospace"}}>{fmt(r[1],0)}</span>
+                  <span style={{fontSize:12,fontWeight:800,color:T1,fontFamily:"inherit"}}>{fmt(r[1],0)}</span>
                 </div>
               );
             })}
@@ -128,7 +128,7 @@ export default function IndexFullPage(props){
               return (
                 <div key={i} style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:"10px 12px"}}>
                   <div style={{fontSize:12,color:T2}}>{r[0]}</div>
-                  <div style={{fontSize:14,fontWeight:800,color:T1,marginTop:4,fontFamily:"monospace"}}>{r[1]}</div>
+                  <div style={{fontSize:14,fontWeight:800,color:T1,marginTop:4,fontFamily:"inherit"}}>{r[1]}</div>
                 </div>
               );
             })}
@@ -151,7 +151,7 @@ export default function IndexFullPage(props){
         <H>INDIA VIX IMPACT</H>
         {vix != null ? (
           <Box>
-            <div style={{fontSize:12,color:T1,lineHeight:1.6}}>India VIX <b style={{fontFamily:"monospace"}}>{fmt(vix)}</b>{band ? " - "+band.range+": "+band.mean : ""}</div>
+            <div style={{fontSize:12,color:T1,lineHeight:1.6}}>India VIX <b style={{fontFamily:"inherit"}}>{fmt(vix)}</b>{band ? " - "+band.range+": "+band.mean : ""}</div>
           </Box>
         ) : <NA/>}
 
@@ -161,11 +161,11 @@ export default function IndexFullPage(props){
           <Box p={0}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:12,borderBottom:"1px solid "+BD}}>
               <div style={{fontSize:12,color:T2}}>52-Week High</div>
-              <div style={{textAlign:"right"}}><div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"monospace"}}>{fmt(rng.high.v)}</div><div style={{fontSize:12,color:T3}}>{istDay(rng.high.t)}</div></div>
+              <div style={{textAlign:"right"}}><div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"inherit"}}>{fmt(rng.high.v)}</div><div style={{fontSize:12,color:T3}}>{istDay(rng.high.t)}</div></div>
             </div>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:12}}>
               <div style={{fontSize:12,color:T2}}>52-Week Low</div>
-              <div style={{textAlign:"right"}}><div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"monospace"}}>{fmt(rng.low.v)}</div><div style={{fontSize:12,color:T3}}>{istDay(rng.low.t)}</div></div>
+              <div style={{textAlign:"right"}}><div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"inherit"}}>{fmt(rng.low.v)}</div><div style={{fontSize:12,color:T3}}>{istDay(rng.low.t)}</div></div>
             </div>
           </Box>
         ) : <NA loading={dc.state == "loading"}/>}
@@ -178,7 +178,7 @@ export default function IndexFullPage(props){
               return (
                 <div key={i} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:i<rets.length-1?"1px solid "+BD:"none"}}>
                   <span style={{fontSize:12,color:T2}}>{r.period}</span>
-                  <span style={{fontSize:12,fontWeight:800,color:r.val>=0?UP:DOWN,fontFamily:"monospace"}}>{fmtP(r.val)}</span>
+                  <span style={{fontSize:12,fontWeight:800,color:r.val>=0?UP:DOWN,fontFamily:"inherit"}}>{fmtP(r.val)}</span>
                 </div>
               );
             })}

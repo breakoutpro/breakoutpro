@@ -146,7 +146,7 @@ export default function OptSellHub(props){
                 return (
                   <div key={m.key} onClick={function(){setDetail(m.key);}} style={{background:CARD,border:"1px solid "+BD,borderRadius:16,padding:12,cursor:"pointer"}}>
                     <div style={{fontSize:12,color:T2}}>{m.label}</div>
-                    <div style={{fontSize:14,fontWeight:800,color:col,marginTop:4,fontFamily:"monospace"}}>{m.val!=null?m.val:ocNote}</div>
+                    <div style={{fontSize:14,fontWeight:800,color:col,marginTop:4,fontFamily:"inherit"}}>{m.val!=null?m.val:ocNote}</div>
                     <div style={{fontSize:12,color:BLUE,marginTop:4}}>Learn &#8594;</div>
                   </div>
                 );

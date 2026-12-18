@@ -100,7 +100,7 @@ export default function AlertBanner() {
         <div style={{fontSize:12,color:theme.c.text2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{current.msg}</div>
       </div>
       <div style={{textAlign:"right",flexShrink:0}}>
-        <div style={{fontFamily:"monospace",fontSize:12,fontWeight:700,color:color}}>Rs{current.ltp >= 1000 ? (current.ltp/1000).toFixed(1)+"K" : current.ltp ? current.ltp.toFixed(2) : ""}</div>
+        <div style={{fontFamily:"inherit",fontSize:12,fontWeight:700,color:color}}>Rs{current.ltp >= 1000 ? (current.ltp/1000).toFixed(1)+"K" : current.ltp ? current.ltp.toFixed(2) : ""}</div>
         <div style={{fontSize:12,color:theme.c.text3}}>{current.time}</div>
       </div>
       <button onClick={function(){setVisible(false);}} style={{background:"none",border:"none",color:theme.c.text3,fontSize:16,cursor:"pointer",flexShrink:0,padding:4}}>X</button>

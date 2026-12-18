@@ -32,8 +32,9 @@ export async function latestNews(){
 
 // NIFTY 50 stocks + the three indices, one batch from the shared quote layer.
 // Returns { SYM: { price, changePct, volume } } (only symbols that returned a real price).
-export async function marketQuotes(){
-  var r = await withTimeout(getQuotes(NIFTY50_SYMBOLS.concat(INDICES)), 9000, null).catch(function(){ return null; });
+// extra: more app symbols to add to the same batch (for example ["VIX"] for the daily banner).
+export async function marketQuotes(extra){
+  var r = await withTimeout(getQuotes(NIFTY50_SYMBOLS.concat(INDICES, extra || [])), 9000, null).catch(function(){ return null; });
   var out = {};
   if(!r || !r.quotes) return out;
   Object.keys(r.quotes).forEach(function(k){

@@ -292,7 +292,7 @@ export default function ProChart(props){
           );
         })}
       </div>
-      <div style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:11, color:c.text2, fontFamily:"monospace", minHeight:16, padding:"0 2px 4px" }}>
+      <div style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:11, color:c.text2, fontFamily:"inherit", minHeight:16, padding:"0 2px 4px" }}>
         <span style={{ fontWeight:900, color:c.text1, fontFamily:"Inter, Arial, sans-serif" }}>{symbol} {tf}</span>
         {show ? <span>O <b style={{ color:c.text1 }}>{fmt(show.o)}</b></span> : null}
         {show ? <span>H <b style={{ color:c.up }}>{fmt(show.h)}</b></span> : null}

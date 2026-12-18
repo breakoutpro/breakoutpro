@@ -61,12 +61,12 @@ export default function IndexStrip(props){
           : {flex:"1 0 104px",padding:"6px 10px",boxSizing:"border-box",background:"none",border:"none",borderRight:"1px solid "+c.border,cursor:it.route ? "pointer" : "default",textAlign:"left",fontFamily:"inherit",color:c.text1};
         return (
           <button key={it.key} type="button" onClick={function(){ if(it.route) go(it.route); }} style={cell} title={it.label + (it.asOf ? " as of " + it.asOf + " IST" : "")}>
-            <div style={{fontSize:10,fontWeight:700,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{it.label}</div>
+            <div style={{fontSize:11,fontWeight:700,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{it.label}</div>
             <div style={{display:"flex",alignItems:"baseline",gap:6,flexWrap:wide ? "wrap" : "nowrap"}}>
               <span style={{fontSize:wide ? 14 : 13,fontWeight:800,color:has ? c.text1 : c.text3,whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{val}</span>
               {p ? <span style={{fontSize:11,fontWeight:700,color:col,whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{p}</span> : null}
             </div>
-            <div style={{fontSize:9,fontWeight:700,color:it.state == "live" ? c.up : c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{sub}</div>
+            <div style={{fontSize:11,fontWeight:700,color:it.state == "live" ? c.up : c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{sub}</div>
           </button>
         );
       })}

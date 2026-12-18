@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { brandMarkSvg, brandMarkDataUri, BRAND } from "../src/brand/brandMark.js";
-import { buildDaily, dailyTitle, istDateParts, marketTone } from "../api/_lib/social/daily.js";
+import { buildDaily, dailyTitle, istDateParts, marketTone, isTipHeadline } from "../api/_lib/social/daily.js";
 import { dailyPosterTree, DAILY_W, DAILY_H } from "../api/_lib/social/poster.js";
 import { dailyCaptions } from "../api/_lib/social/captions.js";
 import { traderText } from "../src/screens/home/homeTraderLang.js";
@@ -63,6 +63,19 @@ test("daily banner title follows NIFTY's sign and the session", function(){
   assert.equal(p.time, "3:30 PM IST");
   var cap = dailyCaptions(closed);
   assert.ok(cap.en.indexOf("breakoutpro.in") >= 0);
+});
+
+test("banner headlines: news only, no buy or sell tips, short enough for two lines", function(){
+  assert.ok(isTipHeadline("Top stocks to buy for 2027"));
+  assert.ok(isTipHeadline("Should you buy, book profits or hold?"));
+  assert.ok(!isTipHeadline("BSE overhauls transaction charges from January 2027"));
+  var b = buildDaily({}, {}, [
+    { title:"Top stocks to buy this week", source:"X Markets" },
+    { title:"Upcoming PSU IPOs in 2027: SECL, NLC India, IIFCL - Tentative timeline, issue size, dividend policy, and other details", source:"Livemint Markets" }
+  ], Date.now());
+  assert.equal(b.heads.length, 1);
+  assert.ok(b.heads[0].t.length <= 70);
+  assert.equal(b.heads[0].src, "Livemint");
 });
 
 test("news-poster serves kind=daily as PNG and JSON for the Home bar", function(){

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useTheme } from "../theme/ThemeProvider";
+import { BrandMark } from "../components/BrandLogo";
 // BreakoutPro - SplashScreen.jsx
 // Fast CSS-only premium splash. No image load. Skyline glow + candles + feature cards.
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -60,8 +61,8 @@ export default function SplashScreen(props){
       {/* HERO */}
       <div style={{position:"relative",paddingTop:"16%",textAlign:"center",flexShrink:0}}>
         <div style={{display:"inline-flex",alignItems:"center",gap:12,marginBottom:8}}>
-          <div style={{width:54,height:54,borderRadius:15,background:"#3B82F6",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 6px 24px rgba(59,130,246,0.5)"}}>
-            <span style={{fontSize:22,fontWeight:900,color:"#fff"}} dangerouslySetInnerHTML={{__html:"&#128200;"}}/>
+          <div style={{borderRadius:13,boxShadow:"0 6px 24px rgba(34,197,94,0.35)",lineHeight:0}}>
+            <BrandMark size={54}/>
           </div>
           <div style={{fontSize:32,fontWeight:900,color:T1,letterSpacing:-0.5}}>Breakout<span style={{color:BLUE}}> Pro</span></div>
         </div>

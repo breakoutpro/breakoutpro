@@ -92,9 +92,14 @@ export function marketTone(pct){
   return "flat";
 }
 
+// Tip-style headlines ("stocks to buy", "should you buy", "target price")
+// stay off the banner: Breakout Pro shares news, not buy or sell calls.
+var TIP_RE = /stocks? to buy|should you buy|buy,? sell|buy or sell|target price|multibagger|upside|bearish call|bullish call/i;
+export function isTipHeadline(s){ return TIP_RE.test(String(s || "")); }
+
 function cleanHeadline(s){
   var t = String(s || "").replace(/\s+/g, " ").trim();
-  if(t.length > 92) t = t.slice(0, 89).replace(/\s+\S*$/, "") + "...";
+  if(t.length > 70) t = t.slice(0, 67).replace(/[\s,;:]+\S*$/, "") + "...";
   return t;
 }
 
@@ -119,7 +124,7 @@ export function buildDaily(quotes, extras, news, now){
   var nifty = quotes.NIFTY;
   var stamp = nifty && fin(nifty.asOf) && nifty.asOf > 0 ? nifty.asOf : now;
   var parts = istDateParts(stamp);
-  var heads = (news || []).filter(function(n){ return n && n.title; }).slice(0, 3).map(function(n){
+  var heads = (news || []).filter(function(n){ return n && n.title && !isTipHeadline(n.title); }).slice(0, 3).map(function(n){
     return { t:cleanHeadline(n.title), src:String(n.source || "").replace(/ Markets$/, "").slice(0, 30) };
   });
   return {

@@ -237,7 +237,7 @@ export function dailyPosterTree(b){
   var moneyNum = function(v){ return v && typeof v.ltp == "number" ? v.ltp.toFixed(2) : null; };
 
   return col({
-    width:"100%", height:"100%", boxSizing:"border-box", background:BG, padding:"30px 40px 22px", fontFamily:"Geist", color:T1, gap:12,
+    width:"100%", height:"100%", boxSizing:"border-box", background:BG, padding:"28px 40px 24px", fontFamily:"Geist", color:T1, gap:10,
     backgroundImage:"radial-gradient(circle at 78% 18%, " + glow + " 0%, rgba(5,5,5,0) 52%)"
   }, [
     // 1 header: the one logo + name + tagline, and the date
@@ -256,8 +256,8 @@ export function dailyPosterTree(b){
     ]),
     // 2 title from data only
     col({ gap:4 }, [
-      text({ fontSize:72, fontWeight:900, color:T1, letterSpacing:-1, lineHeight:1 }, t.top),
-      text({ fontSize:84, fontWeight:900, color:accent, letterSpacing:-1, lineHeight:1 }, t.main + (b.live ? "" : "!")),
+      text({ fontSize:62, fontWeight:900, color:T1, letterSpacing:-1, lineHeight:1 }, t.top),
+      text({ fontSize:76, fontWeight:900, color:accent, letterSpacing:-1, lineHeight:1 }, t.main + (b.live ? "" : "!")),
       row({ marginTop:8 }, [ text({ fontSize:26, fontWeight:900, color:"#0B0E13", background:GOLD, borderRadius:12, padding:"8px 18px" }, sub || "Live prices: Data unavailable") ])
     ]),
     // 3 indices

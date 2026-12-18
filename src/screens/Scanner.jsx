@@ -16,6 +16,7 @@ import { MATRIX_CHIPS, matrixRows, filterMatrix, chipCounts } from "./scannerMod
 // DATA: the shared live scanner store (/api/scanner-data, daily Yahoo
 // candles, delayed) - the same fetch Home uses, so prices and % change
 // match Home exactly. No demo stocks, no simulated indicators.
+// Free plan shows the first 5 results; subscribers see every stock (Dec 18).
 // Tapping a stock opens the 360 view (props.onStock). Full width on
 // laptop/desktop, cards on phones. Analysis only, no order buttons.
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -51,7 +52,11 @@ export default function ScannerScreen(props){
   }
 
   var all = matrixRows(scan);
-  var rows = filterMatrix(all, sel, mode);
+  var matched = filterMatrix(all, sel, mode);
+  // Free plan: the first 5 results. Subscribers (and admins) see them all.
+  var FREE_ROWS = 5;
+  var locked = !props.isPrem && matched.length > FREE_ROWS;
+  var rows = locked ? matched.slice(0, FREE_ROWS) : matched;
   var counts = chipCounts(all);
   var asOf = scan.movers && scan.movers[0] ? scan.movers[0].date : null;
   var has = scan.state == "ok";
@@ -87,7 +92,7 @@ export default function ScannerScreen(props){
       </div>
 
       <div style={{ padding:mobile ? "0 12px" : "0 16px" }}>
-        <div style={{ fontSize:11, color:c.text2, marginBottom:6 }}>{has ? rows.length + " " + t("sc.found", "found") + (sel.length ? " for " + sel.length + " filter" + (sel.length > 1 ? "s" : "") : "") : ""}</div>
+        <div style={{ fontSize:11, color:c.text2, marginBottom:6 }}>{has ? matched.length + " " + t("sc.found", "found") + (sel.length ? " for " + sel.length + " filter" + (sel.length > 1 ? "s" : "") : "") : ""}</div>
 
         {scan.state == "loading" && !all.length ? <div style={{ textAlign:"center", padding:"40px 0", fontSize:13, color:c.text2 }}>Scanning real market data...</div> : null}
         {scan.state == "error" ? <div style={{ textAlign:"center", padding:"40px 0" }}>
@@ -137,6 +142,13 @@ export default function ScannerScreen(props){
                 </div>
               );
             })}
+          </div>
+        ) : null}
+
+        {locked ? (
+          <div data-testid="scanner-free-limit" style={{ marginTop:10, background:c.card, border:"1px solid " + c.border, borderRadius:10, padding:"10px 12px", display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+            <span style={{ fontSize:12.5, color:c.text1, fontWeight:700, flex:1, minWidth:180 }}>Showing 5 of {matched.length} stocks. Subscribe to see all results.</span>
+            <button onClick={function(){ if(props.setTab) props.setTab("sub"); }} style={{ background:c.blue, color:"#FFFFFF", border:"none", borderRadius:8, padding:"7px 14px", fontSize:12, fontWeight:800, cursor:"pointer", fontFamily:"inherit" }}>See plans</button>
           </div>
         ) : null}
 

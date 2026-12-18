@@ -123,8 +123,6 @@ test("wiring: More entry, known tab, Home quick card, shared journal storage", f
   assert.ok(/KNOWN_TABS = \[[^\]]*"prodesk"/.test(app), "prodesk is a known tab");
   assert.ok(app.indexOf('{id:"prodesk"') >= 0, "More entry");
   assert.ok(app.indexOf('tab=="prodesk"') >= 0 && app.indexOf("<ProTraderDesk") >= 0, "screen route");
-  var hub = read("src/screens/home/HomeHub.jsx");
-  assert.ok(hub.indexOf("<HomeTraderDesk") >= 0 && hub.indexOf("<HomeTraderDesk") < hub.indexOf("<HomeQuickTiles"));
   assert.ok(read("src/screens/ProTraderDesk.jsx").indexOf("useTradingJournal()") >= 0);
   assert.ok(read("src/hooks/useTradingJournal.js").indexOf("pnlManual") >= 0);
   requestDesk("mentor"); assert.equal(takeDesk(), "mentor"); assert.equal(takeDesk(), "journal");

@@ -11,6 +11,7 @@ export var FEATURE_COLORS = {
   journal:"#E11D48", alerts:"#EAB308", tools:"#14B8A6",
   live:"#EF4444", charts:"#22C55E", chain:"#A855F7", fiidii:"#F97316",
   heatmap:"#22C55E", calendar:"#3B82F6", news:"#F59E0B",
+  scalper:"#F59E0B", guardian:"#0EA5E9",
   realtime:"#3B82F6", advanced:"#3B82F6", analytics:"#3B82F6", learn:"#3B82F6", check:"#22C55E"
 };
 
@@ -34,6 +35,8 @@ function paths(id){
     case "advanced": return <g><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></g>;
     case "analytics": return <g><path d="M9.5 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V6a3 3 0 0 0-3-2z"/><path d="M14.5 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></g>;
     case "learn": return <g><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/></g>;
+    case "scalper": return <g><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></g>;
+    case "guardian": return <g><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></g>;
     case "check": return <g><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></g>;
     default: return <g><circle cx="12" cy="12" r="8"/></g>;
   }

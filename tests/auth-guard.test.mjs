@@ -30,11 +30,13 @@ test("App routes every locked tab to the login modal and hides the bottom nav be
   assert.ok(app.indexOf("loginReasonFor(t, LOGIN_TABS)") > 0);
 });
 
-test("landing shows the trader modes and Pro tools as locked chips that open login", function(){
+test("landing shows the real features as tiles that open login (Dec 18: short and simple)", function(){
   var land = read("src/screens/home/HomeLanding.jsx");
-  assert.ok(land.indexOf('data-testid="landing-features"') > 0);
-  ["Scalping", "F&O Options Lab", "Swing scans", "Delivery research", "Learn for beginners", "Breakout Radar", "Voice Co-Pilot"].forEach(function(f){ assert.ok(land.indexOf('"' + f + '"') > 0, f); });
-  assert.ok(land.indexOf("<LockIcon") > 0);
+  assert.ok(land.indexOf("<LandingFeatureGrid") > 0 && land.indexOf("props.onLogin") > 0);
+  var sec = read("src/screens/home/HomeLandingSections.jsx");
+  assert.ok(sec.indexOf('data-testid="landing-features"') > 0);
+  ["Smart Scanners", "Options Intelligence", "Paper Trading", "Trading Journal", "Smart Alerts", "Tools Hub"].forEach(function(f){ assert.ok(sec.indexOf('"' + f + '"') > 0, f); });
+  ["<TickerBar", "<IndexStrip", "<MarketNewsTicker", "<HomeDailyBanner"].forEach(function(s){ assert.ok(land.indexOf(s) < 0, "no market data before login: " + s); });
 });
 
 test("phone headers keep the market pill in the ticker bar, not the header row", function(){

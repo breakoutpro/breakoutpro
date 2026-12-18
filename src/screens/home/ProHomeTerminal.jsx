@@ -2,7 +2,6 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useSharedMood } from "../../state/sharedMood";
 import { useMarketMood } from "../../hooks/useMarketMood";
 import MarketStatusDot from "../../components/MarketStatusDot";
-import LangSwitch from "../../components/LangSwitch";
 import AuthButton from "../../components/AuthButton";
 import IndexStrip from "../../components/IndexStrip";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
@@ -14,19 +13,11 @@ import SectionTabs from "../../components/SectionTabs";
 // pass variant="tablet" | "laptop" | "desktop"). Mobile uses the same
 // Market Intelligence body in EquityHomeMobile.jsx.
 //
-// Market Intelligence Home (Dec 2026 redesign). Breakout Pro is an
-// analysis, breakout radar, options analytics and education hub - not a
-// brokerage - so Home has no raw price tables:
-//   1 slim index ticker (NIFTY 50 | BANK NIFTY | SENSEX | INDIA VIX |
-//     GIFT NIFTY | CRUDE OIL) + the clickable breaking news ticker
-//   2 Intelligence Search Header + 4 mood badges (HomeIntelHeader)
-//   3 Live Breakout Radar | Options & Smart Money Pulse | 24x7 Voice
-//     Co-Pilot & Smart Watchlist Bot (HomeHub)
-//   4 Quick Access Suite: 6 feature tiles
-// No disclaimer here: the app shell shows the single one. Analysis only:
-// no order buttons. Terminal look (Dec 17): fills the full browser width
-// (no centred cap) and fits one laptop screen at 100% zoom.
-//
+// Dec 18 follow-up (his feedback): Home is clear and simple and fits a
+// laptop at 100% zoom. Before login: only the short about-the-app landing
+// (no index ticker, no news); the one Login button is in the top header.
+// After login: top tabs, the slim index ticker, the breaking news line and
+// the feature grid (HomeHub). Language lives in Settings only.
 // DATA RULES (nothing invented):
 //  - Indices: the ONE app-wide market feed (MoodProvider). Outside the app
 //    shell (no provider) it starts its own useMarketMood.
@@ -55,12 +46,13 @@ function Terminal(props){
   return (
     <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:"6px 10px 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
       {props.user ? <div style={{marginBottom:8}}><SectionTabs tab="home" setTab={setTab} flush={!tablet}/></div> : null}
-      <div style={{display:"flex",gap:8,marginBottom:6,alignItems:"stretch",minWidth:0}}>
-        <IndexStrip mm={mm} slim={true} setTab={setTab}/>
-        {tablet ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot compact={true} fontSize={11}/><LangSwitch/>{!props.user && props.onLogin ? <AuthButton height={28} fontSize={11} onClick={props.onLogin}/> : null}</div> : null}
+      <div style={{display:"flex",gap:8,marginBottom:6,alignItems:"stretch",justifyContent:"flex-end",minWidth:0}}>
+        {props.user ? <IndexStrip mm={mm} slim={true} setTab={setTab}/> : null}
+        {tablet && !props.user && props.onLogin ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><AuthButton height={28} fontSize={11} onClick={props.onLogin}/></div> : null}
+        {tablet && props.user ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot compact={true} fontSize={11}/></div> : null}
       </div>
-      <MarketNewsTicker radius={6} mb={8}/>
-      <HomeHub variant={props.variant} mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} onLogin={props.onLogin}/>
+      {props.user ? <MarketNewsTicker radius={6} mb={8}/> : null}
+      <HomeHub variant={props.variant} mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
     </div>
   );
 }

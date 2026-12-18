@@ -73,7 +73,7 @@ test("one Scalper entry: navigation only, none on Home or the mobile top bar", f
   assert.ok(app.indexOf("background:BLUE,border:\"1px solid \"+BLUE,boxShadow") < 0, "no oversized Scalper pill");
 });
 
-test("Home: Market Intelligence layout - strip + news, search header, 3 intelligence cards, 6 tiles, no price tables", function(){
+test("Home: strip + news after login, a feature grid, no price tables (Dec 18)", function(){
   ["src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx"].forEach(function(f){
     var s = read(f);
     ["MarketNewsTicker", "HomeHub"].forEach(function(n){
@@ -84,14 +84,16 @@ test("Home: Market Intelligence layout - strip + news, search header, 3 intellig
     assert.ok(s.indexOf("SEBI-registered") < 0, f + " repeats the disclaimer");
   });
   var hub = read("src/screens/home/HomeHub.jsx");
-  ["<HomeIntelHeader", "<HomeBreakoutRadar", "<HomeOptionsPulse", "<HomeVoiceCopilot", "<HomeQuickTiles"].forEach(function(n){
-    assert.ok(hub.indexOf(n) >= 0, "HomeHub needs " + n);
+  assert.ok(hub.indexOf("<HomeFeatureGrid") >= 0, "HomeHub shows the feature grid");
+  ["<HomeIntelHeader", "<HomeBreakoutRadar", "<HomeOptionsPulse", "<HomeVoiceCopilot", "<HomeQuickTiles", "<HomeTraderDesk"].forEach(function(n){
+    assert.ok(hub.indexOf(n) < 0, "Home shows features only, not " + n);
   });
-  assert.ok(hub.indexOf("repeat(3, minmax(0, 1fr))") >= 0, "3 cards across on laptop / desktop");
-  var tiles = read("src/screens/home/HomeQuickTiles.jsx");
-  assert.ok(!/Chartink|Sensibull|Opstra|StockEdge|Moneycontrol|TradingView|Varsity|Zerodha/.test(tiles), "tiles show Breakout Pro's own names only");
-  ["\"scan\"", "\"fiidii\"", "\"news\"", "\"chart\"", "\"academy\"", "onOptions"].forEach(function(r){ assert.ok(tiles.indexOf(r) >= 0, "tile route " + r); });
-  assert.ok(read("src/screens/home/HomeVoiceCopilot.jsx").indexOf("go(\"smartwatch\")") >= 0, "voice card goes through the login-gated bot tab");
+  var grid = read("src/screens/home/HomeFeatureGrid.jsx");
+  assert.ok(grid.indexOf("cols = mobile ? 3 : (tablet ? 4 : 6)") >= 0, "6 across on laptop so it fits at 100% zoom");
+  assert.ok(!/Chartink|Sensibull|Opstra|StockEdge|Moneycontrol|TradingView|Varsity|Zerodha/.test(grid), "tiles show Breakout Pro's own names only");
+  ["\"scan\"", "\"scalper\"", "\"smartwatch\"", "\"chart\"", "\"academy\"", "onOptions"].forEach(function(r){ assert.ok(grid.indexOf(r) >= 0, "tile route " + r); });
+  var app0 = read("src/App.jsx");
+  (grid.match(/tab:"([a-z]+)"/g) || []).forEach(function(m){ var id = m.slice(5, -1); if(id != "options") assert.ok(app0.indexOf("tab==\"" + id + "\"") >= 0, id + " renders a screen"); });
   assert.ok(read("src/App.jsx").indexOf("smartwatch:\"Login to use the Smart Watchlist Bot\"") >= 0);
   assert.ok(read("src/screens/MarketHeatmapLive.jsx").indexOf("<HomeNiftyHeatmap") >= 0, "heatmap lives in More");
   assert.ok(read("src/App.jsx").indexOf("<MarketHeatmapLive onStock={open360}/>") >= 0);

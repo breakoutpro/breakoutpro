@@ -21,12 +21,12 @@ export function BrandMark(props){
   );
 }
 
-// "BREAKOUT PRO": one font (the app font), heavy, uppercase, PRO in blue.
+// "BREAKOUT PRO": the heading font (BRAND.headFont), heavy, uppercase, PRO in blue.
 export function BrandWordmark(props){
   var c = useTheme().c;
   var fs = props.fontSize || 18;
   return (
-    <span data-testid="brand-wordmark" style={{fontSize:fs,fontWeight:900,letterSpacing:0.2,lineHeight:1,whiteSpace:"nowrap",textTransform:"uppercase",fontFamily:"'Inter',Arial,sans-serif"}}>
+    <span data-testid="brand-wordmark" style={{fontSize:fs,fontWeight:800,letterSpacing:0.3,lineHeight:1,whiteSpace:"nowrap",textTransform:"uppercase",fontFamily:BRAND.headFont}}>
       <span style={{color:props.color || c.text1}}>Breakout</span><span style={{color:c.blue}}> Pro</span>
     </span>
   );

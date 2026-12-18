@@ -5,22 +5,19 @@ import TickerBar from "../../components/TickerBar";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
 import BrandLogo from "../../components/BrandLogo";
 import { useAlertCenter } from "../../hooks/useAlertCenter";
-import LangSwitch from "../../components/LangSwitch";
 import AuthButton from "../../components/AuthButton";
 import { useResponsive } from "../../hooks/useResponsive";
 import HomeHub from "./HomeHub";
 import SectionTabs from "../../components/SectionTabs";
 
 // BreakoutPro - EquityHomeMobile.jsx
-// Mobile Home (360-430px), Market Intelligence Home (Dec 2026 redesign):
-// compact header (menu button and the blue B Breakout Pro logo on the left;
-// theme, language and Login on the right before login; search, alerts,
-// theme and language after login), then after login the concept top tabs
-// (Overview / Indices / FII/DII / Options / News),
-// then the ticker sub-bar (market status pill + slim one-line index ticker (NIFTY 50, BANK NIFTY, SENSEX, INDIA VIX, GIFT NIFTY, CRUDE
-// OIL), the clickable breaking news line, then the shared HomeHub body
-// stacked: Intelligence Search Header + 4 mood badges, Live Breakout Radar,
-// Options & Smart Money Pulse, 24x7 Voice Co-Pilot, 6 Quick Access tiles.
+// Mobile Home (360-430px). Dec 18 follow-up (his feedback): same design as
+// the laptop Home. Before login: logo, theme and ONE Login button in the
+// header, then the short about-the-app landing (HomeLanding). No index
+// ticker, no news and no menu before login. After login: menu, logo,
+// search, alerts and theme; the top tabs (Overview / Indices / FII/DII /
+// Options / News); the slim index ticker and breaking news line; then the
+// feature grid (HomeHub). Language lives in Settings only.
 // No raw price tables: Breakout Pro is analysis and education, not a broker.
 // The ONE Scalper button is the centre tab of the bottom navigation bar.
 // The single disclaimer line is the app shell's footer (not repeated here).
@@ -62,7 +59,7 @@ function MobileHome(props){
       {/* HEADER */}
       <div style={{background:BG,borderBottom:"1px solid "+BD,padding:"8px 10px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:6,boxSizing:"border-box"}}>
         <div style={{display:"flex",alignItems:"center",gap:4,minWidth:0,flex:"1 1 auto",overflow:"hidden"}}>
-          {props.onMenu ? <button onClick={props.onMenu} aria-label="Menu" style={{...iconBtn,width:32,flexShrink:0}}>
+          {props.onMenu && !guest ? <button onClick={props.onMenu} aria-label="Menu" style={{...iconBtn,width:32,flexShrink:0}}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2.2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button> : null}
           <BrandLogo size={narrow ? 24 : 26} fontSize={narrow ? 14 : 16}/>
@@ -82,7 +79,6 @@ function MobileHome(props){
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
             )}
           </button>
-          <LangSwitch/>
           {guest ? <span style={{marginLeft:4,display:"flex"}}><AuthButton short={narrow} height={28} fontSize={11} onClick={props.onLogin}/></span> : null}
         </div>
       </div>
@@ -91,9 +87,9 @@ function MobileHome(props){
 
       {/* INDEX STRIP + NEWS + MARKET INTELLIGENCE */}
       <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:10}}>
-        <TickerBar mm={mm} setTab={setTab}/>
-        <MarketNewsTicker compact={true} radius={8} mb={0}/>
-        <HomeHub variant="mobile" mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} onLogin={props.onLogin}/>
+        {!guest ? <TickerBar mm={mm} setTab={setTab}/> : null}
+        {!guest ? <MarketNewsTicker compact={true} radius={8} mb={0}/> : null}
+        <HomeHub variant="mobile" mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
       </div>
     </div>
   );

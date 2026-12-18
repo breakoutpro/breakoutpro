@@ -74,7 +74,7 @@ test("Home: Market Intelligence layout - strip + news, search header, 3 intellig
     ["MarketNewsTicker", "HomeHub"].forEach(function(n){
       assert.ok(s.indexOf("<" + n) >= 0, f + " needs " + n);
     });
-    assert.ok(s.indexOf("<IndexStrip mm={mm} slim={true}") >= 0, f + " uses the slim strip");
+    assert.ok(s.indexOf("<IndexStrip mm={mm} slim={true}") >= 0 || s.indexOf("<TickerBar mm={mm}") >= 0, f + " uses the slim strip (directly or inside TickerBar)");
     assert.ok(!/<HomeSetupsTable|<HomeGainLose|<HomeCprCard|<HomeOptionsMini|<HomeSectorStrip|<HomeNiftyHeatmap|QUICK_CHIPS/.test(s), f + " still has the old price tables or heatmaps");
     assert.ok(s.indexOf("SEBI-registered") < 0, f + " repeats the disclaimer");
   });

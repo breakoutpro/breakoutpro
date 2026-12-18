@@ -1,5 +1,6 @@
 import { useTheme } from "../theme/ThemeProvider";
-import MarketStatusDot from "./MarketStatusDot";
+import TickerBar from "./TickerBar";
+import { useSharedMood } from "../state/sharedMood";
 import LangSwitch from "./LangSwitch";
 import BrandLogo from "./BrandLogo";
 import AuthButton from "./AuthButton";
@@ -16,12 +17,16 @@ export default function TopBar(props){
   var setTab=props.setTab||function(){};
   // Signed out: the profile icon becomes a Login / Sign Up button that opens the login modal.
   var guest = !props.user && !!props.onLogin;
-  var narrow = useResponsive().breakpoint=="xs";
+  var bp = useResponsive().breakpoint;
+  var narrow = bp=="xs" || bp=="sm" || theme.winW < 560;
+  var mm = useSharedMood();
 
   return (
-    <div style={{background:BG,borderBottom:"1px solid "+BD,padding:"10px 12px"}}>
-      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-        <div style={{display:"flex",alignItems:"center",gap:12}}>
+    <div style={{background:BG,borderBottom:"1px solid "+BD,padding:"8px 10px",boxSizing:"border-box",width:"100%"}}>
+      {/* Logo on the left, actions grouped on the right. The left group may shrink;
+          the right group never does, so nothing is cut off at the right edge. */}
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:6}}>
+        <div style={{display:"flex",alignItems:"center",gap:narrow ? 6 : 12,minWidth:0,flex:"1 1 auto",overflow:"hidden"}}>
           <button onClick={onMenu} style={{background:"none",border:"none",padding:4,cursor:"pointer",flexShrink:0}}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2.2" strokeLinecap="round">
               <line x1="3" y1="6" x2="21" y2="6"/>
@@ -29,10 +34,9 @@ export default function TopBar(props){
               <line x1="3" y1="18" x2="21" y2="18"/>
             </svg>
           </button>
-          <BrandLogo size={26} fontSize={19} onClick={function(){setTab("home");}}/>
-          <MarketStatusDot/>
+          <BrandLogo size={narrow ? 22 : 26} fontSize={narrow ? 16 : 19} onClick={function(){setTab("home");}}/>
         </div>
-        <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0,position:"relative"}}>
+        <div style={{display:"flex",alignItems:"center",gap:narrow ? 6 : 10,flexShrink:0,position:"relative"}}>
           {/* Scalper lives only in the bottom navigation bar (one button app-wide). */}
           <button onClick={function(){theme.setTheme(isDark?"light":"dark");}} aria-label="Toggle theme" style={{background:"none",border:"1px solid "+BD,borderRadius:6,width:26,height:26,padding:0,cursor:"pointer",color:T1,fontSize:13}}>{isDark?"\u2600":"\u263E"}</button>
           <LangSwitch height={26} fontSize={11}/>
@@ -43,7 +47,7 @@ export default function TopBar(props){
             </svg>
             <div style={{position:"absolute",top:1,right:1,width:5,height:5,borderRadius:"50%",background:BLUE,border:"1px solid "+BG}}/>
           </button>
-          {guest ? <AuthButton short={narrow} height={26} fontSize={11} onClick={props.onLogin}/> : (
+          {guest ? <AuthButton short={true} height={26} fontSize={11} onClick={props.onLogin}/> : (
           <button onClick={function(){setTab("profile");}} style={{background:"none",border:"none",padding:4,cursor:"pointer"}}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2" strokeLinecap="round">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
@@ -53,6 +57,8 @@ export default function TopBar(props){
           )}
         </div>
       </div>
+      {/* Ticker sub-bar: market status pill + slim index ticker. */}
+      <div style={{marginTop:8}}><TickerBar mm={mm} setTab={setTab}/></div>
     </div>
   );
 }

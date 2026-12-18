@@ -19,6 +19,8 @@ import { HubCard, num, NUMF, flatYellow } from "./HomeUi";
 // NIFTY 50 movers (Top Gainer / Top Loser tags), the whole row opens the
 // stock (Home passes Scalper Mode), and props.title / props.openLabel set
 // the card title and the row button text.
+// Dec 18 (round 5): Home shows only the top 2; "View All" or a tap on the
+// card (outside a stock row) opens the full Live Scanner.
 // props: scan, onStock(sym), setTab, max (default 5), compact (phone),
 //        fill, title, openLabel
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -50,7 +52,7 @@ export default function HomeBreakoutRadar(props){
     return { t:tx.cpr, col:flatYellow(c) };
   }
 
-  var right = <button type="button" onClick={function(){ go("scan"); }} style={{background:"none",border:"none",color:c.blue,fontSize:11,fontWeight:800,cursor:"pointer",padding:0,fontFamily:"inherit",whiteSpace:"nowrap"}}>{tx.allSetups} &#8250;</button>;
+  var right = <button type="button" onClick={function(e){ e.stopPropagation(); go("scan"); }} style={{background:"none",border:"none",color:c.blue,fontSize:11,fontWeight:800,cursor:"pointer",padding:0,fontFamily:"inherit",whiteSpace:"nowrap"}}>{props.fill ? "View All" : tx.allSetups} &#8250;</button>;
 
   var body;
   if(scan.state == "loading" && !rows.length) body = <div style={{fontSize:12,color:c.text2}}>{tx.loading}</div>;
@@ -70,7 +72,7 @@ export default function HomeBreakoutRadar(props){
           </span>
         );
         return (
-          <div role="row" key={r.sym} onClick={props.fill ? function(){ onStock(r.sym); } : undefined} style={{cursor:props.fill ? "pointer" : "default",display:"grid",gridTemplateColumns:GRID,gap:8,alignItems:"center",rowGap:4,padding:compact ? "6px 6px" : "5px 6px",borderBottom:"1px solid "+c.border,borderLeft:"2px solid "+(r.dir == "down" ? c.down : c.up),minWidth:0}}>
+          <div role="row" key={r.sym} onClick={props.fill ? function(e){ e.stopPropagation(); onStock(r.sym); } : undefined} style={{cursor:props.fill ? "pointer" : "default",display:"grid",gridTemplateColumns:GRID,gap:8,alignItems:"center",rowGap:4,padding:compact ? "6px 6px" : "5px 6px",borderBottom:"1px solid "+c.border,borderLeft:"2px solid "+(r.dir == "down" ? c.down : c.up),minWidth:0}}>
             <span style={{fontSize:12,fontWeight:800,color:c.text1,whiteSpace:"normal",overflowWrap:"anywhere",wordBreak:"break-word",lineHeight:1.25,minWidth:0,...NUMF}}>{r.sym}</span>
             <span style={{...NUM,color:c.text1,textAlign:"right",whiteSpace:"nowrap"}}>{num(r.ltp, 2)}</span>
             <span style={{...NUM,color:col,textAlign:"right",whiteSpace:"nowrap"}}>{p ? p + "%" : "--"}</span>
@@ -84,7 +86,7 @@ export default function HomeBreakoutRadar(props){
   );
 
   return (
-    <HubCard testid="home-breakout-radar" code="RDR" title={props.title || tx.radarTitle} sub={props.title ? null : tx.radarSub} accent={c.up} right={right}>
+    <HubCard testid="home-breakout-radar" code="RDR" title={props.title || tx.radarTitle} sub={props.title ? null : tx.radarSub} accent={c.up} right={right} onClick={props.fill ? function(){ go("scan"); } : undefined}>
       {body}
       <div style={{fontSize:11,color:c.text3,marginTop:"auto"}}>{tx.radarNote}</div>
     </HubCard>

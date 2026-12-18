@@ -4,6 +4,7 @@ import { useSharedMood } from "../../state/sharedMood";
 import TickerBar from "../../components/TickerBar";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
 import BrandLogo from "../../components/BrandLogo";
+import MarketStatusDot from "../../components/MarketStatusDot";
 import { useAlertCenter } from "../../hooks/useAlertCenter";
 import AuthButton from "../../components/AuthButton";
 import { useResponsive } from "../../hooks/useResponsive";
@@ -63,6 +64,7 @@ function MobileHome(props){
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2.2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button> : null}
           <BrandLogo size={narrow ? 24 : 26} fontSize={narrow ? 14 : 16}/>
+          {!guest ? <MarketStatusDot size={8}/> : null}
         </div>
         <div style={{display:"flex",alignItems:"center",gap:2,flexShrink:0}}>
           {!guest ? <button onClick={function(){setTab("search");}} aria-label="Search" style={iconBtn}>

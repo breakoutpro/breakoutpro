@@ -16,6 +16,9 @@ export const config = { runtime: "edge" };
 //            session before) and 5-session % change. Used by Home's Top
 //            Gainers / Losers / Volume Shockers card and the trader modes.
 //            fno is true only for symbols in FNO_STOCKS (NSE F&O segment).
+//            Dec 18: also ATR 14 (atr14) and today's move in ATR multiples
+//            (atrMove), and cap "large" (NIFTY 50). ?universe=midcap returns
+//            the same rows (cap "mid") for the MIDCAPS list.
 //  breadth - advancing / declining / unchanged count over "movers" (the
 //            scanned NIFTY 50 stocks, NOT the whole exchange). The stock
 //            lists behind it are in "movers" (sorted by the client).
@@ -43,6 +46,16 @@ var WATCHLIST = [
 ];
 
 var FNO_STOCKS = WATCHLIST.slice();
+
+// Mid-cap stocks for Home's "Swing Trading (Large & Mid-Cap)" card (Dec 18).
+// Well-known NIFTY Midcap names (NSE list as of late 2025; re-check after each
+// semi-annual rebalance). Scanned only by ?universe=midcap, so the main
+// NIFTY 50 scan does not get slower. A symbol Yahoo does not answer is skipped.
+var MIDCAPS = [
+  "PERSISTENT","COFORGE","MPHASIS","LUPIN","AUROPHARMA","ASHOKLEY","FEDERALBNK",
+  "IDFCFIRSTB","AUBANK","GODREJPROP","PRESTIGE","MARICO","COLPAL","POLYCAB",
+  "DIXON","VOLTAS","CUMMINSIND","BHARATFORG"
+];
 
 // NSE sector indices for Home's Sector Performance (Long-Term mode).
 var SECTORS = [
@@ -178,6 +191,25 @@ function ema(closes, n){
   return [r2(e), r2(prev)];
 }
 
+// Wilder ATR(n) of daily candles (true range uses the prior close); null
+// without enough candles. The last value is the latest session's ATR, built
+// from the sessions BEFORE today so today's move is measured against it.
+function atr(candles, n){
+  n = n || 14;
+  var src = candles.slice(0, candles.length-1);
+  if(src.length < n + 1) return null;
+  var trs = [];
+  for(var i=1;i<src.length;i++){
+    var h = src[i].high, l = src[i].low, pc = src[i-1].close;
+    trs.push(Math.max(h - l, Math.abs(h - pc), Math.abs(l - pc)));
+  }
+  var a = 0;
+  for(var j=0;j<n;j++) a += trs[j];
+  a = a / n;
+  for(var k=n;k<trs.length;k++) a = (a*(n-1) + trs[k]) / n;
+  return a > 0 ? r2(a) : null;
+}
+
 // Wilder RSI(14) of closes; null without enough candles.
 function rsi(closes, n){
   n = n || 14;
@@ -211,6 +243,8 @@ function mover(sym, candles){
   var hi52 = Math.max.apply(null, yr.map(function(c){ return c.high; }));
   var lo52 = Math.min.apply(null, yr.map(function(c){ return c.low; }));
   var gapPct = today.open!=null && prev.close ? ((today.open - prev.close) / prev.close) * 100 : null;
+  var atr14 = atr(candles, 14);
+  var atrMove = atr14 && prev.close ? (today.close - prev.close) / atr14 : null;
   return {
     sym: sym,
     fno: FNO_STOCKS.indexOf(sym) >= 0,
@@ -227,6 +261,8 @@ function mover(sym, candles){
     open: today.open!=null ? r2(today.open) : null,
     gapPct: gapPct!=null ? r2(gapPct) : null,
     rsi14: rsi(closes, 14),
+    atr14: atr14,
+    atrMove: atrMove!=null ? r2(atrMove) : null,
     high52: r2(hi52), low52: r2(lo52),
     days: yr.length
   };
@@ -285,11 +321,29 @@ async function sectorResponse(key){
   }), { status:200, headers:{ "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Cache-Control":"public, max-age=30, s-maxage=60, stale-while-revalidate=120" } });
 }
 
+// ?universe=midcap - the same "movers" rows (EMA 20 / 50, RSI 14, ATR 14)
+// for MIDCAPS only. Used by Home's Swing Trading card.
+async function midcapResponse(){
+  var data = await Promise.all(MIDCAPS.map(function(s){ return fetchCandles(s + ".NS"); }));
+  var rows = [];
+  for(var i=0;i<MIDCAPS.length;i++){
+    var mv = mover(MIDCAPS[i], data[i]);
+    if(mv){ mv.cap = "mid"; rows.push(mv); }
+  }
+  return new Response(JSON.stringify({ ok:true, generatedAt:Date.now(), universe:MIDCAPS.length, scanned:rows.length, movers:rows }), {
+    status:200,
+    headers:{ "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Cache-Control":"public, max-age=60, s-maxage=120, stale-while-revalidate=300" }
+  });
+}
+
 export default async function handler(req){
   try{
     var sectorKey = null;
     try{ sectorKey = new URL(req.url).searchParams.get("sector"); }catch(e){}
     if(sectorKey) return await sectorResponse(String(sectorKey).toUpperCase().slice(0, 20));
+    var uni = null;
+    try{ uni = new URL(req.url).searchParams.get("universe"); }catch(e){}
+    if(uni == "midcap") return await midcapResponse();
     var stockJobs = WATCHLIST.map(function(s){ return fetchCandles(s + ".NS"); });
     var indexJobs = INDICES.map(function(x){ return fetchCandles(x.yahoo); });
     var sectorJobs = SECTORS.map(function(x){ return fetchCandles(x.yahoo); });
@@ -310,6 +364,7 @@ export default async function handler(req){
       if(lv) levels.push(lv);
       var mv = mover(WATCHLIST[i], stockData[i]);
       if(mv){
+        mv.cap = "large";
         movers.push(mv);
         if(mv.chgPct!=null){
           breadth.total++;

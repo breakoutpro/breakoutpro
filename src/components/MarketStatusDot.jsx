@@ -3,9 +3,20 @@ import { useTheme } from "../theme/ThemeProvider";
 import { getMarketStatus } from "../utils/marketStatus";
 
 // BreakoutPro - MarketStatusDot.jsx
-// The one small market status indicator used in the headers (mobile Home, secondary screens,
-// desktop). NSE session from utils/marketStatus (IST, holidays included). Refreshes every 30 s.
+// The one small NSE market status indicator, placed right next to the logo
+// (laptop header, phone header, tablet Home).
+// Dec 18 (his ask): a minimal dot, no "Closed" / "Market Open" text pill:
+// a glowing green dot while NSE is open (normal or Muhurat session), a plain
+// red dot at any other time. Hover (or long-press) shows the tooltip, e.g.
+// "NSE Closed - Opens Monday 9:15 AM". NSE session from utils/marketStatus
+// (IST, holidays included). Refreshes every 30 s.
+// props: size (default 9)
 // Rules: no backtick, no triple-equals, ASCII only.
+
+export function dotState(status){
+  return status == "open" || status == "muhurat" ? "open" : "closed";
+}
+
 export default function MarketStatusDot(props){
   var c = useTheme().c;
   var [mkt, setMkt] = useState(function(){ return getMarketStatus(); });
@@ -13,15 +24,16 @@ export default function MarketStatusDot(props){
     var id = setInterval(function(){ setMkt(getMarketStatus()); }, 30000);
     return function(){ clearInterval(id); };
   }, []);
-  var live = mkt.status == "open" || mkt.status == "muhurat";
-  var neutral = mkt.status == "weekend" || mkt.status == "preopen" || mkt.status == "muhurat_upcoming" || mkt.status == "holiday" || mkt.status == "postclose";
-  var col = live ? c.up : (neutral ? c.text3 : c.down);
-  var bg = live ? "rgba(0,143,57,0.1)" : (neutral ? c.card2 : "rgba(220,38,38,0.1)");
-  var fs = props.fontSize || 12;
+  var open = dotState(mkt.status) == "open";
+  var col = open ? "#16A34A" : "#DC2626";
+  var size = props.size || 9;
+  var tip = "NSE " + (mkt.label || (open ? "Open" : "Closed")) + (mkt.countdown ? " - " + mkt.countdown : "");
   return (
-    <div title={mkt.countdown} style={{ display:"flex", alignItems:"center", gap:5, background:bg, borderRadius:20, padding:props.compact ? "3px 8px" : "4px 10px", flexShrink:0 }}>
-      <div style={{ width:6, height:6, borderRadius:"50%", background:col, flexShrink:0 }}/>
-      <span style={{ fontSize:fs, fontWeight:700, color:col, whiteSpace:"nowrap" }}>{mkt.label}</span>
-    </div>
+    <span data-testid="market-status-dot" data-state={open ? "open" : "closed"} title={tip} aria-label={tip} role="img"
+      style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:size + 8,height:size + 8,flexShrink:0,cursor:"default"}}>
+      <span style={{width:size,height:size,borderRadius:"50%",background:col,
+        boxShadow:open ? "0 0 0 3px rgba(22,163,74,0.22), 0 0 10px rgba(22,163,74,0.75)" : "0 0 0 2px " + (c.scheme == "light" ? "rgba(220,38,38,0.12)" : "rgba(220,38,38,0.2)"),
+        animation:open ? "bp-pulse 2s infinite" : "none"}}></span>
+    </span>
   );
 }

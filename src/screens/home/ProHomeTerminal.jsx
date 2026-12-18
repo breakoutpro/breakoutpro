@@ -50,7 +50,7 @@ function Terminal(props){
       <div style={{display:"flex",gap:8,marginBottom:6,alignItems:"stretch",justifyContent:"flex-end",minWidth:0}}>
         {props.user ? <IndexStrip mm={mm} slim={true} setTab={setTab}/> : null}
         {tablet && !props.user && props.onLogin ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><AuthButton height={28} fontSize={11} onClick={props.onLogin}/></div> : null}
-        {tablet && props.user ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot compact={true} fontSize={11}/></div> : null}
+        {tablet && props.user ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot/></div> : null}
       </div>
       {props.user ? <MarketNewsTicker radius={6} mb={8}/> : null}
       <HomeHub variant={props.variant} mm={mm} setTab={setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>

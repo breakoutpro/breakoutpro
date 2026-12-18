@@ -93,6 +93,22 @@ export function useLiveScanner(){
   };
 }
 
+// ---- Mid-cap swing feed (Dec 18) ------------------------------------------
+// /api/scanner-data?universe=midcap: the same mover rows (EMA 20 / 50, RSI 14,
+// ATR 14) for the mid-cap list, used by Home's Swing Trading card and the
+// full Swing Trading screen. Refreshes every 2 minutes in session.
+function parseMidcap(j){
+  if(!j || j.ok == false || !Array.isArray(j.movers)) return null;
+  return { movers:j.movers, scanned:j.scanned != null ? j.scanned : j.movers.length, universe:j.universe || null, generatedAt:j.generatedAt || null };
+}
+var midcapStore = createStore("/api/scanner-data?universe=midcap", parseMidcap, 120000, 600000);
+
+export function useMidcapMovers(){
+  var s = useStore(midcapStore);
+  var d = s.data;
+  return { state:s.state, movers:d ? d.movers : [], scanned:d ? d.scanned : null, universe:d ? d.universe : null, generatedAt:d ? d.generatedAt : null };
+}
+
 // ---- Market-only news -------------------------------------------------------
 function parseNews(j){
   if(!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return null;

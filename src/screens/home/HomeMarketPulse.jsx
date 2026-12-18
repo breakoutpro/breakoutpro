@@ -1,48 +1,55 @@
 import { useTheme } from "../../theme/ThemeProvider";
 import { useFiiDii } from "../../state/fiiDiiFeed";
 import { useOptionChainSnapshot } from "../../hooks/useOptionChainSnapshot";
-import { pulseLines } from "./homePulseModel";
-import { HubCard } from "./HomeUi";
+import { pulseStrip } from "./homePulseModel";
+import { FnTag } from "./HomeUi";
 import { NUM } from "../../theme/numeric";
 
 // BreakoutPro - home/HomeMarketPulse.jsx
-// "AI Market Pulse" on the logged-in Home (Dec 18, his ask): a compact
-// 3-line live summary that replaces the separate AI Market Guardian card:
-//   1 NIFTY level and change, and where it sits against today's CPR
-//   2 FII / DII net cash flow (NSE daily report, Rs crore)
-//   3 NIFTY PCR and max pain from the live option chain, Data Only
+// "AI Market Pulse" on the logged-in Home. Dec 18 (round 5, his ask): a
+// compact one-row strip, not a big card: NIFTY (level, % vs previous close,
+// position against today's CPR), FII / DII net cash flow (Rs crore, NSE
+// daily report) and NIFTY PCR, all in the one bold number style. Phone: the
+// same 3 cells in a 3-column mini strip.
 // Data-only wording (no Bullish / Bearish, no buy / sell): Breakout Pro is
-// not SEBI registered. Lines are built from the live numbers on screen.
-// Missing value -> "Data unavailable". A link opens AI Market Guardian.
-// props: mm (shared market feed), scan (useScannerData), setTab
+// not SEBI registered. Missing value -> "Data unavailable". The link opens
+// AI Market Guardian.
+// props: mm (shared market feed), scan (useScannerData), setTab, compact
 // Rules: no backtick, no triple-equals, ASCII only.
 
 export default function HomeMarketPulse(props){
   var c = useTheme().c;
   var go = props.setTab || function(){};
   var mm = props.mm || {};
+  var compact = !!props.compact;
   var fd = useFiiDii();
   var snap = useOptionChainSnapshot("NIFTY");
   var q = mm.data && mm.data.indices ? mm.data.indices.NIFTY : null;
-  var lines = pulseLines(q, props.scan ? props.scan.levels : null, fd, snap.summary);
-  var dots = { nifty:c.blue, flow:c.warn, pcr:c.up };
-  var right = <button type="button" onClick={function(){ go("guardian"); }} style={{background:"none",border:"none",color:c.blue,fontSize:11,fontWeight:800,cursor:"pointer",padding:0,fontFamily:"inherit",whiteSpace:"nowrap"}}>AI Guardian &#8250;</button>;
+  var cells = pulseStrip(q, props.scan ? props.scan.levels : null, fd, snap.summary);
+  function toneCol(t){ return t == "up" ? c.up : (t == "down" ? c.down : c.text1); }
   return (
-    <HubCard testid="home-market-pulse" code="AI" title="AI Market Pulse" accent={c.blue} right={right}>
-      <div style={{display:"flex",flexDirection:"column",gap:10}}>
-        {lines.map(function(l){
+    <div data-testid="home-market-pulse" style={{display:"flex",alignItems:"stretch",flexWrap:compact ? "wrap" : "nowrap",background:c.card,border:"1px solid "+c.border,borderLeft:"2px solid "+c.blue,borderRadius:6,boxSizing:"border-box",width:"100%",minWidth:0,overflow:"hidden"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:7,padding:compact ? "6px 10px" : "0 12px",background:c.card2,borderRight:compact ? "none" : "1px solid "+c.border,borderBottom:compact ? "1px solid "+c.border : "none",flexShrink:0,width:compact ? "100%" : "auto",boxSizing:"border-box"}}>
+        <span style={{display:"flex",alignItems:"center",gap:7}}>
+          <FnTag code="AI"/>
+          <span style={{fontSize:12,fontWeight:800,color:c.text1,whiteSpace:"nowrap"}}>AI Market Pulse</span>
+        </span>
+        {compact ? <button type="button" onClick={function(){ go("guardian"); }} style={{background:"none",border:"none",color:c.blue,fontSize:11,fontWeight:800,cursor:"pointer",padding:0,fontFamily:"inherit",whiteSpace:"nowrap"}}>AI Guardian &#8250;</button> : null}
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3, minmax(0, 1fr))",flex:1,minWidth:0}}>
+        {cells.map(function(x, i){
           return (
-            <div key={l.id} style={{display:"flex",gap:9,alignItems:"flex-start",minWidth:0}}>
-              <span style={{width:7,height:7,borderRadius:"50%",background:dots[l.id],marginTop:5,flexShrink:0}}></span>
-              <span style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
-                <span style={{fontSize:11,fontWeight:800,letterSpacing:0.5,color:c.text3}}>{l.label}</span>
-                <span style={{...NUM,color:l.text ? c.text1 : c.text3,lineHeight:1.35,overflowWrap:"anywhere"}}>{l.text || "Data unavailable"}</span>
-              </span>
+            <div key={x.id} data-testid="pulse-cell" style={{display:"flex",flexDirection:"column",gap:1,padding:compact ? "6px 8px" : "6px 12px",borderLeft:i ? "1px solid "+c.border : "none",minWidth:0}}>
+              <span style={{fontSize:10,fontWeight:800,letterSpacing:0.5,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{x.label.toUpperCase()}</span>
+              <span style={{...NUM,color:x.value != null ? toneCol(x.tone) : c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{x.value != null ? x.value : "Data unavailable"}</span>
+              {x.sub ? <span style={{fontSize:11,fontWeight:600,color:c.text2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontVariantNumeric:"tabular-nums"}}>{x.sub}</span> : null}
             </div>
           );
         })}
       </div>
-      <div style={{fontSize:11,color:c.text3,marginTop:"auto"}}>Summary of live data. Data only, not advice.</div>
-    </HubCard>
+      {compact ? null : (
+        <button type="button" onClick={function(){ go("guardian"); }} style={{flexShrink:0,background:"none",border:"none",borderLeft:"1px solid "+c.border,color:c.blue,fontSize:11,fontWeight:800,cursor:"pointer",padding:"0 12px",fontFamily:"inherit",whiteSpace:"nowrap"}}>AI Guardian &#8250;</button>
+      )}
+    </div>
   );
 }

@@ -462,13 +462,17 @@ function AppInner() {
       .catch(function(){setBriefing("Could not load. Check internet.");setBriefingLoading(false);});
   }
 
-  // Side menu (menu button, top left, after login). Dec 18 follow-up: each
-  // feature has ONE home. The Home feature grid holds the main tools
-  // (Scanner, Options, Scalper, AI Guardian, Voice Alerts, Charts, Paper,
-  // Journal, Heatmap, Calendar, Tools, Learn), the top tabs hold Indices /
-  // FII/DII / News, so this menu only lists what is not on Home.
+  // Side menu (menu button, top left, after login). Dec 18: each feature has
+  // ONE home. Home shows the 4 core tools (Scalper Mode, Live Scanner,
+  // Options Intelligence, Voice Alerts) and the top tabs hold Indices /
+  // FII/DII / News. The secondary tools (Paper Trading, Trading Journal,
+  // Heatmap, Economic Calendar, Tools Hub, Learn) sit here on phones and in
+  // the header More menu on laptops.
   var navItems=[
     {label:"Home",id:"home"},
+    {label:"Paper Trading",id:"paper"},{label:"Trading Journal",id:"journal"},
+    {label:"Heatmap",id:"marketheatmap"},{label:"Economic Calendar",id:"econcalendar"},
+    {label:"Tools Hub",id:"tools"},{label:"Learn",id:"academy"},
     {label:"Market Pulse",id:"markets"},
     {label:"Candle Detector",id:"detector"},{label:"Market Analysis",id:"analysis"},
     {label:"AI Chat",id:"ai"},{label:"Quiz",id:"quiz"},
@@ -741,6 +745,12 @@ function GlobalHeader(props){
           {moreOpen ? (
             <div style={{position:"absolute",top:"130%",left:0,minWidth:200,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)",padding:"6px 0"}}>
               {[
+                {label:"Paper Trading",id:"paper"},
+                {label:"Trading Journal",id:"journal"},
+                {label:"Heatmap",id:"marketheatmap"},
+                {label:"Economic Calendar",id:"econcalendar"},
+                {label:"Tools Hub",id:"tools"},
+                {label:"Learn",id:"academy"},
                 {label:"Market Pulse",id:"markets"},
                 {label:"Smart Price Action Zones",id:"pazones"},
                 {label:"Sector Rotation",id:"rotation"},

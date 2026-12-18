@@ -52,7 +52,7 @@ function Terminal(props){
         {tablet && props.user ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot compact={true} fontSize={11}/></div> : null}
       </div>
       {props.user ? <MarketNewsTicker radius={6} mb={8}/> : null}
-      <HomeHub variant={props.variant} mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
+      <HomeHub variant={props.variant} mm={mm} setTab={setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
     </div>
   );
 }

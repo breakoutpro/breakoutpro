@@ -1,24 +1,27 @@
 import { useEffect, useState } from "react";
 
 import { useTheme } from "../theme/ThemeProvider";
-import { BrandMark } from "../components/BrandLogo";
+import { BrandMark, BrandWordmark } from "../components/BrandLogo";
+import { FeatureTile } from "../brand/FeatureIcons";
+import { BRAND } from "../brand/brandMark";
 // BreakoutPro - SplashScreen.jsx
-// Fast CSS-only premium splash. No image load. Skyline glow + candles + feature cards.
+// Fast CSS-only splash in the concept look: blue B mark, BREAKOUT PRO
+// wordmark, tagline and the real features of the app. No image load.
 // Rules: no backtick, no triple-equals, ASCII only.
 
 var BG="#04060D",T1="#FFFFFF",T2="#9CA3AF",BLUE="#3B82F6";
 
 var FEATURES=[
-  {ic:"&#128200;",c:T2, name:"Stocks"},
-  {ic:"&#128202;",c:T2, name:"Mutual Funds"},
-  {ic:"&#128240;",c:T2, name:"News"},
-  {ic:"&#128640;",c:T2, name:"Startups"},
-  {ic:"&#127758;",c:BLUE,name:"Global"},
-  {ic:"&#128167;",c:T2, name:"Commodities"},
-  {ic:"&#8377;",  c:T2, name:"Currencies"},
-  {ic:"&#128269;",c:T2, name:"Research"},
-  {ic:"&#128188;",c:T2, name:"Portfolio"},
-  {ic:"&#9889;",  c:T2, name:"Smart Alerts"},
+  {id:"scanners",name:"Scanners"},
+  {id:"options", name:"Options"},
+  {id:"ai",      name:"AI Briefing"},
+  {id:"paper",   name:"Paper Trading"},
+  {id:"journal", name:"Journal"},
+  {id:"alerts",  name:"Alerts"},
+  {id:"charts",  name:"Charts"},
+  {id:"fiidii",  name:"FII / DII"},
+  {id:"heatmap", name:"Heatmap"},
+  {id:"news",    name:"News"},
 ];
 
 export default function SplashScreen(props){
@@ -61,24 +64,24 @@ export default function SplashScreen(props){
       {/* HERO */}
       <div style={{position:"relative",paddingTop:"16%",textAlign:"center",flexShrink:0}}>
         <div style={{display:"inline-flex",alignItems:"center",gap:12,marginBottom:8}}>
-          <div style={{borderRadius:13,boxShadow:"0 6px 24px rgba(34,197,94,0.35)",lineHeight:0}}>
+          <div style={{borderRadius:13,boxShadow:"0 8px 28px rgba(29,91,255,0.45)",lineHeight:0}}>
             <BrandMark size={54}/>
           </div>
-          <div style={{fontSize:32,fontWeight:900,color:T1,letterSpacing:-0.5}}>Breakout<span style={{color:BLUE}}> Pro</span></div>
+          <BrandWordmark fontSize={28}/>
         </div>
-        <div style={{fontSize:12,color:T2,fontWeight:700,letterSpacing:3,marginBottom:16}}>CATCH EVERY BREAKOUT</div>
-        <div style={{fontSize:14,color:BLUE,fontWeight:600}}>India's Next Generation</div>
-        <div style={{fontSize:18,color:BLUE,fontWeight:800,marginTop:4}}>Market Intelligence Platform</div>
+        <div style={{fontSize:13,color:T2,fontWeight:600,marginBottom:16}}>{BRAND.tagline}</div>
+        <div style={{fontSize:14,color:T1,fontWeight:700}}>All-in-one trading platform</div>
+        <div style={{fontSize:18,color:BLUE,fontWeight:900,marginTop:4}}>for serious traders</div>
       </div>
 
       {/* FEATURE GRID */}
       <div style={{position:"relative",flex:1,display:"flex",flexDirection:"column",justifyContent:"center",padding:"0 16px"}}>
-        <div style={{textAlign:"center",fontSize:12,color:T2,fontWeight:800,letterSpacing:1.5,marginBottom:12}}>EVERYTHING YOU NEED TO TRADE SMARTER</div>
+        <div style={{textAlign:"center",fontSize:12,color:T2,fontWeight:800,letterSpacing:1.5,marginBottom:12}}>EVERYTHING A TRADER NEEDS</div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 1fr",gap:8}}>
           {FEATURES.map(function(f,i){
             return (
               <div key={f.name} style={{background:theme.c.card,border:"1px solid "+theme.c.border,borderRadius:11,padding:"12px 4px",textAlign:"center",animation:"sp-pop 0.35s ease both",animationDelay:(i*0.04)+"s"}}>
-                <span style={{fontSize:16,color:f.c}} dangerouslySetInnerHTML={{__html:f.ic}}/>
+                <div style={{display:"flex",justifyContent:"center"}}><FeatureTile id={f.id} size={28}/></div>
                 <div style={{fontSize:12,fontWeight:700,color:T1,marginTop:4,lineHeight:1.15}}>{f.name}</div>
               </div>
             );
@@ -89,12 +92,12 @@ export default function SplashScreen(props){
       {/* TAGLINE + LOADER */}
       <div style={{position:"relative",padding:"0 24px 38px",flexShrink:0}}>
         <div style={{textAlign:"center",marginBottom:16}}>
-          <div style={{fontSize:14,color:T1,fontWeight:700}}>One Platform. Complete Market Intelligence.</div>
-          <div style={{fontSize:12,color:BLUE,fontWeight:700,marginTop:4}}>For Traders. For Investors. For Tomorrow.</div>
+          <div style={{fontSize:14,color:T1,fontWeight:700}}>No tips. No noise.</div>
+          <div style={{fontSize:12,color:BLUE,fontWeight:700,marginTop:4}}>Just powerful data &amp; tools.</div>
         </div>
-        <div style={{fontSize:12,color:T2,textAlign:"center",marginBottom:8}}>Loading Breakout Opportunities...</div>
+        <div style={{fontSize:12,color:T2,textAlign:"center",marginBottom:8}}>Loading live market data...</div>
         <div style={{height:4,background:theme.c.border,borderRadius:3,overflow:"hidden"}}>
-          <div style={{height:"100%",width:prog+"%",background:"#2563EB",borderRadius:3,transition:"width 0.1s"}}></div>
+          <div style={{height:"100%",width:prog+"%",background:"linear-gradient(90deg,#3B8BFF,#1D5BFF)",borderRadius:3,transition:"width 0.1s"}}></div>
         </div>
       </div>
 

@@ -21,6 +21,7 @@ import DisclaimerTicker from "./components/DisclaimerTicker";
 import TopBar from "./components/TopBar";
 import LangSwitch from "./components/LangSwitch";
 import TabBar from "./components/TabBar";
+import SectionTabs, { isSectionTab } from "./components/SectionTabs";
 import { FirstRunTutorial, OfflineBanner, AlertHistory as AlertHistoryScreen } from "./components/LaunchKit";
 import AlertBanner from "./components/AlertBanner";
 import { ToolsScreen, ChallengesScreen, SubScreen } from "./screens/InlineScreens";
@@ -462,19 +463,25 @@ function AppInner() {
       .catch(function(){setBriefing("Could not load. Check internet.");setBriefingLoading(false);});
   }
 
+  // Side menu (menu button, top left). Dec 18: the bottom bar is now Home /
+  // Markets / Scanner / Options / Portfolio, so Scalper, Learn and the rest
+  // of the tools live here.
   var navItems=[
-    {label:"Home",id:"home"},{label:"Market Pulse",id:"markets"},
-    {label:"Tools Hub",id:"scanner"},{label:"OI Chain",id:"oi"},
-    {label:"Chart Engine",id:"chart"},{label:"Scalper Mode",id:"scalper"},
+    {label:"Home",id:"home"},{label:"Scalper Mode",id:"scalper"},
+    {label:"Market Pulse",id:"markets"},{label:"Tools Hub",id:"scanner"},
+    {label:"OI Chain",id:"oi"},{label:"Chart Engine",id:"chart"},
+    {label:"AI Market Guardian",id:"guardian"},{label:"Paper Trading",id:"paper"},
+    {label:"Trading Journal",id:"journal"},{label:"Smart Alerts",id:"alerts"},
     {label:"Candle Detector",id:"detector"},{label:"Market Analysis",id:"analysis"},
     {label:"Learn",id:"learn"},{label:"AI Chat",id:"ai"},
-    {label:"News",id:"news"},{label:"Quiz",id:"quiz"},{label:"More",id:"more"},
+    {label:"News",id:"news"},{label:"Quiz",id:"quiz"},
+    {label:"Settings",id:"settings"},{label:"More",id:"more"},
   ];
 
   var hp={news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones","sector","rotation"];
+  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones","sector","rotation"];
 
   function renderScreen(){
     // One shared market feed (mm) for every screen via MoodProvider, so
@@ -486,6 +493,7 @@ function AppInner() {
         <AlertBanner/>
         {tab=="home"     ? <HomeScreen mm={mm} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}} onLogin={function(){openLogin(null);}}/> : null}
         {tab=="markets"  ? <MarketsScreen setTab={setTab} onStock={open360}/> : null}
+        {tab=="indices"  ? <MarketsScreen key="indices" initialTab="indices" setTab={setTab} onStock={open360}/> : null}
         {tab=="scan"     ? <ScannerScreen onStock={open360}/> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){goBack("home");}} /> : null}
         {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){goBack("home");}} /> : null}
@@ -598,6 +606,8 @@ function AppInner() {
     <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
       <div ref={colScrollRef} style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
         {!isDesktop && tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} user={user} onLogin={function(){openLogin(null);}} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
+        {/* Concept top tabs (Overview / Indices / FII/DII / Options / News) after login. Home draws its own. */}
+        {user && tab!="home" && isSectionTab(tab) ? <SectionTabs tab={tab} setTab={setTab}/> : null}
         {/* SAFETY PATCH: PatternAlertBanner removed with its fake data source. */}
         <OfflineBanner/>
         {renderScreen()}
@@ -611,6 +621,8 @@ function AppInner() {
           <div style={{width:260,background:theme.c.card,borderRight:"1px solid "+theme.c.border,display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
             <div style={{padding:"24px 16px",borderBottom:"1px solid "+theme.c.border2}}>
               {user ? (
+              <div style={{display:"flex",flexDirection:"column",gap:16}}>
+              <BrandLogo size={26} fontSize={16}/>
               <div style={{display:"flex",alignItems:"center",gap:12}}>
                 <div style={{width:40,height:40,borderRadius:"50%",background:"#2563EB",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:900,color:"#fff"}}>{user.name[0].toUpperCase()}</div>
                 <div>
@@ -618,9 +630,10 @@ function AppInner() {
                   <div style={{fontSize:12,color:theme.c.text3}}>{user.phone}</div>
                 </div>
               </div>
+              </div>
               ) : (
               <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:12}}>
-                <BrandLogo size={26} fontSize={17}/>
+                <BrandLogo size={26} fontSize={16}/>
                 <AuthButton onClick={function(){setSidebar(false);openLogin(null);}}/>
               </div>
               )}
@@ -629,8 +642,8 @@ function AppInner() {
               {navItems.map(function(item){
                 var act=tab==item.id;
                 return (
-                  <button key={item.id} style={{width:"100%",boxSizing:"border-box",background:act?theme.c.blueSoft:"none",border:"none",borderLeft:act?"3px solid "+G:"3px solid transparent",padding:"12px 16px",display:"flex",alignItems:"center",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}} onClick={function(){setTab(item.id);setSidebar(false);}}>
-                    <span style={{fontSize:14,fontWeight:act?700:500,color:act?G:theme.c.text2}}>{item.label}</span>
+                  <button key={item.id} style={{width:"100%",boxSizing:"border-box",background:act?theme.c.blueSoft:"none",border:"none",borderLeft:act?"3px solid "+theme.c.blue:"3px solid transparent",padding:"12px 16px",display:"flex",alignItems:"center",cursor:"pointer",fontFamily:"inherit",textAlign:"left"}} onClick={function(){setTab(item.id);setSidebar(false);}}>
+                    <span style={{fontSize:14,fontWeight:act?700:500,color:act?theme.c.blue:theme.c.text2}}>{item.label}</span>
                   </button>
                 );
               })}
@@ -692,7 +705,7 @@ function GlobalHeader(props){
   }
   return (
     <div style={{height:64,flexShrink:0,display:"flex",alignItems:"center",padding:"0 20px",borderBottom:"1px solid "+BD,gap:14,background:BG}}>
-      <BrandLogo size={28} fontSize={18} onClick={function(){props.setTab("home");}}/>
+      <BrandLogo size={30} fontSize={17} onClick={function(){props.setTab("home");}}/>
       <MarketStatusDot compact={true}/>
       {props.user ? <div style={{position:"relative",flex:1,maxWidth:220}}>
         <input
@@ -719,10 +732,10 @@ function GlobalHeader(props){
       {props.user ? <div style={{display:"flex",alignItems:"center",gap:2}}>
         {[
           {label:"Home",id:"home",match:["home"]},
-          {label:"Scalper",id:"scalper",match:["scalper"]},
+          {label:"Markets",id:"markets",match:["markets","indices"]},
           {label:"Scanner",id:"scan",match:["scan","scanner","breakoutscan"]},
           {label:"Options",id:"optionsintelpro",match:["optionsintelpro","oi"]},
-          {label:"AI",id:"guardian",match:["guardian"]}
+          {label:"Portfolio",id:"portfolio",match:["portfolio"]}
         ].map(function(n){
           var act = n.match.indexOf(props.tab)>=0;
           return <button key={n.id} onClick={function(){props.setTab(n.id);}} style={{background:act?theme.c.blueSoft:"none",border:"none",borderRadius:8,padding:"7px 10px",cursor:"pointer",color:act?BLUE:T2,fontSize:13,fontWeight:act?800:600,fontFamily:"inherit",whiteSpace:"nowrap"}}>{n.label}</button>;
@@ -732,7 +745,8 @@ function GlobalHeader(props){
           {moreOpen ? (
             <div style={{position:"absolute",top:"130%",left:0,minWidth:200,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)",padding:"6px 0"}}>
               {[
-                {label:"Markets",id:"markets"},
+                {label:"Scalper Mode",id:"scalper"},
+                {label:"AI Market Guardian",id:"guardian"},
                 {label:"News",id:"news"},
                 {label:"Smart Price Action Zones",id:"pazones"},
                 {label:"Market Heatmap",id:"heatmap"},

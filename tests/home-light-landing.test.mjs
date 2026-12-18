@@ -10,21 +10,21 @@ import { landingText } from "../src/screens/home/homeLandingLang.js";
 
 function read(rel){ return fs.readFileSync(new URL("../" + rel, import.meta.url), "utf8"); }
 
-test("Light is the default theme with the institutional palette; Dark is still selectable", function(){
+test("Dark navy is the default theme (Dec 18 concept); Light is still selectable", function(){
   var store = {};
   globalThis.localStorage = { getItem: function(k){ return store[k] == null ? null : store[k]; }, setItem: function(k, v){ store[k] = String(v); } };
   try{
-    assert.equal(loadThemeMode(), "light");
-    store.bp_theme = "dark";
     assert.equal(loadThemeMode(), "dark");
+    store.bp_theme = "light";
+    assert.equal(loadThemeMode(), "light");
   } finally { delete globalThis.localStorage; }
   assert.equal(THEMES.light.bg, "#FFFFFF");
   assert.equal(THEMES.light.card, "#F8FAFC");
   assert.equal(THEMES.light.text1, "#0F172A");
-  assert.equal(resolveTheme("nonsense").scheme, "light");
-  assert.ok(THEMES.dark, "dark theme kept as the secondary option");
+  assert.equal(resolveTheme("nonsense").scheme, "dark");
+  assert.equal(THEMES.dark.bg, "#060B18");
   var html = read("index.html");
-  assert.ok(html.indexOf('name="theme-color" content="#FFFFFF"') >= 0);
+  assert.ok(html.indexOf('name="theme-color" content="#060B18"') >= 0);
   var hdr = read("src/App.jsx");
   assert.ok(hdr.indexOf('theme.setTheme(isDarkTheme?"light":"dark")') >= 0, "header toggle still switches to Dark");
 });

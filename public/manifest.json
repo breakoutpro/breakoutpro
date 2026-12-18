@@ -9,8 +9,8 @@
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "lang": "en",
-  "background_color": "#FFFFFF",
-  "theme_color": "#FFFFFF",
+  "background_color": "#060B18",
+  "theme_color": "#060B18",
   "categories": ["education", "finance"],
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

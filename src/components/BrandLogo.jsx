@@ -1,12 +1,14 @@
 import { useTheme } from "../theme/ThemeProvider";
-import { brandMarkSvg } from "../brand/brandMark";
+import { brandMarkSvg, BRAND } from "../brand/brandMark";
 
 // BreakoutPro - components/BrandLogo.jsx
 // The ONE brand mark used in every header (desktop GlobalHeader, mobile Home
-// header, TopBar) and on the daily market banner: a flat version of the phone
-// app icon (dark tile, candles climbing red to green, green breakout arrow),
-// drawn from src/brand/brandMark.js, next to the "BreakoutPro" wordmark.
-// props: size (icon px, default 26), onClick, compact (icon only)
+// header, TopBar, side menu), the splash, the login screen and the daily
+// market banner: the blue rounded-square "B" tile (Dec 18 concept), drawn
+// from src/brand/brandMark.js, next to the "BREAKOUT PRO" wordmark with PRO
+// in blue.
+// props: size (icon px, default 26), fontSize, onClick, compact (icon only),
+//        tagline (show "Trade smarter. Learn faster. Grow bigger." under it)
 // Rules: no backtick, no triple-equals, ASCII only.
 
 export function BrandMark(props){
@@ -19,17 +21,29 @@ export function BrandMark(props){
   );
 }
 
+// "BREAKOUT PRO": one font (the app font), heavy, uppercase, PRO in blue.
+export function BrandWordmark(props){
+  var c = useTheme().c;
+  var fs = props.fontSize || 18;
+  return (
+    <span data-testid="brand-wordmark" style={{fontSize:fs,fontWeight:900,letterSpacing:0.2,lineHeight:1,whiteSpace:"nowrap",textTransform:"uppercase",fontFamily:"'Inter',Arial,sans-serif"}}>
+      <span style={{color:props.color || c.text1}}>Breakout</span><span style={{color:c.blue}}> Pro</span>
+    </span>
+  );
+}
+
 export default function BrandLogo(props){
   var c = useTheme().c;
   var s = props.size || 26;
-  var fs = props.fontSize || Math.round(s * 0.68);
+  var fs = props.fontSize || Math.round(s * 0.66);
   return (
-    <div onClick={props.onClick} role={props.onClick ? "button" : undefined} aria-label="BreakoutPro home"
-      style={{display:"flex",alignItems:"center",gap:Math.round(s * 0.3),cursor:props.onClick ? "pointer" : "default",flexShrink:0,userSelect:"none"}}>
+    <div onClick={props.onClick} role={props.onClick ? "button" : undefined} aria-label="Breakout Pro home"
+      style={{display:"flex",alignItems:"center",gap:Math.round(s * 0.34),cursor:props.onClick ? "pointer" : "default",flexShrink:0,userSelect:"none",minWidth:0}}>
       <BrandMark size={s}/>
       {props.compact ? null : (
-        <span style={{fontSize:fs,fontWeight:900,letterSpacing:-0.6,lineHeight:1,whiteSpace:"nowrap",fontFamily:"'Inter',Arial,sans-serif"}}>
-          <span style={{color:c.text1}}>Breakout</span><span style={{color:c.blue}}>Pro</span>
+        <span style={{display:"flex",flexDirection:"column",gap:Math.max(3, Math.round(fs * 0.22)),minWidth:0}}>
+          <BrandWordmark fontSize={fs}/>
+          {props.tagline ? <span style={{fontSize:Math.max(9, Math.round(fs * 0.36)),fontWeight:700,letterSpacing:0.8,textTransform:"uppercase",color:c.text2,whiteSpace:"nowrap"}}>{BRAND.tagline}</span> : null}
         </span>
       )}
     </div>

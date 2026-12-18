@@ -43,7 +43,7 @@ export function ThemeProvider(props){
 // Hook: const { c, device, mode, setTheme } = useTheme();
 export function useTheme(){
   var ctx = useContext(ThemeContext);
-  if(!ctx) return { mode:"light", setTheme:function(){}, c:resolveTheme("light"), winW:430, device:"mobile" };
+  if(!ctx) return { mode:"dark", setTheme:function(){}, c:resolveTheme(loadThemeMode()), winW:430, device:"mobile" };
   return ctx;
 }
 

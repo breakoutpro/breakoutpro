@@ -7,6 +7,7 @@ import AuthButton from "../../components/AuthButton";
 import IndexStrip from "../../components/IndexStrip";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
 import HomeHub from "./HomeHub";
+import SectionTabs from "../../components/SectionTabs";
 
 // BreakoutPro - ProHomeTerminal.jsx
 // ONE shared Home for Tablet / Laptop / Desktop (the EquityHome* wrappers
@@ -53,6 +54,7 @@ function Terminal(props){
 
   return (
     <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:"6px 10px 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
+      {props.user ? <div style={{marginBottom:8}}><SectionTabs tab="home" setTab={setTab} flush={!tablet}/></div> : null}
       <div style={{display:"flex",gap:8,marginBottom:6,alignItems:"stretch",minWidth:0}}>
         <IndexStrip mm={mm} slim={true} setTab={setTab}/>
         {tablet ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot compact={true} fontSize={11}/><LangSwitch/>{!props.user && props.onLogin ? <AuthButton height={28} fontSize={11} onClick={props.onLogin}/> : null}</div> : null}

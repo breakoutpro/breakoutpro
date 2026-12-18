@@ -89,7 +89,7 @@ function MobileHome(props){
       <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:10}}>
         {!guest ? <TickerBar mm={mm} setTab={setTab}/> : null}
         {!guest ? <MarketNewsTicker compact={true} radius={8} mb={0}/> : null}
-        <HomeHub variant="mobile" mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
+        <HomeHub variant="mobile" mm={mm} setTab={setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useLang } from "../../i18n/translations";
 import { hubText } from "./homeHubLang";
 import { radarRows } from "./homeHubModel";
+import { homeMovers } from "./homePulseModel";
 import { signedNum } from "./homeCleanModel";
 import { HubCard, num, NUMF, flatYellow } from "./HomeUi";
 
@@ -13,7 +14,12 @@ import { HubCard, num, NUMF, flatYellow } from "./HomeUi";
 // 1-tap "360" button. Filter results only (data, not a call), no full price table.
 // DATA: scan.rows + scan.levels from the shared /api/scanner-data store
 // (see homeHubModel.radarRows). Nothing found -> an honest empty line.
-// props: scan, onStock(sym), setTab, max (default 5), compact (phone)
+// Dec 18: with props.fill the list is topped up to max with the biggest
+// NIFTY 50 movers (Top Gainer / Top Loser tags), the whole row opens the
+// stock (Home passes Scalper Mode), and props.title / props.openLabel set
+// the card title and the row button text.
+// props: scan, onStock(sym), setTab, max (default 5), compact (phone),
+//        fill, title, openLabel
 // Rules: no backtick, no triple-equals, ASCII only.
 
 function Reason(p){
@@ -26,7 +32,7 @@ export default function HomeBreakoutRadar(props){
   var scan = props.scan || { state:"loading" };
   var onStock = props.onStock || function(){};
   var go = props.setTab || function(){};
-  var rows = radarRows(scan, props.max || 5);
+  var rows = props.fill ? homeMovers(scan, props.max || 5) : radarRows(scan, props.max || 5);
   // Every width: symbol, LTP, CHG% and the 360 button on the first line,
   // the filter tags on their own line under them. The 360 button has its own
   // auto-width column, so it never sits on the tag text, and a long symbol
@@ -38,6 +44,8 @@ export default function HomeBreakoutRadar(props){
     if(r.k == "res") return { t:tx.res, col:c.up };
     if(r.k == "sup") return { t:tx.sup, col:c.down };
     if(r.k == "vol") return { t:num(r.v, 1) + "x " + tx.vol, col:c.warn };
+    if(r.k == "gainer") return { t:"Top Gainer", col:c.up };
+    if(r.k == "loser") return { t:"Top Loser", col:c.down };
     return { t:tx.cpr, col:flatYellow(c) };
   }
 
@@ -61,12 +69,12 @@ export default function HomeBreakoutRadar(props){
           </span>
         );
         return (
-          <div role="row" key={r.sym} style={{display:"grid",gridTemplateColumns:GRID,gap:8,alignItems:"center",rowGap:4,padding:compact ? "6px 6px" : "5px 6px",borderBottom:"1px solid "+c.border,borderLeft:"2px solid "+(r.dir == "down" ? c.down : c.up),minWidth:0}}>
+          <div role="row" key={r.sym} onClick={props.fill ? function(){ onStock(r.sym); } : undefined} style={{cursor:props.fill ? "pointer" : "default",display:"grid",gridTemplateColumns:GRID,gap:8,alignItems:"center",rowGap:4,padding:compact ? "6px 6px" : "5px 6px",borderBottom:"1px solid "+c.border,borderLeft:"2px solid "+(r.dir == "down" ? c.down : c.up),minWidth:0}}>
             <span style={{fontSize:12,fontWeight:800,color:c.text1,whiteSpace:"normal",overflowWrap:"anywhere",wordBreak:"break-word",lineHeight:1.25,minWidth:0,...NUMF}}>{r.sym}</span>
             <span style={{fontSize:12,color:c.text1,textAlign:"right",whiteSpace:"nowrap",...NUMF}}>{num(r.ltp, 2)}</span>
             <span style={{fontSize:12,fontWeight:700,color:col,textAlign:"right",whiteSpace:"nowrap",...NUMF}}>{p ? p + "%" : "--"}</span>
-            <button type="button" onClick={function(){ onStock(r.sym); }} title={tx.analyze}
-              style={{justifySelf:"end",marginLeft:4,background:"none",border:"1px solid "+c.blue,borderRadius:3,color:c.blue,fontSize:11,fontWeight:800,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>360&#176;</button>
+            <button type="button" onClick={function(e){ e.stopPropagation(); onStock(r.sym); }} title={props.openLabel || tx.analyze}
+              style={{justifySelf:"end",marginLeft:4,background:"none",border:"1px solid "+c.blue,borderRadius:3,color:c.blue,fontSize:11,fontWeight:800,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{props.openLabel || "360\u00b0"}</button>
             {tags}
           </div>
         );
@@ -75,7 +83,7 @@ export default function HomeBreakoutRadar(props){
   );
 
   return (
-    <HubCard testid="home-breakout-radar" code="RDR" title={tx.radarTitle} sub={tx.radarSub} accent={c.up} right={right}>
+    <HubCard testid="home-breakout-radar" code="RDR" title={props.title || tx.radarTitle} sub={props.title ? null : tx.radarSub} accent={c.up} right={right}>
       {body}
       <div style={{fontSize:11,color:c.text3,marginTop:"auto"}}>{tx.radarNote}</div>
     </HubCard>

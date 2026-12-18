@@ -84,14 +84,27 @@ test("Home: strip + news after login, a feature grid, no price tables (Dec 18)",
     assert.ok(s.indexOf("SEBI-registered") < 0, f + " repeats the disclaimer");
   });
   var hub = read("src/screens/home/HomeHub.jsx");
-  assert.ok(hub.indexOf("<HomeFeatureGrid") >= 0, "HomeHub shows the feature grid");
-  ["<HomeIntelHeader", "<HomeBreakoutRadar", "<HomeOptionsPulse", "<HomeVoiceCopilot", "<HomeQuickTiles", "<HomeTraderDesk"].forEach(function(n){
-    assert.ok(hub.indexOf(n) < 0, "Home shows features only, not " + n);
+  // Dec 18 (his ask): 4 core tools, then live movers | AI Market Pulse, then
+  // the admin-only Daily Market Banner bar.
+  ["<HomeFeatureGrid", "<HomeBreakoutRadar", "<HomeMarketPulse", "props.isAdmin ? <div data-testid=\"home-admin-banner\"><HomeDailyBanner"].forEach(function(n){
+    assert.ok(hub.indexOf(n) >= 0, "HomeHub needs " + n);
+  });
+  assert.ok(hub.indexOf("<HomeFeatureGrid") < hub.indexOf("<HomeBreakoutRadar") && hub.indexOf("<HomeMarketPulse") < hub.indexOf("<HomeDailyBanner"), "tools, then live view, then banner");
+  ["<HomeIntelHeader", "<HomeOptionsPulse", "<HomeVoiceCopilot", "<HomeQuickTiles", "<HomeTraderDesk"].forEach(function(n){
+    assert.ok(hub.indexOf(n) < 0, "Home stays clean, no " + n);
   });
   var grid = read("src/screens/home/HomeFeatureGrid.jsx");
-  assert.ok(grid.indexOf("cols = mobile ? 3 : (tablet ? 4 : 6)") >= 0, "6 across on laptop so it fits at 100% zoom");
+  assert.equal((grid.match(/\{ id:"/g) || []).length, 4, "exactly 4 core tools");
+  assert.ok(grid.indexOf("repeat(4, minmax(0, 1fr))") >= 0, "one row of 4 on laptop");
   assert.ok(!/Chartink|Sensibull|Opstra|StockEdge|Moneycontrol|TradingView|Varsity|Zerodha/.test(grid), "tiles show Breakout Pro's own names only");
-  ["\"scan\"", "\"scalper\"", "\"smartwatch\"", "\"chart\"", "\"academy\"", "onOptions"].forEach(function(r){ assert.ok(grid.indexOf(r) >= 0, "tile route " + r); });
+  ["\"scan\"", "\"scalper\"", "\"smartwatch\"", "\"optionsintelpro\"", "onOptions"].forEach(function(r){ assert.ok(grid.indexOf(r) >= 0, "tile route " + r); });
+  assert.ok(grid.indexOf("\"chart\"") < 0, "no separate Charts card: charts are inside Scalper Mode");
+  var more = read("src/App.jsx");
+  ["{label:\"Paper Trading\",id:\"paper\"}", "{label:\"Trading Journal\",id:\"journal\"}", "{label:\"Heatmap\",id:\"marketheatmap\"}", "{label:\"Economic Calendar\",id:\"econcalendar\"}", "{label:\"Tools Hub\",id:\"tools\"}", "{label:\"Learn\",id:\"academy\"}"].forEach(function(m){
+    assert.ok(more.indexOf(m) >= 0, "secondary tool in the More menu: " + m);
+  });
+  var pulse = read("src/screens/home/HomeMarketPulse.jsx") + read("src/screens/home/homePulseModel.js");
+  assert.ok(!/Bullish|Bearish|\bbuy\b|\bsell\b|signal|prediction/i.test(pulse.replace(/no Bullish \/ Bearish|no buy \/ sell|Bullish \/ Bearish/g, "")), "AI Market Pulse keeps data-only wording");
   var app0 = read("src/App.jsx");
   (grid.match(/tab:"([a-z]+)"/g) || []).forEach(function(m){ var id = m.slice(5, -1); if(id != "options") assert.ok(app0.indexOf("tab==\"" + id + "\"") >= 0, id + " renders a screen"); });
   assert.ok(read("src/App.jsx").indexOf("smartwatch:\"Login to use the Smart Watchlist Bot\"") >= 0);

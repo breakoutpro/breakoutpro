@@ -34,7 +34,7 @@ export default function MarketsScreen(props) {
   var T1=TH.text1,T2=TH.text2,T3=TH.text3;
   var [search,setSearch]=useState("");
   var [sort,setSort]=useState("pct");
-  var [activeTab,setActiveTab]=useState("stocks");
+  var [activeTab,setActiveTab]=useState(props.initialTab||"stocks"); // "indices" when opened from the Indices top tab
   var [selSector,setSelSector]=useState(null);
   var [selIdx,setSelIdx]=useState(null);
   var [deepIdx,setDeepIdx]=useState(props.openIndex||null); // set when a Home index card opened this screen

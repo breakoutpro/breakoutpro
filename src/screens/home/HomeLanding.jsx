@@ -1,22 +1,28 @@
 import { useTheme } from "../../theme/ThemeProvider";
 import { useLang } from "../../i18n/translations";
-import { landingText } from "./homeLandingLang";
+import { landingText, accentParts } from "./homeLandingLang";
 import { breadthBadge } from "./homeHubModel";
 import { signedNum } from "./homeCleanModel";
 import HomeDailyBanner from "./HomeDailyBanner";
 import { num, NUMF } from "./HomeUi";
+import { FeatureGlyph } from "../../brand/FeatureIcons";
+import { LandingNoise, LandingFeatures, LandingNeeds, LandingWhy, LandingStart } from "./HomeLandingSections";
 
 // BreakoutPro - home/HomeLanding.jsx
-// Pre-login Home (Dec 17 2026). Before a user logs in, Home is a clean,
-// high-trust landing page instead of the dense pro workspace:
-//   1 bold hero: what Breakout Pro does for Indian scalpers and traders,
-//     with one "Login / Get Started Free" button
+// Pre-login Home. Dec 18: rebuilt to the Breakout Pro concept look (dark
+// navy, blue accent, bold uppercase headings):
+//   1 hero: "All-in-one trading platform for serious traders", the brand
+//     tagline, 4 icon pills, one "Login / Get Started Free" button and the
+//     Pro tools as locked chips (each opens login)
 //   2 one small Market snapshot panel: NIFTY 50 breadth bar + top 3 movers,
 //     with the Daily Market Banner bar (download / share) under it
-// The index ticker and the breaking news ticker sit above it (layout files),
-// and the app header / bottom bar give the navigation tabs. The full pro
-// workspace (Breakout Radar, Options Pulse, Voice Co-Pilot, Trader Desk,
-// Quick Access keys) shows only after login (HomeHub).
+//   3 "No tips. No noise. Just powerful data & tools." bar
+//   4 "Powerful features for traders" list (real features only) beside
+//     "Why traders choose Breakout Pro?" and the "Free to start" button
+//   5 "Everything a trader needs" icon row
+// Sections 3 to 5 live in HomeLandingSections.jsx. The index ticker and the
+// breaking news ticker sit above it (layout files). The full pro workspace
+// shows only after login (HomeHub).
 // DATA: the shared live scanner store (breadth + movers). Missing data ->
 // "Data unavailable", nothing invented.
 // props: scan, onLogin, onStock(sym), variant ("mobile" | "tablet" | ...)
@@ -52,7 +58,7 @@ export default function HomeLanding(props){
 
   var cta = (
     <button type="button" data-testid="landing-cta" onClick={function(){ if(props.onLogin) props.onLogin(); }}
-      style={{background:c.blue,color:"#FFFFFF",border:"none",borderRadius:8,padding:mobile ? "13px 18px" : "13px 26px",fontSize:15,fontWeight:800,cursor:"pointer",fontFamily:"inherit",width:mobile ? "100%" : "auto",boxShadow:"0 1px 2px rgba(15,23,42,0.12)"}}>
+      style={{background:"linear-gradient(180deg, #3B8BFF 0%, #1D5BFF 100%)",color:"#FFFFFF",border:"none",borderRadius:10,padding:mobile ? "13px 18px" : "14px 28px",fontSize:15,fontWeight:900,letterSpacing:0.3,cursor:"pointer",fontFamily:"inherit",width:mobile ? "100%" : "auto",boxShadow:"0 6px 18px rgba(29,91,255,0.35)"}}>
       {tx.cta}
     </button>
   );
@@ -87,7 +93,7 @@ export default function HomeLanding(props){
   }) : <div style={{fontSize:12,color:c.text3,padding:"8px 0",borderTop:"1px solid "+c.border}}>{scan.state == "ok" ? tx.noMovers : na}</div>;
 
   var snapshot = (
-    <div data-testid="landing-snapshot" style={{background:c.card,border:"1px solid "+c.border,borderRadius:10,padding:mobile ? "12px 14px" : "14px 18px",display:"flex",flexDirection:"column",gap:12,minWidth:0}}>
+    <div data-testid="landing-snapshot" style={{background:c.card,border:"1px solid "+c.border,borderRadius:12,padding:mobile ? "12px 14px" : "14px 18px",display:"flex",flexDirection:"column",gap:12,minWidth:0}}>
       <div style={{fontSize:11,fontWeight:800,letterSpacing:0.8,textTransform:"uppercase",color:c.text3}}>{tx.snapTitle}</div>
       {breadth}
       <div>
@@ -98,31 +104,67 @@ export default function HomeLanding(props){
     </div>
   );
 
-  return (
-    <div data-testid="home-landing" style={{display:"grid",gridTemplateColumns:mobile || props.variant == "tablet" ? "minmax(0, 1fr)" : "minmax(0, 1.35fr) minmax(320px, 1fr)",gap:mobile ? 18 : 40,alignItems:"center",padding:mobile ? "14px 2px 6px" : "40px 24px 24px",maxWidth:1200,width:"100%",margin:"0 auto",boxSizing:"border-box"}}>
-      <div style={{display:"flex",flexDirection:"column",gap:mobile ? 12 : 16,minWidth:0}}>
-        <div style={{fontSize:12,fontWeight:800,letterSpacing:1,textTransform:"uppercase",color:c.blue}}>{tx.eyebrow}</div>
-        <h1 style={{margin:0,fontSize:mobile ? 28 : 44,lineHeight:1.12,fontWeight:900,letterSpacing:-0.5,color:c.text1}}>{tx.title}</h1>
-        <p style={{margin:0,fontSize:mobile ? 15 : 17,lineHeight:1.55,color:c.text2,maxWidth:600}}>{tx.sub}</p>
-        <div style={{marginTop:4}}>{cta}</div>
-        <div data-testid="landing-features" style={{display:"flex",flexDirection:"column",gap:8,maxWidth:600}}>
-          <span style={{fontSize:11,fontWeight:800,letterSpacing:0.8,textTransform:"uppercase",color:c.text3}}>{tx.unlockT}</span>
-          <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
-            {LOCKED_FEATURES.map(function(f){
-              return (
-                <button key={f} type="button" data-testid="landing-feature" aria-label={f + ", " + tx.unlockT} onClick={function(){ if(props.onLogin) props.onLogin(); }}
-                  style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 10px",borderRadius:999,border:"1px solid "+c.border,background:c.card,color:c.text2,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
-                  <LockIcon color={c.text3}/>{f}
-                </button>
-              );
-            })}
-          </div>
+  var pills = [
+    { id:"realtime", t:tx.p1 }, { id:"advanced", t:tx.p2 }, { id:"analytics", t:tx.p3 }, { id:"learn", t:tx.p4 }
+  ];
+  var hero = (
+    <div style={{display:"flex",flexDirection:"column",gap:mobile ? 12 : 16,minWidth:0}}>
+      <div style={{fontSize:mobile ? 11 : 12,fontWeight:800,letterSpacing:1.2,textTransform:"uppercase",color:c.text2}}>{tx.eyebrow}</div>
+      <h1 aria-label={tx.title} style={{margin:0,fontWeight:900,textTransform:"uppercase",letterSpacing:-0.3,lineHeight:1.05,color:c.text1}}>
+        <span style={{display:"block",fontSize:mobile ? 22 : 34}}>{tx.t1}</span>
+        <span style={{display:"block",fontSize:mobile ? 32 : 54,marginTop:4}}>
+          {accentParts(tx.t2).map(function(p, i){ return <span key={i} style={p.hl ? {color:c.blue} : null}>{p.t}</span>; })}
+        </span>
+      </h1>
+      <div data-testid="landing-pills" style={{display:"grid",gridTemplateColumns:mobile ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))",gap:mobile ? 8 : 10,maxWidth:640}}>
+        {pills.map(function(p){
+          return (
+            <span key={p.id} style={{display:"flex",alignItems:"center",gap:8,minWidth:0}}>
+              <FeatureGlyph id={p.id} size={mobile ? 24 : 28} color={c.text1}/>
+              <span style={{fontSize:mobile ? 11.5 : 12,fontWeight:800,letterSpacing:0.4,textTransform:"uppercase",color:c.text1,lineHeight:1.2}}>{p.t}</span>
+            </span>
+          );
+        })}
+      </div>
+      <p style={{margin:0,fontSize:mobile ? 14 : 16,lineHeight:1.55,color:c.text2,maxWidth:620}}>{tx.sub}</p>
+      <div style={{marginTop:2}}>{cta}</div>
+      <div data-testid="landing-features" style={{display:"flex",flexDirection:"column",gap:8,maxWidth:640}}>
+        <span style={{fontSize:11,fontWeight:800,letterSpacing:0.8,textTransform:"uppercase",color:c.text3}}>{tx.unlockT}</span>
+        <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+          {LOCKED_FEATURES.map(function(f){
+            return (
+              <button key={f} type="button" data-testid="landing-feature" aria-label={f + ", " + tx.unlockT} onClick={function(){ if(props.onLogin) props.onLogin(); }}
+                style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 10px",borderRadius:999,border:"1px solid "+c.border,background:c.card,color:c.text2,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
+                <LockIcon color={c.text3}/>{f}
+              </button>
+            );
+          })}
         </div>
       </div>
-      <div style={{display:"flex",flexDirection:"column",gap:10,minWidth:0}}>
-        {snapshot}
-        <HomeDailyBanner compact={mobile}/>
+    </div>
+  );
+
+  var onLogin = function(){ if(props.onLogin) props.onLogin(); };
+  var wide = !mobile && props.variant != "tablet";
+  var gap = mobile ? 14 : 20;
+  return (
+    <div data-testid="home-landing" style={{display:"flex",flexDirection:"column",gap:gap,padding:mobile ? "14px 2px 8px" : "32px 24px 24px",maxWidth:1200,width:"100%",margin:"0 auto",boxSizing:"border-box"}}>
+      <div style={{display:"grid",gridTemplateColumns:wide ? "minmax(0, 1.35fr) minmax(320px, 1fr)" : "minmax(0, 1fr)",gap:mobile ? 16 : 40,alignItems:"center"}}>
+        {hero}
+        <div style={{display:"flex",flexDirection:"column",gap:10,minWidth:0}}>
+          {snapshot}
+          <HomeDailyBanner compact={mobile}/>
+        </div>
       </div>
+      <LandingNoise tx={tx} mobile={mobile}/>
+      <div style={{display:"grid",gridTemplateColumns:wide ? "minmax(0, 1.5fr) minmax(300px, 1fr)" : "minmax(0, 1fr)",gap:gap,alignItems:"start"}}>
+        <LandingFeatures tx={tx} mobile={mobile} onLogin={onLogin}/>
+        <div style={{display:"flex",flexDirection:"column",gap:gap,minWidth:0}}>
+          <LandingWhy tx={tx} mobile={mobile}/>
+          <LandingStart tx={tx} mobile={mobile} onLogin={onLogin}/>
+        </div>
+      </div>
+      <LandingNeeds tx={tx} mobile={mobile} onLogin={onLogin}/>
     </div>
   );
 }

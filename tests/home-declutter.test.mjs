@@ -37,12 +37,13 @@ test("top movers: five biggest absolute moves", function(){
   assert.deepEqual(topMovers(m, 5).map(function(r){ return r.sym; }), ["G", "B", "C", "A", "F"]);
 });
 
-test("theme palettes: crisp light and pitch dark", function(){
+test("theme palettes: crisp light and concept dark navy", function(){
   // Dec 17 2026: white #FFFFFF page with light grey #F8FAFC cards.
+  // Dec 18 2026: dark is the concept's dark navy.
   assert.equal(THEMES.light.bg.toLowerCase(), "#ffffff");
   assert.equal(THEMES.light.card.toLowerCase(), "#f8fafc");
-  assert.equal(THEMES.dark.bg.toLowerCase(), "#090d16");
-  assert.equal(THEMES.dark.card.toLowerCase(), "#111827");
+  assert.equal(THEMES.dark.bg.toLowerCase(), "#060b18");
+  assert.equal(THEMES.dark.card.toLowerCase(), "#0d1628");
   assert.equal(THEMES.light.scheme, "light");
   assert.equal(THEMES.dark.scheme, "dark");
 });
@@ -57,14 +58,18 @@ test("no screen is forced dark and global CSS follows the theme", function(){
   assert.ok(read("src/theme/ThemeProvider.jsx").indexOf("resolveTheme(\"dark\")") < 0);
 });
 
-test("one Scalper button: navigation only, none on Home or the mobile top bar", function(){
+test("one Scalper entry: navigation only, none on Home or the mobile top bar", function(){
   ["src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx", "src/components/TopBar.jsx"].forEach(function(f){
     var s = read(f);
     assert.ok(!/Launch Scalper|Scalper &#9889;|HomeModePills|onScalp\(/.test(s), f);
   });
-  assert.ok(read("src/components/TabBar.jsx").indexOf("Scalper &#9889;") >= 0);
+  // Dec 18 2026 concept: bottom nav is Home / Markets / Scanner / Options /
+  // Portfolio; Scalper Mode lives in the side menu and the More menu.
+  var bar = read("src/components/TabBar.jsx");
+  ["\"Home\"", "\"Markets\"", "\"Scanner\"", "\"Options\"", "\"Portfolio\""].forEach(function(l){ assert.ok(bar.indexOf(l) >= 0, "bottom nav " + l); });
+  assert.ok(bar.indexOf("Scalper &#9889;") < 0);
   var app = read("src/App.jsx");
-  assert.ok(app.indexOf("{label:\"Scalper\",id:\"scalper\",match:[\"scalper\"]}") >= 0, "Scalper is a plain nav tab");
+  assert.ok(app.indexOf("Scalper Mode") >= 0, "Scalper Mode is still one tap away in the menus");
   assert.ok(app.indexOf("background:BLUE,border:\"1px solid \"+BLUE,boxShadow") < 0, "no oversized Scalper pill");
 });
 

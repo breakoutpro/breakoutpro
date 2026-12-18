@@ -9,11 +9,14 @@ import LangSwitch from "../../components/LangSwitch";
 import AuthButton from "../../components/AuthButton";
 import { useResponsive } from "../../hooks/useResponsive";
 import HomeHub from "./HomeHub";
+import SectionTabs from "../../components/SectionTabs";
 
 // BreakoutPro - EquityHomeMobile.jsx
 // Mobile Home (360-430px), Market Intelligence Home (Dec 2026 redesign):
-// compact header (BreakoutPro logo on the left; theme, language and Login on
-// the right before login; search, alerts, theme and language after login),
+// compact header (menu button and the blue B Breakout Pro logo on the left;
+// theme, language and Login on the right before login; search, alerts,
+// theme and language after login), then after login the concept top tabs
+// (Overview / Indices / FII/DII / Options / News),
 // then the ticker sub-bar (market status pill + slim one-line index ticker (NIFTY 50, BANK NIFTY, SENSEX, INDIA VIX, GIFT NIFTY, CRUDE
 // OIL), the clickable breaking news line, then the shared HomeHub body
 // stacked: Intelligence Search Header + 4 mood badges, Live Breakout Radar,
@@ -58,8 +61,11 @@ function MobileHome(props){
 
       {/* HEADER */}
       <div style={{background:BG,borderBottom:"1px solid "+BD,padding:"8px 10px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:6,boxSizing:"border-box"}}>
-        <div style={{display:"flex",alignItems:"center",gap:8,minWidth:0,flex:"1 1 auto",overflow:"hidden"}}>
-          <BrandLogo size={narrow ? 24 : 26} fontSize={narrow ? 16 : 17}/>
+        <div style={{display:"flex",alignItems:"center",gap:4,minWidth:0,flex:"1 1 auto",overflow:"hidden"}}>
+          {props.onMenu ? <button onClick={props.onMenu} aria-label="Menu" style={{...iconBtn,width:32,flexShrink:0}}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2.2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button> : null}
+          <BrandLogo size={narrow ? 24 : 26} fontSize={narrow ? 14 : 16}/>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:2,flexShrink:0}}>
           {!guest ? <button onClick={function(){setTab("search");}} aria-label="Search" style={iconBtn}>
@@ -80,6 +86,8 @@ function MobileHome(props){
           {guest ? <span style={{marginLeft:4,display:"flex"}}><AuthButton short={narrow} height={28} fontSize={11} onClick={props.onLogin}/></span> : null}
         </div>
       </div>
+
+      {!guest ? <SectionTabs tab="home" setTab={setTab}/> : null}
 
       {/* INDEX STRIP + NEWS + MARKET INTELLIGENCE */}
       <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:10}}>

@@ -34,12 +34,15 @@ export default function TopBar(props){
               <line x1="3" y1="18" x2="21" y2="18"/>
             </svg>
           </button>
-          <BrandLogo size={narrow ? 22 : 26} fontSize={narrow ? 16 : 19} onClick={function(){setTab("home");}}/>
+          <BrandLogo size={narrow ? 22 : 26} fontSize={narrow ? 14 : 17} onClick={function(){setTab("home");}}/>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:narrow ? 6 : 10,flexShrink:0,position:"relative"}}>
           {/* Scalper lives only in the bottom navigation bar (one button app-wide). */}
           <button onClick={function(){theme.setTheme(isDark?"light":"dark");}} aria-label="Toggle theme" style={{background:"none",border:"1px solid "+BD,borderRadius:6,width:26,height:26,padding:0,cursor:"pointer",color:T1,fontSize:13}}>{isDark?"\u2600":"\u263E"}</button>
           <LangSwitch height={26} fontSize={11}/>
+          {!guest ? <button onClick={function(){setTab("search");}} aria-label="Search" style={{background:"none",border:"none",padding:4,cursor:"pointer"}}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button> : null}
           <button onClick={function(){setTab("alerts");}} style={{background:"none",border:"none",padding:4,cursor:"pointer",position:"relative"}}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2" strokeLinecap="round">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>

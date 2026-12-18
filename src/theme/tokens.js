@@ -3,28 +3,30 @@
 // Supports exactly two official themes: Dark and Light (plus System, which resolves
 // to one of the two based on OS preference). Rules: no backtick, no triple-equals, ASCII.
 
-// ---- DARK THEME (secondary: header toggle / Settings) ----
+// ---- DARK NAVY THEME (DEFAULT since Dec 18 2026, Breakout Pro concept) ----
+// Deep navy page, navy cards, blue accent. Light stays one tap away (sun /
+// moon toggle in the header, and Settings > Theme).
 var DARK = {
   scheme:"dark",
   // backgrounds
-  bg:"#090d16", bgAlt:"#0d1220",
-  card:"#111827", card2:"#0d1420",
+  bg:"#060B18", bgAlt:"#0A1122",
+  card:"#0D1628", card2:"#0A1222",
   // borders
-  border:"#1e293b", border2:"#162033",
+  border:"#1C2A47", border2:"#152038",
   // text
-  text1:"#FFFFFF", text2:"#A0A7B4", text3:"#5B6472",
+  text1:"#FFFFFF", text2:"#A9B4C8", text3:"#7884A0",
   // semantic (market data only)
-  up:"#00e676", down:"#ff5252",
+  up:"#22C55E", down:"#FF5A5F",
   // accents
-  blue:"#3B82F6", blueSoft:"rgba(59,130,246,0.12)",
-  gold:"#D4AF37", warn:"#F97316",
+  blue:"#3B82F6", blueSoft:"rgba(59,130,246,0.14)",
+  gold:"#FACC15", warn:"#F97316",
   // brand
-  brand:"#00C853", brandDark:"#00A040",
+  brand:"#2F7BFF", brandDark:"#1D5BFF",
   // overlay
-  overlay:"rgba(0,0,0,0.7)"
+  overlay:"rgba(2,6,16,0.75)"
 };
 
-// ---- LIGHT THEME (DEFAULT since Dec 17 2026) ----
+// ---- LIGHT THEME (default Dec 17 - Dec 18 2026, now the second theme) ----
 // Institutional daytime look: pure white #FFFFFF page, light grey #F8FAFC
 // cards, dark slate #0F172A text, subtle slate borders. Dark stays one tap
 // away (sun / moon toggle in the header, and Settings > Theme).
@@ -82,20 +84,20 @@ export function deviceFor(w){
 // Reuses the existing "bp_theme" key already present in this file - no
 // new/duplicate localStorage key introduced.
 export function loadThemeMode(){
-  // Light is the default on open. Only a theme the user picked themselves
-  // (saved by setTheme) overrides it.
-  try{ return localStorage.getItem("bp_theme")||"light"; }catch(e){ return "light"; }
+  // Dark navy is the default on open (Dec 18 concept). Only a theme the user
+  // picked themselves (saved by setTheme) overrides it.
+  try{ return localStorage.getItem("bp_theme")||"dark"; }catch(e){ return "dark"; }
 }
 export function saveThemeMode(m){ try{ localStorage.setItem("bp_theme",m); }catch(e){} }
 export function systemPrefersDark(){
   try{ return window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches; }catch(e){ return false; }
 }
 // Resolve a mode (dark/light/system) to an actual palette. Any legacy saved
-// preference (e.g. a previously-selected "amoled") safely falls back to LIGHT.
+// preference (e.g. a previously-selected "amoled") safely falls back to DARK.
 export function resolveTheme(mode){
   var m=mode||loadThemeMode();
   if(m=="system") m=systemPrefersDark()?"dark":"light";
-  return THEMES[m] || LIGHT;
+  return THEMES[m] || DARK;
 }
 
 
@@ -107,7 +109,7 @@ export function applyThemeToDocument(mode){
   try{
     var m = mode || loadThemeMode();
     if(m=="system") m = systemPrefersDark() ? "dark" : "light";
-    var pal = THEMES[m] || LIGHT;
+    var pal = THEMES[m] || DARK;
     var root = document.documentElement;
     root.setAttribute("data-theme", m);
     root.style.colorScheme = m;

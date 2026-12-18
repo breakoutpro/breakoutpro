@@ -1,39 +1,39 @@
 import { useTheme } from "../theme/ThemeProvider";
 
 // BreakoutPro - TabBar.jsx (mobile bottom navigation)
-// Exactly 5 tabs: Home | Scalper | Scanner | Options | More.
-// Scalper is the highlighted centre-action tab (opens ScalperMode, tab id
-// "scalper"). Props contract is unchanged: { tab, setTab }.
-// "match" lists the other tab ids that should keep a tab highlighted, so
-// e.g. the OI Chain page still highlights "Options" and Learn/Academy/
-// Settings/Referral still highlight "More".
+// Dec 18 concept: exactly 5 tabs: Home | Markets | Scanner | Options |
+// Portfolio. Scalper, Learn, Academy, Settings and the rest of the tools sit
+// in the side menu (the menu button at the top left). Props contract is
+// unchanged: { tab, setTab }.
+// "match" lists the other tab ids that keep a tab highlighted, so e.g. the
+// OI Chain page still highlights "Options".
 // Rules: no backtick, no triple-equals, ASCII only, theme via useTheme().
 
 var TABS = [
   {id:"home",    label:"Home",    match:["home"]},
-  {id:"scalper", label:"Scalper", match:["scalper"], action:true},
-  {id:"scan",    label:"Scanner", match:["scan","scanner","breakoutscan"]},
-  {id:"optionsintelpro", label:"Options", match:["optionsintelpro","oi"]},
-  {id:"more",    label:"More",    match:["more","learn","academy","settings","referral","profile","sub"]}
+  {id:"markets", label:"Markets", match:["markets","indices","heatmap","sector","rotation","globalmarketspro","global"]},
+  {id:"scan",    label:"Scanner", match:["scan","scanner","breakoutscan","signals"]},
+  {id:"optionsintelpro", label:"Options", match:["optionsintelpro","oi","optsellhub"]},
+  {id:"portfolio", label:"Portfolio", match:["portfolio","journal","paper","watchlist","prodesk"]}
 ];
 
 function Icon(p){
   var c = p.color;
-  var common = {width:20,height:20,viewBox:"0 0 24 24",fill:"none",stroke:c,strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round"};
+  var common = {width:21,height:21,viewBox:"0 0 24 24",fill:"none",stroke:c,strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round"};
   if(p.id=="home") return (
-    <svg {...common}><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+    <svg {...common} fill={p.active ? c : "none"}><path d="M3 11l9-8 9 8"/><path d="M5 10v11h5v-6h4v6h5V10" fill={p.active ? c : "none"}/></svg>
   );
-  if(p.id=="scalper") return (
-    <svg {...common} fill={c} stroke={c}><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+  if(p.id=="markets") return (
+    <svg {...common}><rect x="3.5" y="12" width="3.5" height="8" rx="1.2"/><rect x="10.25" y="5" width="3.5" height="15" rx="1.2"/><rect x="17" y="9" width="3.5" height="11" rx="1.2"/></svg>
   );
   if(p.id=="scan") return (
-    <svg {...common}><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/><path d="M8 12l2-2 2 1.5 2-3"/></svg>
+    <svg {...common}><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/></svg>
   );
   if(p.id=="optionsintelpro") return (
-    <svg {...common}><rect x="4" y="12" width="3.5" height="8"/><rect x="10.25" y="6" width="3.5" height="14"/><rect x="16.5" y="9" width="3.5" height="11"/></svg>
+    <svg {...common}><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/><circle cx="12" cy="11.5" r="3"/></svg>
   );
   return (
-    <svg {...common}><circle cx="5" cy="12" r="1.4" fill={c}/><circle cx="12" cy="12" r="1.4" fill={c}/><circle cx="19" cy="12" r="1.4" fill={c}/></svg>
+    <svg {...common}><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M3 12.5h18"/></svg>
   );
 }
 
@@ -45,25 +45,14 @@ export default function TabBar(props){
   var setTab = props.setTab || function(){};
 
   return (
-    <div style={{position:"fixed",bottom:0,left:0,right:0,background:BG,borderTop:"1px solid "+BD,display:"flex",alignItems:"stretch",zIndex:100,paddingBottom:"env(safe-area-inset-bottom)",boxSizing:"border-box"}}>
+    <div data-testid="bottom-nav" style={{position:"fixed",bottom:0,left:0,right:0,background:BG,borderTop:"1px solid "+BD,display:"flex",alignItems:"stretch",zIndex:100,paddingBottom:"env(safe-area-inset-bottom)",boxSizing:"border-box",boxShadow:"0 -6px 18px rgba(0,0,0,0.18)"}}>
       {TABS.map(function(t){
         var act = t.match.indexOf(tab)>=0;
-        if(t.action){
-          return (
-            <button key={t.id} onClick={function(){setTab(t.id);}} aria-label="Scalper terminal" style={{flex:1,background:"none",border:"none",padding:"0 2px 6px",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"flex-end",gap:3,cursor:"pointer",fontFamily:"inherit",minWidth:0}}>
-              <span style={{width:44,height:34,marginTop:-12,borderRadius:12,background:BLUE,border:"2px solid "+BG,boxShadow:act?"0 0 0 2px "+BLUE:"none",display:"flex",alignItems:"center",justifyContent:"center"}}>
-                <Icon id={t.id} color="#FFFFFF"/>
-              </span>
-              <span style={{fontSize:11,fontWeight:800,color:BLUE,whiteSpace:"nowrap"}}>Scalper &#9889;</span>
-            </button>
-          );
-        }
         var col = act ? BLUE : T2;
         return (
-          <button key={t.id} onClick={function(){setTab(t.id);}} aria-label={t.label} style={{flex:1,background:"none",border:"none",padding:"8px 2px 6px",display:"flex",flexDirection:"column",alignItems:"center",gap:3,cursor:"pointer",fontFamily:"inherit",minWidth:0}}>
-            <Icon id={t.id} color={col}/>
-            <span style={{fontSize:11,fontWeight:act?800:500,color:act?BLUE:T2,whiteSpace:"nowrap"}}>{t.label}</span>
-            <span style={{width:16,height:2,borderRadius:2,background:act?BLUE:"transparent"}}></span>
+          <button key={t.id} onClick={function(){setTab(t.id);}} aria-label={t.label} aria-current={act ? "page" : undefined} style={{flex:1,background:"none",border:"none",padding:"9px 2px 7px",display:"flex",flexDirection:"column",alignItems:"center",gap:4,cursor:"pointer",fontFamily:"inherit",minWidth:0}}>
+            <Icon id={t.id} color={col} active={act}/>
+            <span style={{fontSize:11,fontWeight:act?800:500,color:col,whiteSpace:"nowrap"}}>{t.label}</span>
           </button>
         );
       })}

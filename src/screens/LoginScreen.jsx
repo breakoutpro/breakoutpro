@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { useResponsive } from "../hooks/useResponsive";
-import { BrandMark } from "../components/BrandLogo";
+import { BrandMark, BrandWordmark } from "../components/BrandLogo";
+import { BRAND } from "../brand/brandMark";
 
 // BreakoutPro - LoginScreen.jsx
 // Split-screen Login / Register modal. It opens over the app only when a
@@ -122,12 +123,13 @@ export default function LoginScreen(props){
       <div style={{ position:"relative" }}>
         <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:stacked ? 14 : 28 }}>
           <BrandMark size={stacked ? 40 : 56}/>
-          <span style={{ fontSize:stacked ? 22 : 28, fontWeight:900, letterSpacing:-0.6, lineHeight:1, whiteSpace:"nowrap" }}>
-            <span style={{ color:c.text1 }}>Breakout</span><span style={{ color:c.blue }}>Pro</span>
+          <span style={{ display:"flex", flexDirection:"column", gap:4 }}>
+            <BrandWordmark fontSize={stacked ? 20 : 26}/>
+            <span style={{ fontSize:stacked ? 11 : 13, color:c.text2, fontWeight:600 }}>{BRAND.tagline}</span>
           </span>
         </div>
         <h1 style={{ margin:0, fontSize:stacked ? 22 : 34, lineHeight:1.15, fontWeight:900, letterSpacing:-0.8, color:c.text1, maxWidth:420 }}>
-          Catch Every Breakout <span style={{ color:c.blue }}>Before the Crowd</span>
+          All-in-one trading platform <span style={{ color:c.blue }}>for serious traders</span>
         </h1>
         <div style={{ display:"flex", flexDirection:"column", gap:stacked ? 8 : 14, marginTop:stacked ? 14 : 30 }}>
           {features.map(function(f){

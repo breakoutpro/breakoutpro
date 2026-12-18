@@ -19,7 +19,7 @@
 // network for a newer shell. v2 fixed that at the strategy level, not just
 // by bumping the cache name once - see the fetch handler below.
 
-var SHELL_CACHE = "bp-shell-v3";
+var SHELL_CACHE = "bp-shell-v4"; // v4 (Dec 18): new blue B icons
 var SHELL_ASSETS = [
   "/",
   "/index.html",

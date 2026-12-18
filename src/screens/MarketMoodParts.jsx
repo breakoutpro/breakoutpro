@@ -2,6 +2,7 @@ import { getFreshnessMeta, formatIstTime } from "./MarketMoodData";
 import { t as tr } from "../i18n/translations";
 import { useTheme } from "../theme/ThemeProvider";
 import { useResponsive } from "../hooks/useResponsive";
+import { dataWord } from "../utils/dataWords";
 
 // BreakoutPro - MarketMoodParts.jsx
 // Reusable VISUAL sections only for the AI Market Mood open page.
@@ -116,7 +117,7 @@ export function Gauge(props){
         <span style={{fontSize:22,fontWeight:900,color:col}}>{scoreVal!=null?scoreVal:"--"}</span>
       </div>
       <div style={{flex:1,minWidth:0}}>
-        <div style={{fontSize:18,fontWeight:900,color:col}}>{label}</div>
+        <div style={{fontSize:18,fontWeight:900,color:col}}>{dataWord(label)}</div>
         <div style={{fontSize:12,color:MT.T2,marginTop:4}}>{mood ? ("Stage: " + mood.stage) : "Stage unavailable"}</div>
         <div style={{fontSize:12,color:MT.T3,marginTop:4}}>{mood ? ("Confidence: " + mood.confidence) : ""}</div>
       </div>

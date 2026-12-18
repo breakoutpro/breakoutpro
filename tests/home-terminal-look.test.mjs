@@ -35,7 +35,7 @@ test("command bar: IST clock, prompt search with / shortcut, 4 stat cells", func
 
 test("radar is dense rows with column heads; desk sits beside the 6 keys on laptop", function(){
   var r = read("src/screens/home/HomeBreakoutRadar.jsx");
-  ["SYMBOL", "LTP", "CHG%", "SIGNAL"].forEach(function(h){ assert.ok(r.indexOf(">" + h + "<") >= 0, h); });
+  ["SYMBOL", "LTP", "CHG%"].forEach(function(h){ assert.ok(r.indexOf(">" + h + "<") >= 0, h); });
   var hub = read("src/screens/home/HomeHub.jsx");
   assert.ok(hub.indexOf("data-testid=\"home-dock\"") >= 0);
   var q = read("src/screens/home/HomeQuickTiles.jsx");

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { useQuotes } from "../market/useQuotes";
 import { useScannerData } from "./home/hooks/useScannerData";
+import { dataWord } from "../utils/dataWords";
 
 // BreakoutPro - MarketAnalysis.jsx
 // Educational trend read-out. Every number on this page is real:
@@ -57,7 +58,7 @@ function AnalysisCard(props) {
           </div>
         </div>
         <div style={{textAlign:"right"}}>
-          {trend ? <div style={{fontSize:12,fontWeight:700,color:tColor}}>{trend}</div> : null}
+          {trend ? <div style={{fontSize:12,fontWeight:700,color:tColor}}>{dataWord(trend)}</div> : null}
           {trend ? <div style={{fontSize:11,color:T2}}>{sig.bull}/{sig.total} bullish checks</div> : null}
         </div>
         <span style={{color:T2,fontSize:12,marginLeft:8}}>{open?"v":">"}</span>

@@ -17,7 +17,7 @@ export var STATUS_INFO = {
   nearhigh:  { label:"Near high",  tone:"up2",  order:1, help:"Within 1% of its 15-session high" },
   range:     { label:"In range",   tone:"flat", order:2, help:"Inside its 15-session range" },
   nearlow:   { label:"Near low",   tone:"down2",order:3, help:"Within 1% of its 15-session low" },
-  breakdown: { label:"Breakdown",  tone:"down", order:4, help:"Closed below its 15-session low" }
+  breakdown: { label:"Below Support", tone:"down", order:4, help:"Closed below its 15-session low" }
 };
 
 // sort: "status" (breakouts first), "chg" (biggest gainers first), "name"

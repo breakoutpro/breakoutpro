@@ -48,9 +48,9 @@ test("detectSignals finds a doji on a quiet last bar", function(){
 });
 
 test("alert text and dedupe key read like a trader would say it", function(){
-  assert.equal(signalText("NIFTY", 5, { id:"doji", label:"Doji" }), "NIFTY 5-minute Doji formed");
-  assert.equal(signalText("BANKNIFTY", 10, { id:"bullish_engulfing", label:"Bullish Engulfing" }), "BANK NIFTY 10-minute Bullish Engulfing formed");
-  assert.equal(signalText("RELIANCE", 15, { id:"breakout_ready", label:"Breakout Ready" }), "RELIANCE 15-minute Breakout Ready");
+  assert.equal(signalText("NIFTY", 5, { id:"doji", label:"Doji" }), "NIFTY 5-minute Doji formed. Filter result, check the chart.");
+  assert.equal(signalText("BANKNIFTY", 10, { id:"bullish_engulfing", label:"Bullish Engulfing" }), "BANK NIFTY 10-minute Bullish Engulfing formed. Filter result, check the chart.");
+  assert.equal(signalText("RELIANCE", 15, { id:"breakout_ready", label:"Near Resistance Level" }), "RELIANCE 15-minute Near Resistance Level. Filter result, check the chart.");
   assert.equal(eventKey("NIFTY", 5, { id:"doji", t:123 }), "NIFTY|5|doji|123");
 });
 

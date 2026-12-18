@@ -3,13 +3,14 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useLang } from "../../i18n/translations";
 import { useOptionChainSnapshot } from "../../hooks/useOptionChainSnapshot";
 import { hubText } from "./homeHubLang";
-import { optionsBias, wallPosition } from "./homeHubModel";
-import { HubCard, num, NUMF, flatYellow } from "./HomeUi";
+import { wallPosition } from "./homeHubModel";
+import { HubCard, num, NUMF } from "./HomeUi";
 
 // BreakoutPro - home/HomeOptionsPulse.jsx
 // Card 2 of the Market Intelligence Home: "Options & Smart Money Pulse".
-// NIFTY / BANK NIFTY toggle, a big bias pill (Bullish, Bearish or
-// Rangebound), PCR, Max Pain, Call Wall and Put Wall, and a range bar from
+// NIFTY / BANK NIFTY toggle, one data line "PCR 0.68 | Max Pain 25,700"
+// marked Data Only (no Bullish / Bearish verdict: Breakout Pro is not SEBI
+// registered, Dec 18), Spot, Call Wall and Put Wall, and a range bar from
 // the Put Wall to the Call Wall that marks where spot and max pain sit.
 // DATA: the real nearest-expiry option chain (DhanHQ via /api/market).
 // No chain -> every value says "Data unavailable". Analysis only.
@@ -23,10 +24,9 @@ export default function HomeOptionsPulse(props){
   var snap = useOptionChainSnapshot(sym);
   var s = snap.summary;
   var open = function(id){ if(props.onOptions) props.onOptions(id); };
-  var bias = optionsBias(s);
   var pos = wallPosition(s);
-  var BIAS = { bull:{ t:tx.biasBull, col:c.up }, bear:{ t:tx.biasBear, col:c.down }, range:{ t:tx.biasRange, col:flatYellow(c) } };
-  var b = bias ? BIAS[bias] : null;
+  var pcr = s && s.pcr != null ? s.pcr.toFixed(2) : null;
+  var mp = s && s.maxPain != null ? num(s.maxPain, 0) : null;
 
   var right = (
     <span style={{display:"flex",gap:4}}>
@@ -38,8 +38,7 @@ export default function HomeOptionsPulse(props){
   );
 
   var stats = [
-    { id:"pcr", label:"PCR (OI)", v:s && s.pcr != null ? s.pcr.toFixed(2) : null, col:c.text1 },
-    { id:"maxpain", label:tx.maxPain, v:s && s.maxPain != null ? num(s.maxPain, 0) : null, col:c.text1 },
+    { id:"pcr", label:tx.spot, v:s && s.spot != null ? num(s.spot, 1) : null, col:c.text1 },
     { id:"walls", label:tx.callWall, v:s && s.callWall ? num(s.callWall.strike, 0) : null, col:c.down },
     { id:"walls", label:tx.putWall, v:s && s.putWall ? num(s.putWall.strike, 0) : null, col:c.up }
   ];
@@ -49,12 +48,12 @@ export default function HomeOptionsPulse(props){
 
   return (
     <HubCard testid="home-options-pulse" code="OPT" title={tx.pulseTitle} sub={s && s.expiry ? "Expiry " + s.expiry : (loading ? tx.loading : tx.noChain)} accent={c.blue} right={right}>
-      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"6px 10px",borderRadius:4,background:c.bg,border:"1px solid "+(b ? b.col : c.border),borderLeft:"3px solid "+(b ? b.col : c.border),...NUMF}}>
-        <span style={{fontSize:11,fontWeight:800,letterSpacing:0.5,color:c.text3,fontFamily:"inherit"}}>{tx.bias}</span>
-        <span style={{fontSize:16,fontWeight:900,color:b ? b.col : c.text3}}>{b ? b.t : na}</span>
-        <span style={{fontSize:11,color:c.text2,whiteSpace:"nowrap"}}>{s && s.spot != null ? tx.spot + " " + num(s.spot, 1) : ""}</span>
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(4, minmax(0, 1fr))",gap:6}}>
+      <button type="button" onClick={function(){ open("pcr"); }} data-testid="options-data-line"
+        style={{display:"flex",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:"4px 10px",padding:"6px 10px",borderRadius:4,background:c.bg,border:"1px solid "+c.border,borderLeft:"3px solid "+c.blue,cursor:"pointer",fontFamily:"inherit",textAlign:"left"}}>
+        <span style={{fontSize:15,fontWeight:900,color:pcr ? c.text1 : c.text3,...NUMF}}>{pcr || mp ? "PCR " + (pcr || "--") + " | " + tx.maxPain + " " + (mp || "--") : na}</span>
+        <span style={{fontSize:11,fontWeight:800,letterSpacing:0.5,color:c.text3,border:"1px solid "+c.border,borderRadius:3,padding:"0 5px",whiteSpace:"nowrap"}}>{tx.bias}</span>
+      </button>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3, minmax(0, 1fr))",gap:6}}>
         {stats.map(function(x){
           return (
             <button key={x.label} type="button" onClick={function(){ open(x.id); }}

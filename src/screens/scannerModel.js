@@ -8,7 +8,7 @@
 
 export var SCANS = [
   { id:"breakout",  label:"Breakout",    desc:"Closed above its 15-session high" },
-  { id:"breakdown", label:"Breakdown",   desc:"Closed below its 15-session low" },
+  { id:"breakdown", label:"Below Support", desc:"Closed below its 15-session low" },
   { id:"volume",    label:"Volume",      desc:"Volume 1.5x or more of the 15-session average" },
   { id:"gapup",     label:"Gap Up",      desc:"Opened 0.5% or more above the previous close" },
   { id:"gapdown",   label:"Gap Down",    desc:"Opened 0.5% or more below the previous close" },
@@ -50,8 +50,8 @@ export function runScan(id, feed){
     if(id == "gapup" && num(m.gapPct) && m.gapPct >= 0.5) row(m, "Gap +" + m.gapPct + "%", m.gapPct);
     if(id == "gapdown" && num(m.gapPct) && m.gapPct <= -0.5) row(m, "Gap " + m.gapPct + "%", -m.gapPct);
     if(id == "emacross" && num(m.ema20) && num(m.ema50) && num(m.ema20Prev) && num(m.ema50Prev)){
-      if(m.ema20Prev <= m.ema50Prev && m.ema20 > m.ema50) row(m, "Bullish: EMA 20 crossed above EMA 50", 1);
-      else if(m.ema20Prev >= m.ema50Prev && m.ema20 < m.ema50) row(m, "Bearish: EMA 20 crossed below EMA 50", 0);
+      if(m.ema20Prev <= m.ema50Prev && m.ema20 > m.ema50) row(m, "EMA 20 crossed above EMA 50", 1);
+      else if(m.ema20Prev >= m.ema50Prev && m.ema20 < m.ema50) row(m, "EMA 20 crossed below EMA 50", 0);
     }
     if(id == "rsi" && num(m.rsi14) && (m.rsi14 >= 70 || m.rsi14 <= 30)) row(m, "RSI " + m.rsi14 + (m.rsi14 >= 70 ? " overbought" : " oversold"), Math.abs(m.rsi14 - 50));
     if(id == "high52" && num(m.high52) && num(m.ltp) && m.high52 > 0){
@@ -76,7 +76,7 @@ export function runScan(id, feed){
 
 export var MATRIX_CHIPS = [
   { id:"breakout",  label:"Breakout" },
-  { id:"breakdown", label:"Breakdown" },
+  { id:"breakdown", label:"Below Support" },
   { id:"volume",    label:"Volume" },
   { id:"gapup",     label:"Gap Up" },
   { id:"gapdown",   label:"Gap Down" },
@@ -99,30 +99,37 @@ export function signalsFor(m, hit){
   var r = hit && hit[m.sym];
   var tags = r && Array.isArray(r.tags) ? r.tags : [];
   if(tags.indexOf("breakout") >= 0) add("breakout", "15D BREAKOUT", "up");
-  if(tags.indexOf("breakdown") >= 0) add("breakdown", "15D BREAKDOWN", "down");
+  if(tags.indexOf("breakdown") >= 0) add("breakdown", "BELOW 15D LOW", "down");
   if(num(m.volRatio) && m.volRatio >= 1.5) add("volume", "VOL " + m.volRatio.toFixed(1) + "x", "warn");
   if(num(m.gapPct) && m.gapPct >= 0.5) add("gapup", "GAP UP " + sgn(m.gapPct), "up");
   if(num(m.gapPct) && m.gapPct <= -0.5) add("gapdown", "GAP DOWN " + sgn(m.gapPct), "down");
   if(num(m.prevClose) && num(m.ltp) && num(m.ema20) && num(m.ema20Prev)){
     if(m.prevClose <= m.ema20Prev && m.ltp > m.ema20) add("emacross", "20 EMA CROSS", "up");
-    else if(m.prevClose >= m.ema20Prev && m.ltp < m.ema20) add("emacross", "20 EMA BREAK", "down");
+    else if(m.prevClose >= m.ema20Prev && m.ltp < m.ema20) add("emacross", "BELOW 20 EMA", "down");
   }
   if(num(m.ema20) && num(m.ema50) && num(m.ema20Prev) && num(m.ema50Prev)){
     if(m.ema20Prev <= m.ema50Prev && m.ema20 > m.ema50) add("emacross", "EMA 20/50 CROSS UP", "up");
     else if(m.ema20Prev >= m.ema50Prev && m.ema20 < m.ema50) add("emacross", "EMA 20/50 CROSS DOWN", "down");
   }
   if(num(m.rsi14)){
-    if(m.rsi14 >= 70) add("rsi", "RSI " + Math.round(m.rsi14) + " OVERBOUGHT", "warn");
+    if(m.rsi14 >= 70) add("rsi", "RSI " + Math.round(m.rsi14), "warn");
     else if(m.rsi14 > 60) add("rsi", "RSI > 60", "up");
-    else if(m.rsi14 <= 30) add("rsi", "RSI " + Math.round(m.rsi14) + " OVERSOLD", "warn");
+    else if(m.rsi14 <= 30) add("rsi", "RSI " + Math.round(m.rsi14), "warn");
     else if(m.rsi14 < 40) add("rsi", "RSI < 40", "down");
   }
   if(num(m.high52) && num(m.ltp) && m.high52 > 0 && (m.high52 - m.ltp) / m.high52 * 100 <= 3) add("high52", "NEAR 52W HIGH", "up");
   if(num(m.low52) && num(m.ltp) && m.low52 > 0 && (m.ltp - m.low52) / m.low52 * 100 <= 3) add("low52", "NEAR 52W LOW", "down");
   if(num(m.chgPct) && Math.abs(m.chgPct) >= 2) add("momentum", "MOMENTUM " + sgn(m.chgPct), m.chgPct > 0 ? "up" : "down");
   if(num(m.ema20) && num(m.ema50) && num(m.ltp) && m.ltp > m.ema20 && m.ema20 > m.ema50) add("trend", "UPTREND", "up");
-  return out;
+  // Most telling filters first, so a card's first 4 tags read like
+  // "15D BREAKOUT, VOL 2.4x, RSI 78, NEAR 52W HIGH" (Dec 18).
+  return out.map(function(s, i){ return { s:s, i:i }; }).sort(function(a, b){
+    var d = TAG_ORDER.indexOf(a.s.chip) - TAG_ORDER.indexOf(b.s.chip);
+    return d || a.i - b.i;
+  }).map(function(x){ return x.s; });
 }
+
+var TAG_ORDER = ["breakout", "breakdown", "volume", "rsi", "high52", "low52", "gapup", "gapdown", "momentum", "emacross", "trend"];
 
 // All scanned stocks with their badges, most signals first, then the
 // biggest move. Row: { sym, ltp, chgPct, volRatio, rsi14, signals, chips }.

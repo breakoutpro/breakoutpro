@@ -75,7 +75,9 @@ export default function ProChart(props){
     if(!el) return;
     var chart = createChart(el, {
       width:el.clientWidth || 340, height:height,
-      layout:{ background:{ color:"transparent" }, textColor:c.text2, fontSize:11, fontFamily:"Inter, Arial, sans-serif" },
+      // attributionLogo off: the floating logo sat on the candles and the % labels (Dec 18).
+      // TradingView is credited with a link under the chart instead, as its licence asks.
+      layout:{ background:{ color:"transparent" }, textColor:c.text2, fontSize:12, fontFamily:"Inter, Arial, sans-serif", attributionLogo:false },
       grid:{ vertLines:{ color:c.border, style:LineStyle.Dotted }, horzLines:{ color:c.border, style:LineStyle.Dotted } },
       rightPriceScale:{ borderColor:c.border, scaleMargins:{ top:0.08, bottom:0.22 } },
       timeScale:{ borderColor:c.border, timeVisible:true, secondsVisible:false, rightOffset:4, barSpacing:7 },
@@ -158,18 +160,18 @@ export default function ProChart(props){
     r.lines = [];
     if(!data.length) return;
     var ltp = data[data.length - 1].c;
-    function add(price, title, color, style){
+    function add(price, title, color, style, width){
       if(price == null || !isFinite(price)) return;
-      r.lines.push(r.candle.createPriceLine({ price:price, color:color, lineWidth:1, lineStyle:style, axisLabelVisible:true, title:title }));
+      r.lines.push(r.candle.createPriceLine({ price:price, color:color, lineWidth:width || 1, lineStyle:style, axisLabelVisible:true, title:title }));
     }
     if(INTRADAY_TF[tf]){
       var pd = previousDayLevels(data);
-      if(pd){ add(pd.high, "PDH", c.text2, LineStyle.Dashed); add(pd.low, "PDL", c.text2, LineStyle.Dashed); }
+      if(pd){ add(pd.high, "PDH", "#F59E0B", LineStyle.Dashed, 2); add(pd.low, "PDL", "#F59E0B", LineStyle.Dashed, 2); }
     }
     var sw = swingLevels(data, ltp);
-    sw.resistance.forEach(function(l, i){ add(l.price, "R" + (i + 1), c.down, LineStyle.LargeDashed); });
-    sw.support.forEach(function(l, i){ add(l.price, "S" + (i + 1), c.up, LineStyle.LargeDashed); });
-    (props.levels || []).forEach(function(l){ add(l.price, l.label || "", l.color || c.blue, LineStyle.Dotted); });
+    sw.resistance.forEach(function(l, i){ add(l.price, "Res " + (i + 1), c.down, LineStyle.LargeDashed); });
+    sw.support.forEach(function(l, i){ add(l.price, "Sup " + (i + 1), c.up, LineStyle.LargeDashed); });
+    (props.levels || []).forEach(function(l){ add(l.price, l.label || "", l.color || c.blue, LineStyle.Dashed, 2); });
   }
 
   // Indicator lines. Overlays share the price scale; RSI gets its own pane (index 1).
@@ -307,7 +309,8 @@ export default function ProChart(props){
         {state.error ? <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center", justifyContent:"center", textAlign:"center", padding:16, fontSize:12, color:c.text2 }}>{state.error}</div> : null}
       </div>
       <div style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:10, color:c.text3, paddingTop:4 }}>
-        <span>Lines: PDH / PDL previous day, R / S swing levels, POC most traded price</span>
+        <span>Lines: PDH / PDL previous day (amber), Res / Sup swing levels, POC most traded price</span>
+        <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" style={{ color:c.text3 }}>Charts by TradingView</a>
         {state.source ? <span>{state.source == "dhan" ? "NSE Market Data" : "Market data"}{state.at ? " \u00b7 updated " + state.at + " IST" : ""}{state.built && state.built != "native" ? ", built from smaller candles" : ""}</span> : null}
         {state.isIndex ? <span>Index has no volume, so no volume profile</span> : null}
       </div>

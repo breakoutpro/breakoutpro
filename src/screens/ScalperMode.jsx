@@ -107,7 +107,7 @@ export default function ScalperMode(props){
 
         <ProChart symbol={sel.key} height={340} levels={cpr ? [
           {price:cpr.tc, label:"TC", color:BLUE}, {price:cpr.pivot, label:"P", color:BLUE}, {price:cpr.bc, label:"BC", color:BLUE},
-          {price:cpr.r1, label:"R1", color:UP}, {price:cpr.s1, label:"S1", color:DN}
+          {price:cpr.r1, label:"R1", color:DN}, {price:cpr.s1, label:"S1", color:UP}
         ] : []}/>
         {data.state=="loading" ? <div style={{fontSize:12,color:T2,padding:"8px 0",textAlign:"center"}}>Loading {sel.label} levels...</div> : null}
 

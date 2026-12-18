@@ -6,7 +6,7 @@ import { useLiveScanner } from "../state/liveFeeds";
 import { MATRIX_CHIPS, matrixRows, filterMatrix, chipCounts } from "./scannerModel";
 
 // BreakoutPro - Scanner.jsx
-// ONE-SCREEN "Live Signal Matrix": every scanned NIFTY 50 stock in one
+// ONE-SCREEN "Live Scanner Results": every scanned NIFTY 50 stock in one
 // table with colour-coded signal badges (15D BREAKOUT, VOL 3.2x, 20 EMA
 // CROSS, RSI > 60, NEAR 52W HIGH ...) and multi-select filter chips for
 // the 11 scans that used to be separate tabs (Breakout, Breakdown,
@@ -39,6 +39,16 @@ export default function ScannerScreen(props){
   var scan = useLiveScanner();
   var [sel, setSel] = useState([]);
   var [mode, setMode] = useState("any");
+  var [more, setMore] = useState({});
+  // At most 4 tags on a card; "+N" shows the rest inside the same card (Dec 18).
+  function tags(r){
+    if(!r.signals.length) return <span style={{ fontSize:10, color:c.text3 }}>No filter match</span>;
+    var all = !!more[r.sym], shown = all ? r.signals : r.signals.slice(0, 4), rest = r.signals.length - 4;
+    var out = shown.map(function(s, i){ return <Badge key={i} label={s.label} tone={s.tone}/>; });
+    if(rest > 0) out.push(<button key="more" aria-expanded={all} onClick={function(e){ e.stopPropagation(); var n = Object.assign({}, more); n[r.sym] = !all; setMore(n); }}
+      style={{ fontSize:10, fontWeight:800, color:c.text2, background:"none", border:"1px dashed " + c.border, borderRadius:4, padding:"1px 6px", cursor:"pointer", fontFamily:"inherit" }}>{all ? "Less" : "+" + rest + " more"}</button>);
+    return out;
+  }
 
   var all = matrixRows(scan);
   var rows = filterMatrix(all, sel, mode);
@@ -53,11 +63,13 @@ export default function ScannerScreen(props){
   return (
     <div style={{ background:c.bg, minHeight:"100%", paddingBottom:80, fontFamily:"Inter,Arial,sans-serif", color:c.text1, width:"100%", boxSizing:"border-box" }}>
       <div style={{ padding:mobile ? "10px 12px 6px" : "12px 16px 8px", display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-        <span style={{ fontSize:mobile ? 16 : 18, fontWeight:900 }}>Live Signal Matrix</span>
+        <span style={{ fontSize:mobile ? 16 : 18, fontWeight:900 }}>Live Scanner Results</span>
         <span style={{ fontSize:10, fontWeight:900, color:c.up, border:"1px solid " + c.up, padding:"2px 7px", borderRadius:5, letterSpacing:0.5 }}>REAL DATA</span>
         <span style={{ fontSize:11, color:c.text3 }}>{has ? (scan.scanned || all.length) + " NIFTY 50 stocks" : "NIFTY 50"} &bull; daily candles &bull; Market data{asOf ? " \u2022 session " + asOf : ""}{scan.fetchedAt ? " \u2022 updated " + clock(scan.fetchedAt) : ""}{scan.failed && has ? " \u2022 last good data" : ""}</span>
         <button onClick={scan.refresh} style={{ marginLeft:"auto", background:"none", border:"1px solid " + c.border, borderRadius:8, padding:"4px 10px", color:c.text2, fontSize:11, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>{scan.state == "loading" ? "Loading..." : "Refresh"}</button>
       </div>
+
+      <div data-testid="scanner-edu-note" style={{ margin:mobile ? "0 12px 8px" : "0 16px 8px", fontSize:11, color:c.warn, border:"1px solid " + c.border, borderRadius:6, padding:"4px 8px", display:"inline-block" }}>Education Only. Filter results from past data, not advice.</div>
 
       <div style={{ display:"flex", gap:6, overflowX:mobile ? "auto" : "visible", flexWrap:mobile ? "nowrap" : "wrap", padding:mobile ? "0 12px 8px" : "0 16px 8px", WebkitOverflowScrolling:"touch" }}>
         <button onClick={function(){ setSel([]); }} style={pill(sel.length == 0)}>All stocks</button>
@@ -90,7 +102,7 @@ export default function ScannerScreen(props){
         {rows.length && !mobile ? (
           <div style={{ background:c.card, border:"1px solid " + c.border, borderRadius:8, overflow:"hidden" }}>
             <div style={{ display:"grid", gridTemplateColumns:cols, gap:10, padding:"7px 12px", fontSize:10, fontWeight:800, color:c.text3, borderBottom:"1px solid " + c.border, position:"sticky", top:0, background:c.card }}>
-              <span>SYMBOL</span><span style={{ textAlign:"right" }}>LTP</span><span style={{ textAlign:"right" }}>% CHG</span><span style={{ textAlign:"right" }}>VOL x</span><span style={{ textAlign:"right" }}>RSI</span><span>SIGNALS</span>
+              <span>SYMBOL</span><span style={{ textAlign:"right" }}>LTP</span><span style={{ textAlign:"right" }}>% CHG</span><span style={{ textAlign:"right" }}>VOL x</span><span style={{ textAlign:"right" }}>RSI</span><span>FILTERS</span>
             </div>
             {rows.map(function(r){
               var up = typeof r.chgPct == "number" && r.chgPct >= 0;
@@ -102,7 +114,7 @@ export default function ScannerScreen(props){
                   <span style={{ textAlign:"right", fontWeight:800, color:typeof r.chgPct == "number" ? (up ? c.up : c.down) : c.text3 }}>{typeof r.chgPct == "number" ? (up ? "+" : "") + r.chgPct.toFixed(2) + "%" : "--"}</span>
                   <span style={{ textAlign:"right", color:r.volRatio >= 1.5 ? c.warn : c.text2 }}>{fmt(r.volRatio, 1)}</span>
                   <span style={{ textAlign:"right", color:c.text2 }}>{fmt(r.rsi14, 0)}</span>
-                  <span style={{ display:"flex", gap:4, flexWrap:"wrap", minWidth:0 }}>{r.signals.length ? r.signals.map(function(s, i){ return <Badge key={i} label={s.label} tone={s.tone}/>; }) : <span style={{ fontSize:10, color:c.text3 }}>No signal</span>}</span>
+                  <span style={{ display:"flex", gap:4, flexWrap:"wrap", minWidth:0 }}>{tags(r)}</span>
                 </div>
               );
             })}
@@ -116,19 +128,19 @@ export default function ScannerScreen(props){
               return (
                 <div key={r.sym} onClick={function(){ open(r.sym); }} style={{ background:c.card, border:"1px solid " + c.border, borderRadius:8, padding:"8px 10px", cursor:"pointer" }}>
                   <div style={{ display:"flex", alignItems:"baseline", gap:8, fontVariantNumeric:"tabular-nums" }}>
-                    <span style={{ fontSize:13, fontWeight:800, flex:1 }}>{r.sym}</span>
+                    <span style={{ fontSize:13, fontWeight:800, flex:1, minWidth:0, overflowWrap:"anywhere" }}>{r.sym}</span>
                     <span style={{ fontSize:12, fontWeight:700 }}>{fmt(r.ltp, 2)}</span>
                     <span style={{ fontSize:12, fontWeight:800, color:typeof r.chgPct == "number" ? (up ? c.up : c.down) : c.text3, minWidth:58, textAlign:"right" }}>{typeof r.chgPct == "number" ? (up ? "+" : "") + r.chgPct.toFixed(2) + "%" : "--"}</span>
                   </div>
                   <div style={{ fontSize:10, color:c.text3, margin:"2px 0 4px" }}>Vol {fmt(r.volRatio, 1)}x &bull; RSI {fmt(r.rsi14, 0)}</div>
-                  <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>{r.signals.length ? r.signals.map(function(s, i){ return <Badge key={i} label={s.label} tone={s.tone}/>; }) : <span style={{ fontSize:10, color:c.text3 }}>No signal</span>}</div>
+                  <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>{tags(r)}</div>
                 </div>
               );
             })}
           </div>
         ) : null}
 
-        <div style={{ fontSize:10, color:c.text3, textAlign:"center", marginTop:14 }}>Tap any stock for the 360&deg; view. Educational only, not a trade signal.</div>
+        <div style={{ fontSize:10, color:c.text3, textAlign:"center", marginTop:14 }}>Tap any stock for the 360&deg; view. Filter results only. The decision is yours.</div>
       </div>
     </div>
   );

@@ -47,7 +47,7 @@ function StockRow(props) {
   );
 }
 
-var STATUS_LABEL = { breakout:"Breakout", breakdown:"Breakdown", nearhigh:"Near high", nearlow:"Near low", range:"In range" };
+var STATUS_LABEL = { breakout:"Breakout", breakdown:"Below support", nearhigh:"Near high", nearlow:"Near low", range:"In range" };
 
 // Sector page: main constituents of one NSE sector index from /api/scanner-data?sector=KEY
 // (real daily candles). props.s = { sym, chgPct, chg1w, chg1m } from the scanner's sector list.

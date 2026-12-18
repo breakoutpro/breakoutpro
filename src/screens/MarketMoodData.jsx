@@ -8,6 +8,7 @@
 // Rules: no backtick, no triple-equals, ASCII only.
 
 // Theme tokens (style constants only - not market data).
+import { dataWord } from "../utils/dataWords";
 export var MT = {
   BG:"#000000", CARD:"#101318", CARD2:"#0B0E13", BD:"#1B2330",
   T1:"#FFFFFF", T2:"#A0A7B4", T3:"#5B6472", BLUE:"#3B82F6",
@@ -165,7 +166,7 @@ export function buildSummaryLine(mood, session){
     return "Market mood data unavailable right now.";
   }
   var sMeta = getSessionMeta(session);
-  return mood.label + " (" + mood.score + "), stage: " + mood.stage + ". " + sMeta.label + ".";
+  return dataWord(mood.label) + " (" + mood.score + "), stage: " + dataWord(mood.stage) + ". " + sMeta.label + ".";
 }
 
 export function buildVoiceSummary(mood, ai, session){
@@ -175,7 +176,7 @@ export function buildVoiceSummary(mood, ai, session){
   var parts = [];
   var sMeta = getSessionMeta(session);
   parts.push(sMeta.label + ".");
-  parts.push("Deterministic market mood reading: " + mood.label + ", score " + mood.score + " out of 100.");
+  parts.push("Deterministic market mood reading: " + dataWord(mood.label) + ", score " + mood.score + " out of 100.");
   parts.push("Current stage: " + mood.stage + ". Confidence: " + mood.confidence + ".");
   if(ai && ai.now){ parts.push(ai.now); }
   if(ai && ai.keyDrivers && ai.keyDrivers.length){

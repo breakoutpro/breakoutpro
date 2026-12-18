@@ -19,6 +19,7 @@ import { directionSpeech } from "./DirectionEngine";
 import { useScannerData } from "./home/hooks/useScannerData";
 import { useGiftNifty } from "../hooks/useGiftNifty";
 import { speak as engineSpeak } from "../alerts/voiceEngine.js";
+import { dataWord } from "../utils/dataWords";
 
 // BreakoutPro - MarketMood.jsx
 // AI Market Mood - full open page. Owns page COMPOSITION only.
@@ -98,7 +99,7 @@ export default function MarketMood(props){
 
   function onVoice(){
     var t = buildVoiceSummary(mood, ai, session);
-    if(direction){ t = t + " " + directionSpeech(direction); }
+    if(direction){ t = t + " " + dataWord(directionSpeech(direction)).replace(" bias developing", " readings building").replace(" risk rising", " readings building").replace("Signals are", "Readings are").replace("It is not a prediction or a trading instruction.", "Data only. The decision is yours."); }
     setSpeaking(true);
     speakText(t);
     setTimeout(function(){ setSpeaking(false); }, 1000);

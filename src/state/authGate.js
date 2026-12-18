@@ -22,6 +22,8 @@ export function loginReasonFor(tab, reasons){
   return (reasons && reasons[tab]) || LOCKED_REASON;
 }
 
-// The bottom navigation bar (Home, Scalper, Scanner, Options, More) is part of
-// the Pro workspace, so it shows only after login.
-export function showBottomNav(user){ return !!user; }
+// The one top navigation row (Home, Markets, Scanner, Options, FII/DII, News,
+// Portfolio, More) is part of the Pro workspace, so it shows only after
+// login. Dec 18: it replaced the phone's bottom bar.
+export function showMainNav(user){ return !!user; }
+export var showBottomNav = showMainNav;

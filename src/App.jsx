@@ -19,8 +19,7 @@ import DisclaimerTicker from "./components/DisclaimerTicker";
 // does not resolve on the deploying branch (Vercel build error). Component
 // had zero other consumers (confirmed), safe to remove.
 import TopBar from "./components/TopBar";
-import TabBar from "./components/TabBar";
-import SectionTabs, { isSectionTab } from "./components/SectionTabs";
+import MainNav from "./components/MainNav";
 import { FirstRunTutorial, OfflineBanner, AlertHistory as AlertHistoryScreen } from "./components/LaunchKit";
 import AlertBanner from "./components/AlertBanner";
 import { ToolsScreen, ChallengesScreen, SubScreen } from "./screens/InlineScreens";
@@ -28,7 +27,7 @@ var TradingJournalHome = lazy(function(){ return import("./screens/TradingJourna
 import SplashScreen from "./screens/SplashScreen";
 import LoginScreen from "./screens/LoginScreen";
 import AuthButton from "./components/AuthButton";
-import { needsLogin, loginReasonFor, showBottomNav } from "./state/authGate";
+import { needsLogin, loginReasonFor, showMainNav } from "./state/authGate";
 
 // Strict login guard (state/authGate.js): before login only the public
 // landing page (Home) opens; every other screen asks the visitor to log in.
@@ -66,6 +65,7 @@ var ExpiryAlerts = lazy(function(){ return import("./screens/ExpiryAlerts"); });
 var SettingsScreen = lazy(function(){ return import("./screens/Settings"); });
 var AIBriefing = lazy(function(){ return import("./screens/AIBriefing"); });
 var AdminShare = lazy(function(){ return import("./screens/AdminShare"); });
+var DailyBannerScreen = lazy(function(){ return import("./screens/DailyBannerScreen"); });
 var SocialStudio = lazy(function(){ return import("./screens/SocialStudio"); });
 var MorningPulse = lazy(function(){ return import("./screens/MorningPulse"); });
 var WatchlistScreen = lazy(function(){ return import("./screens/Watchlist"); });
@@ -464,25 +464,27 @@ function AppInner() {
 
   // Side menu (menu button, top left, after login). Dec 18: each feature has
   // ONE home. Home shows the 4 core tools (Scalper Mode, Live Scanner,
-  // Options Intelligence, Voice Alerts) and the top tabs hold Indices /
-  // FII/DII / News. The secondary tools (Paper Trading, Trading Journal,
+  // Options Intelligence, Voice Alerts) and the one top nav row holds
+  // Markets / Scanner / Options / FII/DII / News / Portfolio. The secondary tools (Paper Trading, Trading Journal,
   // Heatmap, Economic Calendar, Tools Hub, Learn) sit here on phones and in
   // the header More menu on laptops.
+  // Side menu = the phone's "More": secondary tools only. Home, Markets,
+  // Scanner, Options, FII/DII, News and Portfolio sit in the one top row.
   var navItems=[
-    {label:"Home",id:"home"},
     {label:"Paper Trading",id:"paper"},{label:"Trading Journal",id:"journal"},
     {label:"Heatmap",id:"marketheatmap"},{label:"Economic Calendar",id:"econcalendar"},
     {label:"Tools Hub",id:"tools"},{label:"Learn",id:"academy"},
-    {label:"Market Pulse",id:"markets"},
     {label:"Candle Detector",id:"detector"},{label:"Market Analysis",id:"analysis"},
     {label:"AI Chat",id:"ai"},{label:"Quiz",id:"quiz"},
     {label:"Settings",id:"settings"},{label:"More",id:"more"},
   ];
+  // Daily Market Banner (Download / Share): admin only, its own menu entry, not on Home.
+  if(isAdmin) navItems.splice(navItems.length - 2, 0, {label:"Daily Market Banner",id:"banner"});
 
   var hp={news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones","sector","rotation"];
+  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones","sector","rotation","banner"];
 
   function renderScreen(){
     // One shared market feed (mm) for every screen via MoodProvider, so
@@ -536,6 +538,7 @@ function AppInner() {
         {tab=="globalmarketspro" ? <GlobalMarketsPro onBack={function(){goBack("more");}}/> : null}
         {tab=="alertcenterpro" ? <AlertCenterPro onBack={function(){goBack("more");}}/> : null}
         {tab=="share"     ? <AdminShare isAdmin={isAdmin} setTab={setTab}/> : null}
+        {tab=="banner"    ? <DailyBannerScreen isAdmin={isAdmin} setTab={setTab}/> : null}
         {tab=="morning"   ? <MorningPulse/> : null}
         {tab=="commodity" ? <CommodityScreen setTab={setTab}/> : null}
         {tab=="watchlist" ? <WatchlistScreen setTab={setTab}/> : null}
@@ -607,8 +610,8 @@ function AppInner() {
     <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
       <div ref={colScrollRef} style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
         {!isDesktop && tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} user={user} onLogin={function(){openLogin(null);}} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
-        {/* Concept top tabs (Overview / Indices / FII/DII / Options / News) after login. Home draws its own. */}
-        {user && tab!="home" && isSectionTab(tab) ? <SectionTabs tab={tab} setTab={setTab}/> : null}
+        {/* Dec 18: ONE top navigation row on phone / tablet after login (no bottom bar). Home draws its own under its header. */}
+        {!isDesktop && showMainNav(user) && tab!="home" ? <MainNav variant="row" tab={tab} setTab={setTab} isAdmin={isAdmin} onMore={function(){setSidebar(true);}}/> : null}
         {/* SAFETY PATCH: PatternAlertBanner removed with its fake data source. */}
         <OfflineBanner/>
         {renderScreen()}
@@ -616,7 +619,6 @@ function AppInner() {
       {/* BUILD FIX: ExpiryAlertPopup render removed with its import above. */}
       {/* No alert-permission banner on open: alerts ask for permission from Settings and the Watchlist Bot. */}
       <DisclaimerTicker/>
-      {!isDesktop && showBottomNav(user) ? <TabBar tab={tab} setTab={setTab}/> : null}
       {sidebar?(
         <div style={{position:"absolute",top:0,left:0,right:0,bottom:0,zIndex:200,display:"flex"}}>
           <div style={{width:260,background:theme.c.card,borderRight:"1px solid "+theme.c.border,display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
@@ -673,7 +675,7 @@ function AppInner() {
   function onSelectStock(s){ setSelectedStock(s); open360(s); }
   return (
     <div style={{width:"100%",height:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif",overflow:"hidden"}}>
-      <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} onLogout={logout} onLogin={function(){openLogin(null);}}/>
+      <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} isAdmin={isAdmin} onLogout={logout} onLogin={function(){openLogin(null);}}/>
       <div style={{flex:1,width:"100%",maxWidth:noShellCap?"none":shellMax,margin:noShellCap?0:"0 auto",display:"grid",gridTemplateColumns:showRightPanel?"minmax(0, 1fr) "+rightW+"px":"minmax(0, 1fr)",gap:shellGap,padding:(shellPad/2)+"px "+shellPad+"px",boxSizing:"border-box",minHeight:0}}>
         <div ref={shellScrollRef} style={{minWidth:0,height:"100%",overflowY:"auto",overflowX:"hidden",background:theme.c.bg}}>
           <div style={{zoom:isTvClass?zoomLevel:undefined,width:"100%"}}>
@@ -696,7 +698,6 @@ function GlobalHeader(props){
   var [query,setQuery] = useState("");
   var [open,setOpen] = useState(false);
   var [profileOpen,setProfileOpen] = useState(false);
-  var [moreOpen,setMoreOpen] = useState(false);
   var isDarkTheme = theme.c.text1=="#FFFFFF";
   var results = useStockSearch(query, 8).hits;
   function selectStock(s){
@@ -707,7 +708,7 @@ function GlobalHeader(props){
     <div style={{height:64,flexShrink:0,display:"flex",alignItems:"center",padding:"0 20px",borderBottom:"1px solid "+BD,gap:14,background:BG}}>
       <BrandLogo size={30} fontSize={17} onClick={function(){props.setTab("home");}}/>
       <MarketStatusDot compact={true}/>
-      {props.user ? <div style={{position:"relative",flex:1,maxWidth:220}}>
+      {props.user ? <div style={{position:"relative",flex:1,maxWidth:200,minWidth:120}}>
         <input
           value={query}
           onChange={function(e){setQuery(e.target.value);}}
@@ -729,42 +730,8 @@ function GlobalHeader(props){
           </div>
         ) : null}
       </div> : null}
-      {props.user ? <div style={{display:"flex",alignItems:"center",gap:2}}>
-        {[
-          {label:"Home",id:"home",match:["home"]},
-          {label:"Markets",id:"markets",match:["markets","indices"]},
-          {label:"Scanner",id:"scan",match:["scan","scanner","breakoutscan"]},
-          {label:"Options",id:"optionsintelpro",match:["optionsintelpro","oi"]},
-          {label:"Portfolio",id:"portfolio",match:["portfolio"]}
-        ].map(function(n){
-          var act = n.match.indexOf(props.tab)>=0;
-          return <button key={n.id} onClick={function(){props.setTab(n.id);}} style={{background:act?theme.c.blueSoft:"none",border:"none",borderRadius:8,padding:"7px 10px",cursor:"pointer",color:act?BLUE:T2,fontSize:13,fontWeight:act?800:600,fontFamily:"inherit",whiteSpace:"nowrap"}}>{n.label}</button>;
-        })}
-        <div style={{position:"relative"}}>
-          <button onClick={function(){setMoreOpen(function(p){return !p;});}} onBlur={function(){setTimeout(function(){setMoreOpen(false);},150);}} style={{background:"none",border:"none",borderRadius:8,padding:"7px 10px",cursor:"pointer",color:T2,fontSize:13,fontWeight:600,fontFamily:"inherit"}}>More &#9662;</button>
-          {moreOpen ? (
-            <div style={{position:"absolute",top:"130%",left:0,minWidth:200,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)",padding:"6px 0"}}>
-              {[
-                {label:"Paper Trading",id:"paper"},
-                {label:"Trading Journal",id:"journal"},
-                {label:"Heatmap",id:"marketheatmap"},
-                {label:"Economic Calendar",id:"econcalendar"},
-                {label:"Tools Hub",id:"tools"},
-                {label:"Learn",id:"academy"},
-                {label:"Market Pulse",id:"markets"},
-                {label:"Smart Price Action Zones",id:"pazones"},
-                {label:"Sector Rotation",id:"rotation"},
-                {label:"My Watchlist",id:"watchlist"},
-                {label:"Pro Trader Desk",id:"prodesk"},
-                {label:"AI Chat",id:"ai"},
-                {label:"Settings",id:"settings"}
-              ].map(function(n){
-                return <button key={n.id} onMouseDown={function(){props.setTab(n.id);}} style={{width:"100%",boxSizing:"border-box",background:"none",border:"none",textAlign:"left",padding:"9px 14px",color:T2,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>{n.label}</button>;
-              })}
-            </div>
-          ) : null}
-        </div>
-      </div> : null}
+      {/* Dec 18: ONE top navigation row (Home, Markets, Scanner, Options, FII/DII, News, Portfolio, More). */}
+      {props.user ? <MainNav variant="header" tab={props.tab} setTab={props.setTab} isAdmin={props.isAdmin}/> : null}
       <div style={{flex:1}}></div>
       <button onClick={function(){theme.setTheme(isDarkTheme?"light":"dark");}} title={isDarkTheme?"Switch to Light":"Switch to Dark"} style={{background:"none",border:"1px solid "+BD,borderRadius:8,width:30,height:30,cursor:"pointer",color:T1,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center"}}>{isDarkTheme?"\u2600":"\u263E"}</button>
       {props.user ? <button onClick={function(){props.setTab("alerts");}} title="Alerts" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128276;</button> : null}

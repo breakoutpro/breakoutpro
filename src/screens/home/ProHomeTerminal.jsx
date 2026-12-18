@@ -6,7 +6,7 @@ import AuthButton from "../../components/AuthButton";
 import IndexStrip from "../../components/IndexStrip";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
 import HomeHub from "./HomeHub";
-import SectionTabs from "../../components/SectionTabs";
+import MainNav from "../../components/MainNav";
 
 // BreakoutPro - ProHomeTerminal.jsx
 // ONE shared Home for Tablet / Laptop / Desktop (the EquityHome* wrappers
@@ -16,7 +16,7 @@ import SectionTabs from "../../components/SectionTabs";
 // Dec 18 follow-up (his feedback): Home is clear and simple and fits a
 // laptop at 100% zoom. Before login: only the short about-the-app landing
 // (no index ticker, no news); the one Login button is in the top header.
-// After login: top tabs, the slim index ticker, the breaking news line and
+// After login: the one nav row (in the header on laptop), the slim index ticker, the breaking news line and
 // the feature grid (HomeHub). Language lives in Settings only.
 // DATA RULES (nothing invented):
 //  - Indices: the ONE app-wide market feed (MoodProvider). Outside the app
@@ -45,7 +45,8 @@ function Terminal(props){
 
   return (
     <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:"6px 10px 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
-      {props.user ? <div style={{marginBottom:8}}><SectionTabs tab="home" setTab={setTab} flush={!tablet}/></div> : null}
+      {/* Dec 18: ONE nav row. Laptop / desktop: it is in the top header. Tablet: drawn here. */}
+      {props.user && tablet ? <div style={{marginBottom:8}}><MainNav variant="row" tab="home" setTab={setTab} isAdmin={props.isAdmin} onMore={props.onMenu}/></div> : null}
       <div style={{display:"flex",gap:8,marginBottom:6,alignItems:"stretch",justifyContent:"flex-end",minWidth:0}}>
         {props.user ? <IndexStrip mm={mm} slim={true} setTab={setTab}/> : null}
         {tablet && !props.user && props.onLogin ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><AuthButton height={28} fontSize={11} onClick={props.onLogin}/></div> : null}

@@ -87,13 +87,20 @@ test("news-poster serves kind=daily as PNG and JSON for the Home bar", function(
   assert.ok(eng.indexOf("no_market_data") > 0);
 });
 
-test("Home shows the Daily Market Banner bar with Download and Share; nothing is posted", function(){
+test("Daily Market Banner (Download / Share) has its own admin-only screen, not on Home; nothing is posted", function(){
   var bar = read("src/screens/home/HomeDailyBanner.jsx");
   assert.ok(bar.indexOf("/api/social/news-poster?kind=daily&format=json") > 0);
   ["daily-banner-download", "daily-banner-share", "navigator.share", "a.download", "<BrandMark"].forEach(function(s){ assert.ok(bar.indexOf(s) >= 0, s); });
   assert.ok(!/method:\s*"POST"|publish|webhook/i.test(bar), "the bar never posts anywhere");
   var hub = read("src/screens/home/HomeHub.jsx");
-  assert.ok(hub.indexOf("props.isAdmin ? <div data-testid=\"home-admin-banner\"><HomeDailyBanner") > 0, "Dec 18: the poster is for admins only");
+  assert.ok(hub.indexOf("<HomeDailyBanner") < 0, "Dec 18: the banner is not on Home");
+  var scr = read("src/screens/DailyBannerScreen.jsx");
+  assert.ok(scr.indexOf("props.isAdmin ? <HomeDailyBanner") > 0, "banner screen is for the admin only");
+  var app = read("src/App.jsx");
+  assert.ok(app.indexOf('{tab=="banner"    ? <DailyBannerScreen isAdmin={isAdmin}') > 0, "banner screen is routed");
+  assert.ok(app.indexOf('if(isAdmin) navItems.splice(') > 0, "side menu entry for the admin only");
+  var nav = read("src/components/MainNav.jsx");
+  assert.ok(nav.indexOf('{ label:"Daily Market Banner", id:"banner", admin:true }') > 0 && nav.indexOf("!m.admin || !!isAdmin") > 0, "More menu entry for the admin only");
   assert.ok(read("src/screens/home/HomeLanding.jsx").indexOf("<HomeDailyBanner") < 0, "no poster before login");
 });
 

@@ -4,26 +4,34 @@ import { useMarketNews } from "../state/liveFeeds";
 import MarketNewsReader, { newsAgo, shortSource } from "./MarketNewsReader";
 
 // BreakoutPro - components/MarketNewsTicker.jsx
-// Fast-scrolling "MARKET BREAKING" headline strip that sits right under the
-// top index bar on Home (mobile and laptop/desktop).
+// "MARKET BREAKING" line that sits right under the index ticker on Home
+// (mobile and laptop/desktop).
+// Dec 18 (his ask): no sideways scrolling. ONE headline shows at a time and
+// fades to the next one every 10 seconds, looping through the list; when new
+// headlines arrive it starts again from the newest.
 // Source: /api/news?scope=india through the shared useMarketNews() store -
 // Economic Times / Livemint market RSS, kept server-side to Indian share-
 // market headlines only (NSE / BSE stocks, results, FII / DII, IPOs, SEBI).
-// Each headline shows its publisher and age. Tapping any headline (or the
+// Each headline shows its publisher and age. Tapping the headline (or the
 // BREAKING label) opens the Market News Reader drawer with that story first.
-// The strip never hides itself. Pauses on hover / touch. With no headlines it
-// says so plainly. Reduced-motion users get a static, swipeable row.
-// Shown on Home only.
+// Pauses on hover / touch. With no headlines it says so plainly.
 // Rules: no backtick, no triple-equals, ASCII only.
+
+export var ROTATE_MS = 10000;
+
+// Index of the next headline, looping back to the first.
+export function nextHeadline(i, count){
+  if(!count) return 0;
+  return (i + 1) % count;
+}
 
 export default function MarketNewsTicker(props){
   var c = useTheme().c;
   var news = useMarketNews();
   var [paused, setPaused] = useState(false);
   var [now, setNow] = useState(Date.now());
-  var [reduced] = useState(function(){
-    try{ return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }catch(e){ return false; }
-  });
+  var [idx, setIdx] = useState(0);
+  var [shown, setShown] = useState(true);
   var [reader, setReader] = useState({ open:false, index:0 });
   // Older builds saved a "hidden" flag; clear it so the strip always shows.
   useEffect(function(){ try{ sessionStorage.removeItem("bp_news_hidden"); }catch(e){} }, []);
@@ -33,43 +41,45 @@ export default function MarketNewsTicker(props){
   }, []);
 
   var items = news.items.slice(0, 18);
-  // Speed scales with length so every headline moves at the same fast pace (~70px/s).
-  var chars = items.reduce(function(s, n){ return s + (n.title || "").length + 24; }, 0);
-  var secs = Math.max(30, Math.round(chars * 7 / 70));
+  var count = items.length;
+  var newest = count ? (items[0].title || "") : "";
+  // New headlines: start again from the newest.
+  useEffect(function(){ setIdx(0); setShown(true); }, [newest]);
+  // One headline at a time, next one every 10 seconds (short fade between).
+  useEffect(function(){
+    if(paused || count < 2) return;
+    var fade = null;
+    var id = setTimeout(function(){
+      setShown(false);
+      fade = setTimeout(function(){ setIdx(function(i){ return nextHeadline(i, count); }); setShown(true); }, 250);
+    }, ROTATE_MS);
+    return function(){ clearTimeout(id); if(fade) clearTimeout(fade); };
+  }, [idx, paused, count]);
+
   var radius = props.radius == null ? 6 : props.radius;
+  var cur = count ? items[Math.min(idx, count - 1)] : null;
 
   function openReader(i){ setPaused(true); setReader({ open:true, index:i || 0 }); }
   function closeReader(){ setReader({ open:false, index:0 }); setPaused(false); }
 
-  function row(copy){
-    return items.map(function(n, i){
-      return (
-        <button type="button" key={copy + "-" + i} onClick={function(){ openReader(i); }} tabIndex={copy ? -1 : 0} aria-hidden={copy ? "true" : undefined} title="Open in Market News Reader"
-          style={{display:"inline-flex",alignItems:"center",gap:6,height:"100%",padding:"0 16px",background:"none",border:"none",borderRight:"1px solid "+c.border,color:c.text1,whiteSpace:"nowrap",fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>
-          <span style={{width:5,height:5,borderRadius:"50%",background:c.down,flexShrink:0}}></span>
-          <span>{n.title}</span>
-          <span style={{fontSize:10,fontWeight:700,color:c.text3}}>{shortSource(n.source)}{n.pubDate ? " \u00b7 " + newsAgo(n.pubDate, now) : ""}</span>
-        </button>
-      );
-    });
-  }
-
   return (
     <div data-testid="market-news-ticker" role="region" aria-label="Market breaking news"
       style={{display:"flex",alignItems:"stretch",height:32,background:c.card,border:"1px solid "+c.border,borderRadius:radius,overflow:"hidden",marginBottom:props.mb == null ? 8 : props.mb,boxSizing:"border-box",width:"100%",minWidth:0}}>
-      <style>{"@keyframes bpNewsRun{from{transform:translateX(0)}to{transform:translateX(-50%)}}"}</style>
-      <button type="button" onClick={function(){ openReader(0); }} aria-label="Open Market News Reader" style={{display:"flex",alignItems:"center",gap:5,padding:"0 10px",background:c.down,color:"#FFFFFF",fontSize:10,fontWeight:900,letterSpacing:0.6,whiteSpace:"nowrap",flexShrink:0,border:"none",cursor:"pointer",fontFamily:"inherit"}}>
+      <button type="button" onClick={function(){ openReader(cur ? Math.min(idx, count - 1) : 0); }} aria-label="Open Market News Reader" style={{display:"flex",alignItems:"center",gap:5,padding:"0 10px",background:c.down,color:"#FFFFFF",fontSize:10,fontWeight:900,letterSpacing:0.6,whiteSpace:"nowrap",flexShrink:0,border:"none",cursor:"pointer",fontFamily:"inherit"}}>
         <span style={{width:6,height:6,borderRadius:"50%",background:"#FFFFFF",animation:"bp-pulse 1.2s infinite"}}></span>
         {props.compact ? "BREAKING" : "MARKET BREAKING"}
       </button>
       <div onMouseEnter={function(){ setPaused(true); }} onMouseLeave={function(){ setPaused(false); }}
         onTouchStart={function(){ setPaused(true); }} onTouchEnd={function(){ setPaused(false); }}
-        style={{flex:1,minWidth:0,overflowX:reduced ? "auto" : "hidden",display:"flex",alignItems:"center"}}>
-        {items.length ? (
-          <div style={{display:"flex",alignItems:"center",width:"max-content",animation:reduced ? "none" : "bpNewsRun " + secs + "s linear infinite",animationPlayState:paused ? "paused" : "running"}}>
-            {row(0)}
-            {reduced ? null : row(1)}
-          </div>
+        style={{flex:1,minWidth:0,display:"flex",alignItems:"center",overflow:"hidden"}}>
+        {cur ? (
+          <button type="button" data-testid="news-headline" aria-live="polite" onClick={function(){ openReader(Math.min(idx, count - 1)); }} title={cur.title}
+            style={{display:"flex",alignItems:"center",gap:8,width:"100%",minWidth:0,height:"100%",padding:"0 12px",background:"none",border:"none",color:c.text1,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit",textAlign:"left",
+              opacity:shown ? 1 : 0,transition:"opacity 0.25s ease"}}>
+            <span style={{width:5,height:5,borderRadius:"50%",background:c.down,flexShrink:0}}></span>
+            <span style={{flex:1,minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{cur.title}</span>
+            <span style={{flexShrink:0,fontSize:10,fontWeight:700,color:c.text3,whiteSpace:"nowrap"}}>{shortSource(cur.source)}{cur.pubDate ? " \u00b7 " + newsAgo(cur.pubDate, now) : ""}</span>
+          </button>
         ) : (
           <span style={{padding:"0 12px",fontSize:11,color:c.text2,whiteSpace:"nowrap"}}>{news.state == "loading" ? "Loading market headlines..." : "Market news unavailable right now."}</span>
         )}

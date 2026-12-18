@@ -1,3 +1,4 @@
+import { NUM } from "../../theme/numeric";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useLang } from "../../i18n/translations";
 import { hubText } from "./homeHubLang";
@@ -71,8 +72,8 @@ export default function HomeBreakoutRadar(props){
         return (
           <div role="row" key={r.sym} onClick={props.fill ? function(){ onStock(r.sym); } : undefined} style={{cursor:props.fill ? "pointer" : "default",display:"grid",gridTemplateColumns:GRID,gap:8,alignItems:"center",rowGap:4,padding:compact ? "6px 6px" : "5px 6px",borderBottom:"1px solid "+c.border,borderLeft:"2px solid "+(r.dir == "down" ? c.down : c.up),minWidth:0}}>
             <span style={{fontSize:12,fontWeight:800,color:c.text1,whiteSpace:"normal",overflowWrap:"anywhere",wordBreak:"break-word",lineHeight:1.25,minWidth:0,...NUMF}}>{r.sym}</span>
-            <span style={{fontSize:12,color:c.text1,textAlign:"right",whiteSpace:"nowrap",...NUMF}}>{num(r.ltp, 2)}</span>
-            <span style={{fontSize:12,fontWeight:700,color:col,textAlign:"right",whiteSpace:"nowrap",...NUMF}}>{p ? p + "%" : "--"}</span>
+            <span style={{...NUM,color:c.text1,textAlign:"right",whiteSpace:"nowrap"}}>{num(r.ltp, 2)}</span>
+            <span style={{...NUM,color:col,textAlign:"right",whiteSpace:"nowrap"}}>{p ? p + "%" : "--"}</span>
             <button type="button" onClick={function(e){ e.stopPropagation(); onStock(r.sym); }} title={props.openLabel || tx.analyze}
               style={{justifySelf:"end",marginLeft:4,background:"none",border:"1px solid "+c.blue,borderRadius:3,color:c.blue,fontSize:11,fontWeight:800,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{props.openLabel || "360\u00b0"}</button>
             {tags}

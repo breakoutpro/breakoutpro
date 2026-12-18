@@ -3,7 +3,6 @@ import HomeLanding from "./HomeLanding";
 import HomeFeatureGrid from "./HomeFeatureGrid";
 import HomeBreakoutRadar from "./HomeBreakoutRadar";
 import HomeMarketPulse from "./HomeMarketPulse";
-import HomeDailyBanner from "./HomeDailyBanner";
 
 // BreakoutPro - home/HomeHub.jsx
 // The body of Home, shared by Mobile, Tablet, Laptop and Desktop.
@@ -15,8 +14,9 @@ import HomeDailyBanner from "./HomeDailyBanner";
 //     2 two columns of live data: Top Live Breakouts / Movers (top 5 with
 //       LTP, % change and a data tag; a tap opens Scalper Mode) | AI Market
 //       Pulse (NIFTY vs CPR, FII / DII flow, PCR; data only)
-//     3 the Daily Market Banner bar (Download / Share), admins only
-//   The index strip, the breaking news line and the top tabs sit above
+//   The Daily Market Banner (Download / Share) is NOT on Home: it has its
+//   own admin-only menu entry (DailyBannerScreen).
+//   The index strip, the breaking news line and the one top nav row sit above
 //   (layout files). Secondary tools live in the More menu.
 // Breakout Pro is analysis and education, not a brokerage: no order
 // buttons, no Bullish / Bearish or buy / sell wording.
@@ -45,7 +45,6 @@ function Workspace(props){
         <HomeBreakoutRadar scan={scan} onStock={openStock} setTab={props.setTab} max={5} compact={mobile} fill={true} title="Top Live Breakouts / Movers" openLabel="Chart"/>
         <HomeMarketPulse mm={props.mm} scan={scan} setTab={props.setTab}/>
       </div>
-      {props.isAdmin ? <div data-testid="home-admin-banner"><HomeDailyBanner compact={mobile}/></div> : null}
     </div>
   );
 }

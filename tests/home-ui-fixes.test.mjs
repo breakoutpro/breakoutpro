@@ -7,9 +7,9 @@ var app = read("src/App.jsx");
 test("welcome modal does not open on startup", function(){
   assert.ok(/\[showTutorial,setShowTutorial\]\s*=\s*useState\(false\)/.test(app));
 });
-test("notification banner removed, tab bar kept, permission API untouched elsewhere", function(){
+test("notification banner removed, one main nav kept, permission API untouched elsewhere", function(){
   assert.ok(app.indexOf("Enable Alert Notifications") < 0);
-  assert.ok(app.indexOf("<TabBar") >= 0);
+  assert.ok(app.indexOf("<MainNav") >= 0);
 });
 test("back navigation is history aware", function(){
   assert.ok(app.indexOf("function goBack()") >= 0 && app.indexOf("window.history.back()") >= 0);

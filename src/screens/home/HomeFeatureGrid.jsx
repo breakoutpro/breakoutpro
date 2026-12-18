@@ -1,6 +1,5 @@
 import { useTheme } from "../../theme/ThemeProvider";
-import { FeatureTile } from "../../brand/FeatureIcons";
-import { BRAND } from "../../brand/brandMark";
+import { FeatureTile, FEATURE_COLORS } from "../../brand/FeatureIcons";
 
 // BreakoutPro - home/HomeFeatureGrid.jsx
 // Logged-in Home: ONE compact row of the 4 core live tools (Dec 18, his
@@ -9,6 +8,9 @@ import { BRAND } from "../../brand/brandMark";
 // Trading, Trading Journal, Heatmap, Economic Calendar, Tools Hub and Learn
 // live in the top "More" menu (laptop) and the side menu (phone), not here.
 // Laptop / tablet: 4 across. Phone: 2 x 2.
+// Dec 18 follow-up: same look as the panels under them (square-ish corners,
+// a 2px coloured top rule, one title size, no shadow) and an "Open" mark so
+// it is clear one tap opens the tool straight away.
 // props: setTab, onOptions, onScalp, variant
 // Rules: no backtick, no triple-equals, ASCII only.
 
@@ -28,16 +30,18 @@ export default function HomeFeatureGrid(props){
     if(props.setTab) props.setTab(f.tab);
   }
   return (
-    <div data-testid="home-feature-grid" style={{display:"grid",gridTemplateColumns:mobile ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))",gap:mobile ? 8 : 10}}>
+    <div data-testid="home-feature-grid" style={{display:"grid",gridTemplateColumns:mobile ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))",gap:mobile ? 8 : 12}}>
       {HOME_FEATURES.map(function(f){
+        var col = FEATURE_COLORS[f.id] || c.blue;
         return (
-          <button key={f.id} data-testid="home-feature" onClick={function(){ open(f); }}
-            style={{display:"flex",alignItems:"center",gap:mobile ? 9 : 12,background:c.card,border:"1px solid " + c.border,borderRadius:12,padding:mobile ? "10px 10px" : "12px 14px",cursor:"pointer",textAlign:"left",fontFamily:"inherit",minWidth:0,boxShadow:c.scheme == "light" ? "0 1px 3px rgba(15,23,42,0.06)" : "none"}}>
-            <FeatureTile id={f.id} size={mobile ? 34 : 40}/>
-            <span style={{display:"flex",flexDirection:"column",gap:3,minWidth:0}}>
-              <span style={{fontFamily:BRAND.headFont,fontSize:mobile ? 13 : 15,fontWeight:800,color:c.text1,lineHeight:1.2}}>{f.title}</span>
-              <span style={{fontSize:mobile ? 11 : 12,color:c.text2,lineHeight:1.3,fontWeight:500}}>{f.text}</span>
+          <button key={f.id} type="button" data-testid="home-feature" onClick={function(){ open(f); }} aria-label={"Open " + f.title}
+            style={{display:"flex",alignItems:"center",gap:10,background:c.card,border:"1px solid " + c.border,borderTop:"2px solid " + col,borderRadius:6,padding:mobile ? "9px 9px" : "10px 12px",cursor:"pointer",textAlign:"left",fontFamily:"inherit",minWidth:0,boxSizing:"border-box",width:"100%"}}>
+            <FeatureTile id={f.id} size={mobile ? 30 : 34}/>
+            <span style={{display:"flex",flexDirection:"column",gap:2,minWidth:0,flex:1}}>
+              <span style={{fontSize:13,fontWeight:800,color:c.text1,lineHeight:1.2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{f.title}</span>
+              <span style={{fontSize:11,color:c.text2,lineHeight:1.3,fontWeight:500,overflow:"hidden",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical"}}>{f.text}</span>
             </span>
+            {mobile ? null : <span aria-hidden="true" style={{flexShrink:0,fontSize:11,fontWeight:800,color:c.blue,whiteSpace:"nowrap"}}>Open &#8250;</span>}
           </button>
         );
       })}

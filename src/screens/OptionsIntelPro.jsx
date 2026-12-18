@@ -113,9 +113,7 @@ export default function OptionsIntelPro(props){
             );
           })}
           </div>
-          <div style={{background:"rgba(249,115,22,0.06)",border:"1px solid rgba(249,115,22,0.15)",borderRadius:10,padding:12,marginTop:D.on?10:12}}>
-            <div style={{fontSize:12,color:T2,lineHeight:1.5}}>{t("opt.disclaimer")}</div>
-          </div>
+          {/* No disclaimer box here: the one SEBI disclaimer line is the app footer. */}
         </div>
       </div>
     );

@@ -1,10 +1,9 @@
 import { useTheme } from "../../theme/ThemeProvider";
 import { useMarketMood } from "../../hooks/useMarketMood";
 import { useSharedMood } from "../../state/sharedMood";
-import IndexStrip from "../../components/IndexStrip";
+import TickerBar from "../../components/TickerBar";
 import MarketNewsTicker from "../../components/MarketNewsTicker";
 import BrandLogo from "../../components/BrandLogo";
-import MarketStatusDot from "../../components/MarketStatusDot";
 import { useAlertCenter } from "../../hooks/useAlertCenter";
 import LangSwitch from "../../components/LangSwitch";
 import AuthButton from "../../components/AuthButton";
@@ -13,9 +12,9 @@ import HomeHub from "./HomeHub";
 
 // BreakoutPro - EquityHomeMobile.jsx
 // Mobile Home (360-430px), Market Intelligence Home (Dec 2026 redesign):
-// header (BreakoutPro logo, search icon, alerts, theme, language, Login /
-// Sign Up when signed out) with the small market status dot, slim one-line
-// index ticker (NIFTY 50, BANK NIFTY, SENSEX, INDIA VIX, GIFT NIFTY, CRUDE
+// compact header (BreakoutPro logo on the left; theme, language and Login on
+// the right before login; search, alerts, theme and language after login),
+// then the ticker sub-bar (market status pill + slim one-line index ticker (NIFTY 50, BANK NIFTY, SENSEX, INDIA VIX, GIFT NIFTY, CRUDE
 // OIL), the clickable breaking news line, then the shared HomeHub body
 // stacked: Intelligence Search Header + 4 mood badges, Live Breakout Radar,
 // Options & Smart Money Pulse, 24x7 Voice Co-Pilot, 6 Quick Access tiles.
@@ -60,17 +59,16 @@ function MobileHome(props){
       {/* HEADER */}
       <div style={{background:BG,borderBottom:"1px solid "+BD,padding:"8px 10px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:6,boxSizing:"border-box"}}>
         <div style={{display:"flex",alignItems:"center",gap:8,minWidth:0,flex:"1 1 auto",overflow:"hidden"}}>
-          <BrandLogo size={26} fontSize={17}/>
-          {!(guest && narrow) ? <MarketStatusDot compact={true} fontSize={11}/> : null}
+          <BrandLogo size={narrow ? 24 : 26} fontSize={narrow ? 16 : 17}/>
         </div>
         <div style={{display:"flex",alignItems:"center",gap:2,flexShrink:0}}>
-          <button onClick={function(){setTab("search");}} aria-label="Search" style={iconBtn}>
+          {!guest ? <button onClick={function(){setTab("search");}} aria-label="Search" style={iconBtn}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          </button>
-          <button onClick={function(){setTab("alerts");}} aria-label="Alerts" style={iconBtn}>
+          </button> : null}
+          {!guest ? <button onClick={function(){setTab("alerts");}} aria-label="Alerts" style={iconBtn}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2" strokeLinecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
             {armedRules>0 ? <span style={{position:"absolute",top:7,right:8,width:7,height:7,borderRadius:"50%",background:RED,border:"1px solid "+BG}}></span> : null}
-          </button>
+          </button> : null}
           <button onClick={function(){ theme.setTheme(isDark ? "light" : "dark"); }} aria-label={isDark ? "Switch to Light" : "Switch to Dark"} style={iconBtn}>
             {isDark ? (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
@@ -85,7 +83,7 @@ function MobileHome(props){
 
       {/* INDEX STRIP + NEWS + MARKET INTELLIGENCE */}
       <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:10}}>
-        <IndexStrip mm={mm} slim={true} setTab={setTab}/>
+        <TickerBar mm={mm} setTab={setTab}/>
         <MarketNewsTicker compact={true} radius={8} mb={0}/>
         <HomeHub variant="mobile" mm={mm} setTab={setTab} onStock={props.onStock} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} onLogin={props.onLogin}/>
       </div>

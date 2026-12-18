@@ -28,10 +28,12 @@ var TradingJournalHome = lazy(function(){ return import("./screens/TradingJourna
 import SplashScreen from "./screens/SplashScreen";
 import LoginScreen from "./screens/LoginScreen";
 import AuthButton from "./components/AuthButton";
+import { needsLogin, loginReasonFor, showBottomNav } from "./state/authGate";
 
-// Open access: Home, indices, breadth, news, search and the market screens
-// need no account. Only these screens ask a visitor to log in first; the
-// value is the line shown on the login modal.
+// Strict login guard (state/authGate.js): before login only the public
+// landing page (Home) opens; every other screen asks the visitor to log in.
+// These screens keep their own line on the login modal; the rest show
+// "Login to open your Pro workspace".
 var LOGIN_TABS = {
   smartwatch:"Login to use the Smart Watchlist Bot",
   alerts:"Login to set your custom voice alerts",
@@ -187,7 +189,7 @@ function MoreScreen(props) {
       {id:"newsstudio", label:"AI News Studio",       sub:"Real headlines, AI sentiment, shareable cards"},
       {id:"academy",    label:"Trading Academy",       sub:"Structured lessons, quizzes, real progress tracking"},
       {id:"aimentor",   label:"AI Mentor",              sub:"Ask trading questions, offline rule-based answers"},
-      {id:"optionsintelpro", label:"Options Intelligence Pro", sub:"Greeks, Max Pain, PCR, IV Crush - fully offline"},
+      {id:"optionsintelpro", label:"Options Intelligence Pro", sub:"Greeks, Max Pain, PCR, IV Crush analytics"},
       {id:"pazones", label:"Smart Price Action Zones", sub:"Historical support/resistance zones - educational analysis"},
       {id:"rangeintel", label:"Range Intelligence", sub:"Multi-timeframe range structure - educational analysis"},
       {id:"stockresearchpro", label:"AI Stock Research Pro", sub:"Real technical analysis, honest data-availability"},
@@ -264,7 +266,7 @@ function AppInner() {
   var pendingTab = useRef(null);
   function openLogin(t){
     pendingTab.current = t || null;
-    setLoginReason(t && LOGIN_TABS[t] ? LOGIN_TABS[t] : null);
+    setLoginReason(loginReasonFor(t, LOGIN_TABS));
     setLoginOpen(true);
   }
   function closeLogin(){ pendingTab.current = null; setLoginOpen(false); }
@@ -285,7 +287,7 @@ function AppInner() {
   }
   function setTab(newTab){
     if(!newTab) return;
-    if(!userRef.current && LOGIN_TABS[newTab]){ openLogin(newTab); return; }
+    if(needsLogin(newTab, userRef.current)){ openLogin(newTab); return; }
     var cur = tabRef.current;
     if(newTab == cur) return;
     var st = navStack.current;
@@ -364,7 +366,7 @@ function AppInner() {
       var st = e && e.state;
       if(st && st.bpNewsReader) return;
       var t = st && st.tab ? st.tab : "home";
-      if(!userRef.current && LOGIN_TABS[t]) t = "home";
+      if(needsLogin(t, userRef.current)) t = "home";
       var depth = st && st.depth != null ? Number(st.depth) : 0;
       navStack.current = navStack.current.slice(0, Math.max(0, depth));
       if(t == tabRef.current) return;
@@ -443,8 +445,8 @@ function AppInner() {
     try{localStorage.removeItem("bp_sess");}catch(e){}
     userRef.current = null;
     setSidebar(false);
-    // Stay in the app; leave a screen that needs an account.
-    if(LOGIN_TABS[tabRef.current]) setTab("home");
+    // Back to the public landing page: every other screen needs an account.
+    if(needsLogin(tabRef.current, null)) setTab("home");
   }
   function upgrade(plan){
     var nu=Object.assign({},user,{isPrem:true,plan:plan.id});
@@ -603,7 +605,7 @@ function AppInner() {
       {/* BUILD FIX: ExpiryAlertPopup render removed with its import above. */}
       {/* No alert-permission banner on open: alerts ask for permission from Settings and the Watchlist Bot. */}
       <DisclaimerTicker/>
-      {!isDesktop ? <TabBar tab={tab} setTab={setTab}/> : null}
+      {!isDesktop && showBottomNav(user) ? <TabBar tab={tab} setTab={setTab}/> : null}
       {sidebar?(
         <div style={{position:"absolute",top:0,left:0,right:0,bottom:0,zIndex:200,display:"flex"}}>
           <div style={{width:260,background:theme.c.card,borderRight:"1px solid "+theme.c.border,display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
@@ -692,7 +694,7 @@ function GlobalHeader(props){
     <div style={{height:64,flexShrink:0,display:"flex",alignItems:"center",padding:"0 20px",borderBottom:"1px solid "+BD,gap:14,background:BG}}>
       <BrandLogo size={28} fontSize={18} onClick={function(){props.setTab("home");}}/>
       <MarketStatusDot compact={true}/>
-      <div style={{position:"relative",flex:1,maxWidth:220}}>
+      {props.user ? <div style={{position:"relative",flex:1,maxWidth:220}}>
         <input
           value={query}
           onChange={function(e){setQuery(e.target.value);}}
@@ -713,8 +715,8 @@ function GlobalHeader(props){
             })}
           </div>
         ) : null}
-      </div>
-      <div style={{display:"flex",alignItems:"center",gap:2}}>
+      </div> : null}
+      {props.user ? <div style={{display:"flex",alignItems:"center",gap:2}}>
         {[
           {label:"Home",id:"home",match:["home"]},
           {label:"Scalper",id:"scalper",match:["scalper"]},
@@ -749,11 +751,11 @@ function GlobalHeader(props){
             </div>
           ) : null}
         </div>
-      </div>
+      </div> : null}
       <div style={{flex:1}}></div>
       <button onClick={function(){theme.setTheme(isDarkTheme?"light":"dark");}} title={isDarkTheme?"Switch to Light":"Switch to Dark"} style={{background:"none",border:"1px solid "+BD,borderRadius:8,width:30,height:30,cursor:"pointer",color:T1,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center"}}>{isDarkTheme?"\u2600":"\u263E"}</button>
       <LangSwitch height={30} fontSize={12}/>
-      <button onClick={function(){props.setTab("alerts");}} title="Alerts" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128276;</button>
+      {props.user ? <button onClick={function(){props.setTab("alerts");}} title="Alerts" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128276;</button> : null}
       {!props.user ? <AuthButton onClick={props.onLogin}/> : (
       <div style={{position:"relative"}}>
         <button

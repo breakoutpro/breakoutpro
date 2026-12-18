@@ -26,6 +26,18 @@ export function topMovers(movers, n){
   }).slice().sort(function(a, b){ return Math.abs(b.chgPct) - Math.abs(a.chgPct); }).slice(0, n || 3);
 }
 
+// Pro tools shown as locked chips before login. Each chip opens login.
+var LOCKED_FEATURES = ["Breakout Radar", "Options Pulse", "Voice Co-Pilot", "Pro Screener", "Options Lab"];
+
+function LockIcon(props){
+  return (
+    <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke={props.color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+      <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+    </svg>
+  );
+}
+
 export default function HomeLanding(props){
   var c = useTheme().c;
   var tx = landingText(useLang());
@@ -91,7 +103,19 @@ export default function HomeLanding(props){
         <h1 style={{margin:0,fontSize:mobile ? 28 : 44,lineHeight:1.12,fontWeight:900,letterSpacing:-0.5,color:c.text1}}>{tx.title}</h1>
         <p style={{margin:0,fontSize:mobile ? 15 : 17,lineHeight:1.55,color:c.text2,maxWidth:600}}>{tx.sub}</p>
         <div style={{marginTop:4}}>{cta}</div>
-        <p style={{margin:0,fontSize:12.5,lineHeight:1.5,color:c.text3,maxWidth:560}}>{tx.unlock}</p>
+        <div data-testid="landing-features" style={{display:"flex",flexDirection:"column",gap:8,maxWidth:600}}>
+          <span style={{fontSize:11,fontWeight:800,letterSpacing:0.8,textTransform:"uppercase",color:c.text3}}>{tx.unlockT}</span>
+          <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+            {LOCKED_FEATURES.map(function(f){
+              return (
+                <button key={f} type="button" data-testid="landing-feature" aria-label={f + ", " + tx.unlockT} onClick={function(){ if(props.onLogin) props.onLogin(); }}
+                  style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 10px",borderRadius:999,border:"1px solid "+c.border,background:c.card,color:c.text2,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>
+                  <LockIcon color={c.text3}/>{f}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
       {snapshot}
     </div>

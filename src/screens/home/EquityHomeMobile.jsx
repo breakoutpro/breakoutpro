@@ -8,18 +8,18 @@ import { useAlertCenter } from "../../hooks/useAlertCenter";
 import AuthButton from "../../components/AuthButton";
 import { useResponsive } from "../../hooks/useResponsive";
 import HomeHub from "./HomeHub";
-import SectionTabs from "../../components/SectionTabs";
+import MainNav from "../../components/MainNav";
 
 // BreakoutPro - EquityHomeMobile.jsx
 // Mobile Home (360-430px). Dec 18 follow-up (his feedback): same design as
 // the laptop Home. Before login: logo, theme and ONE Login button in the
 // header, then the short about-the-app landing (HomeLanding). No index
 // ticker, no news and no menu before login. After login: menu, logo,
-// search, alerts and theme; the top tabs (Overview / Indices / FII/DII /
-// Options / News); the slim index ticker and breaking news line; then the
+// search, alerts and theme; ONE nav row (Home / Markets / Scanner /
+// Options / FII/DII / News / Portfolio / More, no bottom bar); the slim index ticker and breaking news line; then the
 // feature grid (HomeHub). Language lives in Settings only.
 // No raw price tables: Breakout Pro is analysis and education, not a broker.
-// The ONE Scalper button is the centre tab of the bottom navigation bar.
+// Scalper Mode opens from the first tool card on Home.
 // The single disclaimer line is the app shell's footer (not repeated here).
 // DATA RULES (real data only): indices from the ONE app-wide market feed
 // (MoodProvider); radar / breadth / CPR from /api/scanner-data; options from
@@ -83,7 +83,7 @@ function MobileHome(props){
         </div>
       </div>
 
-      {!guest ? <SectionTabs tab="home" setTab={setTab}/> : null}
+      {!guest ? <MainNav variant="row" tab="home" setTab={setTab} isAdmin={props.isAdmin} onMore={props.onMenu}/> : null}
 
       {/* INDEX STRIP + NEWS + MARKET INTELLIGENCE */}
       <div style={{padding:"8px 10px 0",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:10}}>

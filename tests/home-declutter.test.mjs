@@ -63,10 +63,10 @@ test("one Scalper entry: navigation only, none on Home or the mobile top bar", f
     var s = read(f);
     assert.ok(!/Launch Scalper|Scalper &#9889;|HomeModePills|onScalp\(/.test(s), f);
   });
-  // Dec 18 2026 concept: bottom nav is Home / Markets / Scanner / Options /
-  // Portfolio; Scalper Mode lives in the side menu and the More menu.
-  var bar = read("src/components/TabBar.jsx");
-  ["\"Home\"", "\"Markets\"", "\"Scanner\"", "\"Options\"", "\"Portfolio\""].forEach(function(l){ assert.ok(bar.indexOf(l) >= 0, "bottom nav " + l); });
+  // Dec 18: ONE top nav row (no bottom bar): Home / Markets / Scanner /
+  // Options / FII/DII / News / Portfolio / More.
+  var bar = read("src/components/MainNav.jsx");
+  ["\"Home\"", "\"Markets\"", "\"Scanner\"", "\"Options\"", "\"FII/DII\"", "\"News\"", "\"Portfolio\"", "More &#9662;"].forEach(function(l){ assert.ok(bar.indexOf(l) >= 0, "main nav " + l); });
   assert.ok(bar.indexOf("Scalper &#9889;") < 0);
   var app = read("src/App.jsx");
   assert.ok(app.indexOf("Scalper Mode") >= 0, "Scalper Mode is still one tap away in the menus");
@@ -84,12 +84,13 @@ test("Home: strip + news after login, a feature grid, no price tables (Dec 18)",
     assert.ok(s.indexOf("SEBI-registered") < 0, f + " repeats the disclaimer");
   });
   var hub = read("src/screens/home/HomeHub.jsx");
-  // Dec 18 (his ask): 4 core tools, then live movers | AI Market Pulse, then
-  // the admin-only Daily Market Banner bar.
-  ["<HomeFeatureGrid", "<HomeBreakoutRadar", "<HomeMarketPulse", "props.isAdmin ? <div data-testid=\"home-admin-banner\"><HomeDailyBanner"].forEach(function(n){
+  // Dec 18 (his ask): 4 core tools, then live movers | AI Market Pulse. The
+  // Daily Market Banner has its own admin-only screen, not on Home.
+  ["<HomeFeatureGrid", "<HomeBreakoutRadar", "<HomeMarketPulse"].forEach(function(n){
     assert.ok(hub.indexOf(n) >= 0, "HomeHub needs " + n);
   });
-  assert.ok(hub.indexOf("<HomeFeatureGrid") < hub.indexOf("<HomeBreakoutRadar") && hub.indexOf("<HomeMarketPulse") < hub.indexOf("<HomeDailyBanner"), "tools, then live view, then banner");
+  assert.ok(hub.indexOf("<HomeFeatureGrid") < hub.indexOf("<HomeBreakoutRadar"), "tools, then live view");
+  assert.ok(hub.indexOf("HomeDailyBanner") < 0, "no banner on Home");
   ["<HomeIntelHeader", "<HomeOptionsPulse", "<HomeVoiceCopilot", "<HomeQuickTiles", "<HomeTraderDesk"].forEach(function(n){
     assert.ok(hub.indexOf(n) < 0, "Home stays clean, no " + n);
   });
@@ -138,5 +139,40 @@ test("new Home files follow the repo rules", function(){
     assert.ok(!/[!=]==/.test(s), f + " triple equals");
     assert.ok(s.length <= 14500, f + " is " + s.length + " bytes");
     assert.ok(!/Buy now|Sell now|Place order|Math\.random/i.test(s), f);
+  });
+});
+
+test("Dec 18: ONE top nav row on laptop and phone, no duplicate bars", function(){
+  var app = read("src/App.jsx");
+  assert.ok(app.indexOf('<MainNav variant="header"') > 0, "laptop header has the one nav row");
+  assert.ok(app.indexOf('<MainNav variant="row"') > 0, "phone / tablet screens have the one nav row");
+  assert.ok(app.indexOf("<TabBar") < 0 && app.indexOf("<SectionTabs") < 0, "no bottom bar, no second tab row");
+  assert.ok(app.indexOf('{label:"Markets",id:"markets"') < 0 && app.indexOf('{label:"Market Pulse",id:"markets"}') < 0, "Markets is not repeated in the menus");
+  ["src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx"].forEach(function(f){
+    var s = read(f);
+    assert.ok(s.indexOf("<SectionTabs") < 0, f + " has no second tab row");
+  });
+  assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("props.user && tablet ? <div style={{marginBottom:8}}><MainNav") > 0, "laptop Home draws no extra row");
+});
+
+test("Dec 18: breaking news shows one headline at a time, every 10 seconds", function(){
+  var s = read("src/components/MarketNewsTicker.jsx");
+  assert.ok(s.indexOf("bpNewsRun") < 0 && s.indexOf("translateX") < 0, "no scrolling marquee");
+  assert.ok(s.indexOf("export var ROTATE_MS = 10000;") >= 0, "10 seconds");
+  assert.ok(s.indexOf("return (i + 1) % count;") > 0, "loops back to the first headline");
+});
+
+test("Dec 18: the 4 tool cards match the panels and open on click", function(){
+  var g = read("src/screens/home/HomeFeatureGrid.jsx");
+  assert.ok(g.indexOf('borderTop:"2px solid " + col,borderRadius:6') > 0, "same 2px top rule and corners as the panels");
+  assert.ok(g.indexOf("onClick={function(){ open(f); }}") > 0, "one tap opens the tool");
+  assert.ok(g.indexOf("boxShadow") < 0, "no mixed shadow style");
+});
+
+test("Dec 18: one size and bold weight for every market number", function(){
+  var n = read("src/theme/numeric.js");
+  assert.ok(n.indexOf('fontVariantNumeric:"tabular-nums", fontSize:NUM_SIZE, fontWeight:NUM_WEIGHT') > 0);
+  ["src/components/IndexStrip.jsx", "src/screens/home/HomeBreakoutRadar.jsx", "src/screens/home/HomeMarketPulse.jsx"].forEach(function(f){
+    assert.ok(read(f).indexOf("...NUM,") > 0, f + " uses the shared number style");
   });
 });

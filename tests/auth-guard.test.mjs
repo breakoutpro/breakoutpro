@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { needsLogin, loginReasonFor, showBottomNav, PUBLIC_TABS, LOCKED_REASON } from "../src/state/authGate.js";
+import { needsLogin, loginReasonFor, showBottomNav, showMainNav, PUBLIC_TABS, LOCKED_REASON } from "../src/state/authGate.js";
 
 function read(rel){ return fs.readFileSync(new URL("../" + rel, import.meta.url), "utf8"); }
 
@@ -26,7 +26,9 @@ test("App routes every locked tab to the login modal and hides the bottom nav be
   var app = read("src/App.jsx");
   assert.ok(app.indexOf("if(needsLogin(newTab, userRef.current)){ openLogin(newTab); return; }") > 0, "setTab guard");
   assert.ok(app.indexOf('if(needsLogin(t, userRef.current)) t = "home";') > 0, "back button guard");
-  assert.ok(app.indexOf("showBottomNav(user)") > 0, "bottom nav only after login");
+  assert.ok(app.indexOf("showMainNav(user)") > 0, "the one nav row only after login");
+  assert.equal(showMainNav(null), false);
+  assert.equal(showMainNav({ id:"u1" }), true);
   assert.ok(app.indexOf("loginReasonFor(t, LOGIN_TABS)") > 0);
 });
 

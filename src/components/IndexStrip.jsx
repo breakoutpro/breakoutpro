@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { NUM } from "../theme/numeric";
 import { useTheme } from "../theme/ThemeProvider";
 import { buildTickerItems, formatTickerValue, formatTickerPct, stateLabel } from "../state/marketTickerModel";
 import { signedNum } from "../screens/home/homeCleanModel";
@@ -63,8 +64,8 @@ export default function IndexStrip(props){
           <button key={it.key} type="button" onClick={function(){ if(it.route) go(it.route); }} style={cell} title={it.label + (it.asOf ? " as of " + it.asOf + " IST" : "")}>
             <div style={{fontSize:11,fontWeight:700,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{it.label}</div>
             <div style={{display:"flex",alignItems:"baseline",gap:6,flexWrap:wide ? "wrap" : "nowrap"}}>
-              <span style={{fontSize:wide ? 14 : 13,fontWeight:800,color:has ? c.text1 : c.text3,whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{val}</span>
-              {p ? <span style={{fontSize:11,fontWeight:700,color:col,whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{p}</span> : null}
+              <span style={{...NUM,color:has ? c.text1 : c.text3,whiteSpace:"nowrap"}}>{val}</span>
+              {p ? <span style={{...NUM,color:col,whiteSpace:"nowrap"}}>{p}</span> : null}
             </div>
             <div style={{fontSize:11,fontWeight:700,color:it.state == "live" ? c.up : c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{sub}</div>
           </button>
@@ -93,8 +94,8 @@ function SlimStrip(props){
       <button key={it.key} type="button" onClick={function(){ if(it.route) go(it.route); }} title={it.label + (has ? "" : " - data unavailable")}
         style={{display:"flex",alignItems:"center",gap:7,padding:"0 14px",background:"none",border:"none",borderRight:"1px solid "+c.border,cursor:it.route ? "pointer" : "default",fontFamily:"inherit",whiteSpace:"nowrap",color:c.text1,fontVariantNumeric:"tabular-nums"}}>
         <span style={{fontSize:11,fontWeight:800,color:c.text2}}>{it.label}</span>
-        <span style={{fontSize:12,fontWeight:800,color:has ? c.text1 : c.text3}}>{val}</span>
-        {chg ? <span style={{fontSize:11,fontWeight:700,color:col}}>{chg}</span> : null}
+        <span style={{...NUM,color:has ? c.text1 : c.text3}}>{val}</span>
+        {chg ? <span style={{...NUM,color:col}}>{chg}</span> : null}
       </button>
     );
   }

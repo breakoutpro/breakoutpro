@@ -2,7 +2,8 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useFiiDii } from "../../state/fiiDiiFeed";
 import { useOptionChainSnapshot } from "../../hooks/useOptionChainSnapshot";
 import { pulseLines } from "./homePulseModel";
-import { HubCard, NUMF } from "./HomeUi";
+import { HubCard } from "./HomeUi";
+import { NUM } from "../../theme/numeric";
 
 // BreakoutPro - home/HomeMarketPulse.jsx
 // "AI Market Pulse" on the logged-in Home (Dec 18, his ask): a compact
@@ -35,7 +36,7 @@ export default function HomeMarketPulse(props){
               <span style={{width:7,height:7,borderRadius:"50%",background:dots[l.id],marginTop:5,flexShrink:0}}></span>
               <span style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
                 <span style={{fontSize:11,fontWeight:800,letterSpacing:0.5,color:c.text3}}>{l.label}</span>
-                <span style={{fontSize:13,fontWeight:700,color:l.text ? c.text1 : c.text3,lineHeight:1.35,overflowWrap:"anywhere",...NUMF}}>{l.text || "Data unavailable"}</span>
+                <span style={{...NUM,color:l.text ? c.text1 : c.text3,lineHeight:1.35,overflowWrap:"anywhere"}}>{l.text || "Data unavailable"}</span>
               </span>
             </div>
           );

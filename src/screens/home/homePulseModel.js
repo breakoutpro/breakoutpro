@@ -77,3 +77,36 @@ export function pulseLines(q, levels, fd, s){
   out.push({ id:"pcr", label:"PCR", text:line3 });
   return out;
 }
+
+// Dec 18 (round 5): the same live values as 3 short cells for the compact
+// "AI Market Pulse" strip: NIFTY vs CPR, FII / DII net, PCR. Data only.
+// Each cell: { id, label, value, sub, tone } - value null -> Data unavailable.
+// tone: "up" / "down" / null (colour of the value only, not a call).
+export function pulseStrip(q, levels, fd, s){
+  var out = [];
+  var ltp = q && isNum(q.ltp) ? q.ltp : null;
+  var niftySub = null;
+  if(ltp != null){
+    var parts = [];
+    if(pct(q.chgPct)) parts.push(pct(q.chgPct) + " vs prev close");
+    var lv = niftyLevel(levels);
+    var k = lv ? calcCpr(lv.prevHigh, lv.prevLow, lv.prevClose) : null;
+    if(k){
+      if(ltp > k.tc) parts.push("Above CPR");
+      else if(ltp < k.bc) parts.push("Below CPR");
+      else parts.push("Inside CPR");
+    }
+    niftySub = parts.length ? parts.join(" | ") : null;
+  }
+  out.push({ id:"nifty", label:"NIFTY Bias (data)", value:ltp != null ? n2(ltp, 2) : null, sub:niftySub,
+    tone:q && isNum(q.chgPct) ? (q.chgPct > 0 ? "up" : (q.chgPct < 0 ? "down" : null)) : null });
+  var fii = null, dii = null;
+  if(fd && fd.state == "live" && fd.data){
+    fii = fd.data.fii && isNum(fd.data.fii.net) ? fd.data.fii.net : null;
+    dii = fd.data.dii && isNum(fd.data.dii.net) ? fd.data.dii.net : null;
+  }
+  out.push({ id:"flow", label:"FII / DII net", value:fii != null ? "FII " + fmtCr(fii, true) + " cr" : null,
+    sub:dii != null ? "DII " + fmtCr(dii, true) + " cr" : null, tone:fii != null ? (fii > 0 ? "up" : (fii < 0 ? "down" : null)) : null });
+  out.push({ id:"pcr", label:"NIFTY PCR", value:s && isNum(s.pcr) ? s.pcr.toFixed(2) : null, sub:s && isNum(s.pcr) ? "Data Only" : null, tone:null });
+  return out;
+}

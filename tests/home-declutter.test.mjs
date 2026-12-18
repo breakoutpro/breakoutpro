@@ -95,10 +95,10 @@ test("Home: strip + news after login, a feature grid, no price tables (Dec 18)",
     assert.ok(hub.indexOf(n) < 0, "Home stays clean, no " + n);
   });
   var grid = read("src/screens/home/HomeFeatureGrid.jsx");
-  assert.equal((grid.match(/\{ id:"/g) || []).length, 4, "exactly 4 core tools");
-  assert.ok(grid.indexOf("repeat(4, minmax(0, 1fr))") >= 0, "one row of 4 on laptop");
+  assert.equal((grid.match(/\{ id:"/g) || []).length, 3, "exactly 3 core tools (Live Scanner card removed, Dec 18 round 5)");
+  assert.ok(grid.indexOf("repeat(\" + HOME_FEATURES.length + \", minmax(0, 1fr))") >= 0, "one row of tools");
   assert.ok(!/Chartink|Sensibull|Opstra|StockEdge|Moneycontrol|TradingView|Varsity|Zerodha/.test(grid), "tiles show Breakout Pro's own names only");
-  ["\"scan\"", "\"scalper\"", "\"smartwatch\"", "\"optionsintelpro\"", "onOptions"].forEach(function(r){ assert.ok(grid.indexOf(r) >= 0, "tile route " + r); });
+  ["\"scalper\"", "\"smartwatch\"", "\"optionsintelpro\"", "onOptions"].forEach(function(r){ assert.ok(grid.indexOf(r) >= 0, "tile route " + r); });
   assert.ok(grid.indexOf("\"chart\"") < 0, "no separate Charts card: charts are inside Scalper Mode");
   var more = read("src/App.jsx");
   ["{label:\"Paper Trading\",id:\"paper\"}", "{label:\"Trading Journal\",id:\"journal\"}", "{label:\"Heatmap\",id:\"marketheatmap\"}", "{label:\"Economic Calendar\",id:\"econcalendar\"}", "{label:\"Tools Hub\",id:\"tools\"}", "{label:\"Learn\",id:\"academy\"}"].forEach(function(m){
@@ -162,7 +162,7 @@ test("Dec 18: breaking news shows one headline at a time, every 10 seconds", fun
   assert.ok(s.indexOf("return (i + 1) % count;") > 0, "loops back to the first headline");
 });
 
-test("Dec 18: the 4 tool cards match the panels and open on click", function(){
+test("Dec 18: the tool cards match the panels and open on click", function(){
   var g = read("src/screens/home/HomeFeatureGrid.jsx");
   assert.ok(g.indexOf('borderTop:"2px solid " + col,borderRadius:6') > 0, "same 2px top rule and corners as the panels");
   assert.ok(g.indexOf("onClick={function(){ open(f); }}") > 0, "one tap opens the tool");
@@ -175,4 +175,73 @@ test("Dec 18: one size and bold weight for every market number", function(){
   ["src/components/IndexStrip.jsx", "src/screens/home/HomeBreakoutRadar.jsx", "src/screens/home/HomeMarketPulse.jsx"].forEach(function(f){
     assert.ok(read(f).indexOf("...NUM,") > 0, f + " uses the shared number style");
   });
+});
+
+test("Dec 18 round 5: minimal status dot, green open / red closed, with a tooltip", function(){
+  var d = read("src/components/MarketStatusDot.jsx");
+  assert.ok(d.indexOf("{mkt.label}</span>") < 0, "no text pill");
+  assert.ok(d.indexOf('"#16A34A"') > 0 && d.indexOf('"#DC2626"') > 0, "green and red");
+  assert.ok(d.indexOf("title={tip}") > 0, "hover tooltip");
+  assert.ok(read("src/App.jsx").indexOf("<BrandLogo size={30} fontSize={17} onClick={function(){props.setTab(\"home\");}}/>\n      <MarketStatusDot/>") > 0, "laptop: dot right after the logo");
+});
+
+test("Dec 18 round 5: breaking news wraps to 2 lines with a 10s countdown ring", function(){
+  var s = read("src/components/MarketNewsTicker.jsx");
+  assert.ok(s.indexOf("WebkitLineClamp:2") > 0, "2-line headline");
+  assert.ok(s.indexOf("<CountdownRing") > 0 && s.indexOf("strokeDashoffset") > 0, "countdown ring");
+  assert.ok(s.indexOf("height:32,") < 0, "bar is no longer fixed to one line");
+});
+
+test("Dec 18 round 5: Home = 3 tools, pulse strip, movers | swing with top 2 each", function(){
+  var hub = read("src/screens/home/HomeHub.jsx");
+  var a = hub.indexOf("<HomeFeatureGrid"), b = hub.indexOf("<HomeMarketPulse"), c1 = hub.indexOf("<HomeBreakoutRadar"), d = hub.indexOf("<HomeSwingCard");
+  assert.ok(a > 0 && a < b && b < c1 && c1 < d, "tools, pulse strip, then the two cards");
+  assert.ok(hub.indexOf("max={2}") > 0 && (hub.match(/max=\{2\}/g) || []).length == 2, "top 2 stocks in each card");
+  assert.ok(hub.indexOf('"repeat(2, minmax(0, 1fr))"') > 0, "two equal columns");
+  var radar = read("src/screens/home/HomeBreakoutRadar.jsx");
+  assert.ok(radar.indexOf("onClick={props.fill ? function(){ go(\"scan\"); } : undefined}") > 0, "card opens the full scanner");
+  var swing = read("src/screens/home/HomeSwingCard.jsx");
+  assert.ok(swing.indexOf("go(\"swing\")") > 0 && swing.indexOf("View All") > 0, "View All opens the swing table");
+  assert.ok(read("src/App.jsx").indexOf("tab==\"swing\"") > 0, "swing screen is routed");
+});
+
+test("Dec 18 round 5: swing filters are data only (no buy / sell / target)", async function(){
+  var m = await import("../src/screens/home/swingModel.js");
+  var large = [
+    { sym:"AAA", ltp:110, ema20:105, ema50:100, rsi14:60, atrMove:1.4, chg5d:3, cap:"large" },
+    { sym:"BBB", ltp:90, ema20:95, ema50:100, rsi14:40, atrMove:0.2, chg5d:-1, cap:"large" }
+  ];
+  var mid = [ { sym:"CCC", ltp:52, ema20:50, ema50:48, rsi14:75, atrMove:1.1, chg5d:5, cap:"mid" } ];
+  var rows = m.swingRows(large, mid, true);
+  assert.deepEqual(rows.map(function(r){ return r.sym; }), ["AAA", "CCC"]);
+  assert.equal(rows[0].score, 3);
+  assert.equal(m.swingRows(large, mid, false).length, 3);
+  var all = read("src/screens/home/swingModel.js") + read("src/screens/home/HomeSwingCard.jsx") + read("src/screens/SwingScreen.jsx");
+  assert.ok(!/Bullish|Bearish|\bbuy\b|\bsell\b|target|stop ?loss|signal|profit/i.test(all.replace(/No buy \/ sell \/ target/g, "")), "data-only wording");
+  ["src/screens/home/swingModel.js", "src/screens/home/HomeSwingCard.jsx", "src/screens/SwingScreen.jsx", "src/components/MarketStatusDot.jsx", "src/components/MarketNewsTicker.jsx", "api/scanner-data.js"].forEach(function(f){
+    var s = read(f);
+    assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii");
+    assert.ok(s.indexOf("\u0060") < 0, f + " backtick");
+    assert.ok(!/[!=]==/.test(s), f + " triple equals");
+  });
+});
+
+test("Dec 18 round 5: AI Market Pulse is one compact strip of 3 data cells", async function(){
+  var m = await import("../src/screens/home/homePulseModel.js");
+  var cells = m.pulseStrip({ ltp:26000, chgPct:0.5 }, [], { state:"live", data:{ fii:{ net:-1200 }, dii:{ net:900 } } }, { pcr:0.93 });
+  assert.deepEqual(cells.map(function(x){ return x.id; }), ["nifty", "flow", "pcr"]);
+  assert.equal(cells[2].value, "0.93");
+  assert.equal(cells[2].sub, "Data Only");
+  var none = m.pulseStrip(null, [], null, null);
+  none.forEach(function(x){ assert.equal(x.value, null); });
+  var p = read("src/screens/home/HomeMarketPulse.jsx");
+  assert.ok(p.indexOf("<HubCard") < 0, "no big card");
+  assert.ok(p.indexOf("Data unavailable") > 0);
+});
+
+test("Dec 18 round 5: scanner API adds ATR 14 and a mid-cap universe", function(){
+  var s = read("api/scanner-data.js");
+  assert.ok(s.indexOf("atr14: atr14") > 0 && s.indexOf("atrMove:") > 0);
+  assert.ok(s.indexOf("var MIDCAPS = [") > 0 && s.indexOf('uni == "midcap"') > 0);
+  assert.ok(read("src/state/liveFeeds.js").indexOf('"/api/scanner-data?universe=midcap"') > 0);
 });

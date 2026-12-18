@@ -61,11 +61,12 @@ export function FnTag(p){
 // Terminal panel for the Market Intelligence Home: a slim header bar (code
 // tag, title, live dot, right node) over a dense body.
 // props: title, sub (shown as a tooltip and a small grey line), code, accent
-//        (colour of the 2px top rule), right (node), children, testid
+//        (colour of the 2px top rule), right (node), children, testid,
+//        onClick (optional: the whole card opens its full view, Dec 18)
 export function HubCard(p){
   var c = useTheme().c;
   return (
-    <div data-testid={p.testid} style={{background:c.card,border:"1px solid "+c.border,borderTop:"2px solid "+(p.accent || c.blue),borderRadius:6,boxSizing:"border-box",width:"100%",minWidth:0,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+    <div data-testid={p.testid} onClick={p.onClick} style={{cursor:p.onClick ? "pointer" : "default",background:c.card,border:"1px solid "+c.border,borderTop:"2px solid "+(p.accent || c.blue),borderRadius:6,boxSizing:"border-box",width:"100%",minWidth:0,display:"flex",flexDirection:"column",overflow:"hidden"}}>
       <div title={p.sub || ""} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"6px 10px",background:c.card2,borderBottom:"1px solid "+c.border,minHeight:32,boxSizing:"border-box"}}>
         <div style={{display:"flex",alignItems:"center",gap:7,minWidth:0}}>
           {p.code ? <FnTag code={p.code}/> : null}

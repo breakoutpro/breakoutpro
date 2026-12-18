@@ -66,6 +66,7 @@ var SettingsScreen = lazy(function(){ return import("./screens/Settings"); });
 var AIBriefing = lazy(function(){ return import("./screens/AIBriefing"); });
 var AdminShare = lazy(function(){ return import("./screens/AdminShare"); });
 var DailyBannerScreen = lazy(function(){ return import("./screens/DailyBannerScreen"); });
+var SwingScreen = lazy(function(){ return import("./screens/SwingScreen"); });
 var SocialStudio = lazy(function(){ return import("./screens/SocialStudio"); });
 var MorningPulse = lazy(function(){ return import("./screens/MorningPulse"); });
 var WatchlistScreen = lazy(function(){ return import("./screens/Watchlist"); });
@@ -484,7 +485,7 @@ function AppInner() {
   var hp={news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones","sector","rotation","banner"];
+  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones","sector","rotation","banner","swing"];
 
   function renderScreen(){
     // One shared market feed (mm) for every screen via MoodProvider, so
@@ -539,6 +540,7 @@ function AppInner() {
         {tab=="alertcenterpro" ? <AlertCenterPro onBack={function(){goBack("more");}}/> : null}
         {tab=="share"     ? <AdminShare isAdmin={isAdmin} setTab={setTab}/> : null}
         {tab=="banner"    ? <DailyBannerScreen isAdmin={isAdmin} setTab={setTab}/> : null}
+        {tab=="swing"     ? <SwingScreen isPrem={isPrem || isAdmin} setTab={setTab} onStock={openScalper}/> : null}
         {tab=="morning"   ? <MorningPulse/> : null}
         {tab=="commodity" ? <CommodityScreen setTab={setTab}/> : null}
         {tab=="watchlist" ? <WatchlistScreen setTab={setTab}/> : null}
@@ -707,7 +709,7 @@ function GlobalHeader(props){
   return (
     <div style={{height:64,flexShrink:0,display:"flex",alignItems:"center",padding:"0 20px",borderBottom:"1px solid "+BD,gap:14,background:BG}}>
       <BrandLogo size={30} fontSize={17} onClick={function(){props.setTab("home");}}/>
-      <MarketStatusDot compact={true}/>
+      <MarketStatusDot/>
       {props.user ? <div style={{position:"relative",flex:1,maxWidth:200,minWidth:120}}>
         <input
           value={query}

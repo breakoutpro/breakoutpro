@@ -9,13 +9,16 @@
 //   15m : Dhan 15 min           30m, 75m   : 15 min joined 2, 5
 //   125m: 25 min joined 5       1D         : Dhan daily
 //   1W  : daily joined Monday to Friday (IST week)
-// When Dhan does not answer (token missing or expired, rate limit, timeout) the same candles are
-// built from Yahoo's chart feed and the response says source:"yahoo". Nothing is filled or guessed.
+// When Dhan does not answer (token missing or expired, rate limit, timeout) Angel One is asked next
+// (when its keys are set; source:"angelone"), then Yahoo's chart feed (source:"yahoo").
+// Angel One has no 25 minute candles, so 125m is built from its 5 minute candles joined 25.
+// Nothing is filled or guessed.
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import { dhanPost, indexSecurity } from "./providers/dhan.js";
 import { securityIdFor } from "./instruments.js";
 import { getHistory } from "./marketFeed.js";
+import * as angel from "./providers/angelone.js";
 import { canonicalSymbol } from "../../src/market/marketData.js";
 
 var IST = 19800;          // seconds
@@ -144,6 +147,23 @@ async function fromDhan(sec, spec, nowSec){
   return { ok:true, rows:rows };
 }
 
+// Angel One base interval and how many of its candles make one Pro chart candle.
+export function angelPlan(spec){
+  if(spec.base == "25") return { base:"5", n:spec.n * 5 };
+  return { base:spec.base, n:spec.n };
+}
+
+async function fromAngel(sym, spec, sid, d){
+  if(!angel.isConfigured(d && d.env)) return { ok:false, reason:"angel_not_configured" };
+  var sec = angel.securityFor(sym, angel.INDEX_TOKENS[sym] ? null : sid);
+  if(!sec) return { ok:false, reason:"angel_no_token" };
+  var plan = angelPlan(spec);
+  var r = await angel.getCandles(sec, plan.base, spec.days, d);
+  if(!r.ok) return r;
+  if(spec.base != "D") r.rows = r.rows.filter(function(x){ var m = Math.floor(((x.t + IST) % 86400) / 60); return m >= OPEN_MIN && m < 930; });
+  return r.rows.length ? { ok:true, rows:r.rows, n:plan.n } : { ok:false, reason:"angel_empty" };
+}
+
 async function fromYahoo(sym, spec){
   var h = await getHistory(sym, spec.y[1], spec.y[0]);
   if(!h || !h.candles || !h.candles.length) return { ok:false, reason:h && h.reason ? "yahoo_" + h.reason : "yahoo_empty" };
@@ -163,10 +183,10 @@ export async function getProCandles(symbolIn, tfIn, opts){
   var nowSec = Math.floor((opts.now || Date.now()) / 1000);
 
   var idx = indexSecurity(sym);
-  var sec = null;
+  var sec = null, sid = null;
   if(idx) sec = { id:idx.id, seg:idx.seg, inst:"INDEX" };
   else {
-    var sid = await securityIdFor(sym).catch(function(){ return null; });
+    sid = await securityIdFor(sym).catch(function(){ return null; });
     if(sid) sec = { id:sid, seg:"NSE_EQ", inst:"EQUITY" };
   }
 
@@ -176,13 +196,18 @@ export async function getProCandles(symbolIn, tfIn, opts){
     if(got.ok) source = "dhan"; else notes.push(got.reason);
   } else notes.push("no_dhan_security_id");
   if(!got || !got.ok){
+    var ag = await fromAngel(sym, spec, sid, opts.angelDeps).catch(function(){ return { ok:false, reason:"angel_error" }; });
+    if(ag.ok){ got = ag; source = "angelone"; }
+    else if(ag.reason != "angel_not_configured") notes.push(ag.reason);
+  }
+  if(!got || !got.ok){
     got = await fromYahoo(sym, spec).catch(function(){ return { ok:false, reason:"yahoo_error" }; });
     if(got.ok) source = "yahoo"; else notes.push(got.reason);
   }
   if(!got.ok) return { ok:false, symbol:sym, tf:tf, reason:"no_candles", detail:notes };
 
   var rows = got.rows;
-  var n = source == "yahoo" ? spec.y[2] : spec.n;
+  var n = source == "yahoo" ? spec.y[2] : (source == "angelone" ? got.n : spec.n);
   if(tf == "1W") rows = joinWeekly(rows);
   else if(spec.base != "D") rows = joinIntraday(rows, n);
 
@@ -190,7 +215,7 @@ export async function getProCandles(symbolIn, tfIn, opts){
   if(rows.length > 2500) rows = rows.slice(rows.length - 2500);
   var hasVol = rows.some(function(r){ return r.v > 0; });
   return {
-    ok:true, symbol:sym, tf:tf, isIndex:!!idx, source:source, fallbackReason:source == "yahoo" ? notes.join(",") : null,
+    ok:true, symbol:sym, tf:tf, isIndex:!!idx, source:source, fallbackReason:source != "dhan" ? (notes.join(",") || null) : null,
     built:tf == "1W" ? "daily_joined_weekly" : (n > 1 ? "joined_" + n : "native"),
     volumeAvailable:hasVol, fetchedAt:Date.now(),
     candles:rows.map(function(r){ return [r.t, r.o, r.h, r.l, r.c, r.v]; })

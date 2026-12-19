@@ -311,7 +311,7 @@ export default function ProChart(props){
       <div style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:10, color:c.text3, paddingTop:4 }}>
         <span>Lines: PDH / PDL previous day (amber), Res / Sup swing levels, POC most traded price</span>
         <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" style={{ color:c.text3 }}>Charts by TradingView</a>
-        {state.source ? <span>{state.source == "dhan" ? "NSE Market Data" : "Market data"}{state.at ? " \u00b7 updated " + state.at + " IST" : ""}{state.built && state.built != "native" ? ", built from smaller candles" : ""}</span> : null}
+        {state.source ? <span>{(state.source == "dhan" || state.source == "angelone") ? "NSE Market Data" : "Market data"}{state.at ? " \u00b7 updated " + state.at + " IST" : ""}{state.built && state.built != "native" ? ", built from smaller candles" : ""}</span> : null}
         {state.isIndex ? <span>Index has no volume, so no volume profile</span> : null}
       </div>
     </div>

@@ -19,7 +19,7 @@ code expects; the first deployed call is the real test (see "Verify on first dep
 | Candles for Smart Alerts | `api/_lib/alertData.js` (Yahoo v8 chart) | Delayed by provider | Reused, not duplicated. |
 | Scanner | `api/scanner-data.js` (Yahoo v8 daily chart, 20 NIFTY names, one call each) | End-of-day candles | Unchanged (not in scope); a candidate for the shared cache later. |
 | Option chain, expiries | Dhan (`DHAN_ACCESS_TOKEN`, `DHAN_CLIENT_ID`), NIFTY/BANKNIFTY/SENSEX/FINNIFTY only | Provider-reported | Has its own 3 s floor, 8 s LIVE window, 120 s UNAVAILABLE cutoff. Unchanged. |
-| Futures | Angel One (`/api/futures-data`), NIFTY and BANKNIFTY only | Provider-reported | Unchanged. |
+| Live quotes + chart backup | Angel One SmartAPI (`api/_lib/providers/angelone.js`), only when `ANGELONE_ENABLED=true` and the four `ANGELONE_*` keys are set | Provider-reported, real time | Quotes: Angel One first (50 symbols, 1 request/s), Yahoo for the rest. Pro chart: Dhan, then Angel One, then Yahoo. Status: `/api/angelone` (see `docs/ANGELONE_SETUP.md`). |
 | Upstox LTP | `/api/upstox`, needs `UPSTOX_ACCESS_TOKEN`; no caller found in `src/` | Provider-reported | Unused. |
 | NSE direct | `/api/nse` (cookie scrape of nseindia.com) | Unknown | NSE blocks datacentre IPs often; no caller relied on for prices. |
 | Fundamentals, 52w, trending, IPO, commodities | IndianAPI (`INDIANAPI_KEY`) | n/a | Unchanged. |

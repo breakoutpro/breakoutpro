@@ -116,3 +116,12 @@ Then add in Vercel: `WHATSAPP_TOKEN` (permanent system-user token), `WHATSAPP_PH
 `WHATSAPP_DAILY_CAP` (per user per day, default 40) and `WHATSAPP_FREE=1` (let free users link too;
 default Pro only). Meta charges per template message; in India utility and authentication messages
 are about Rs 0.115 each (2026 rates), so 20 alerts a day for one user is roughly Rs 70 a month.
+
+### Option contracts from Scalper Mode
+
+An index option added to the alert bot from Scalper Mode (for example `NIFTY-25600-CE`) is checked by
+the same schedule. Its candles come from Dhan through this app's own
+`/api/market?action=procandles` route (nearest weekly expiry, same strike and side), so a valid
+`DHAN_ACCESS_TOKEN` is needed. Alerts read "NIFTY 25600 CE 5m Bullish Engulfing near support zone ...".
+Options use the same slots as stocks: 2 free, up to 25 on Pro. Optional `ALERTS_APP_URL` sets the site
+address the server reads from (default: Vercel's production URL, then https://www.breakoutpro.in).

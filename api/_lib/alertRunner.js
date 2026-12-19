@@ -12,7 +12,7 @@ import { waConfig, sendAlertWa } from "./whatsapp.js";
 import { allowedSymbols } from "../../src/alerts/alertRules.js";
 import { buildMessage } from "../../src/alerts/alertMessage.js";
 import { framesNeeded } from "./alertData.js";
-import { getSnapshots as defaultFetch } from "./marketFeed.js";
+import { getSnapshotsWithOptions as defaultFetch } from "./optionFeed.js";
 import { sendPush as defaultSend } from "./webpush.js";
 import * as S from "./alertStore.js";
 
@@ -88,7 +88,7 @@ export async function runAll(store, opts){
         need[sym].forEach(function(tf){ if(l.indexOf(tf) < 0) l.push(tf); });
       });
     });
-    if(Object.keys(union).length) snaps = await fetchSnaps(union, { now: now, fetchImpl: opts.fetchImpl });
+    if(Object.keys(union).length) snaps = await fetchSnaps(union, { now: now, fetchImpl: opts.fetchImpl, env: opts.env });
   } else summary.skipped = "market_" + summary.session;
 
   for(var j = 0; j < owners.length; j++){

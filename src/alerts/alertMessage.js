@@ -10,6 +10,8 @@ import { zoneText } from "./alertZones.js";
 
 export function symbolLabel(sym){
   if(sym == "BANKNIFTY") return "BANK NIFTY";
+  var m = /^(NIFTY|BANKNIFTY|FINNIFTY|SENSEX)-(\d{3,6})-(CE|PE)$/.exec(String(sym || ""));
+  if(m) return (m[1] == "BANKNIFTY" ? "BANK NIFTY" : m[1]) + " " + m[2] + " " + m[3];   // option contract
   return String(sym || "");
 }
 export function fmtPrice(n){

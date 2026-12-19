@@ -7,6 +7,7 @@
 //   1m  : Dhan 1 min            2m, 3m, 4m : 1 min joined 2, 3, 4
 //   5m  : Dhan 5 min            10m        : 5 min joined 2
 //   15m : Dhan 15 min           30m, 75m   : 15 min joined 2, 5
+//   1h  : Dhan 60 min (09:15, 10:15 ... 15:15 candles)
 //   125m: 25 min joined 5       1D         : Dhan daily
 //   1W  : daily joined Monday to Friday (IST week)
 // When Dhan does not answer (token missing or expired, rate limit, timeout) Angel One is asked next
@@ -34,6 +35,7 @@ export var TF_SPEC = {
   "10m": { base:"5",  n:2, days:30,   y:["5m", "1mo", 2] },
   "15m": { base:"15", n:1, days:45,   y:["15m", "1mo", 1] },
   "30m": { base:"15", n:2, days:75,   y:["15m", "1mo", 2] },
+  "1h":  { base:"60", n:1, days:89,   y:["60m", "3mo", 1] },
   "75m": { base:"15", n:5, days:89,   y:["15m", "1mo", 5] },
   "125m":{ base:"25", n:5, days:89,   y:["5m", "1mo", 25] },
   "1D":  { base:"D",  n:1, days:730,  y:["1d", "2y", 1] },

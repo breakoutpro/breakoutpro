@@ -82,7 +82,7 @@ export default async function handler(req, res){
     }
   }
 
-  // Pro chart candles (api/_lib/proCandles.js): symbol + tf (1m 2m 3m 4m 5m 10m 15m 30m 75m 125m 1D 1W).
+  // Pro chart candles (api/_lib/proCandles.js): symbol + tf (1m 2m 3m 4m 5m 10m 15m 30m 1h 75m 125m 1D 1W).
   // candles: [time, open, high, low, close, volume]; source says dhan or yahoo.
   if(action == "procandles"){
     try{

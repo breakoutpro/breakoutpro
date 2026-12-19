@@ -105,15 +105,16 @@ test("alert rules link to a line by id and are detected as out of date after an 
   assert.equal(ruleOutOfSync(null, line), false);
 });
 
-test("wiring: Chart screen hosts the Gann panel and overlay, the symbol chips include the watchlist, App passes setTab", function(){
+test("wiring: Chart screen hosts the Gann panel and its line on the Pro chart, the symbol chips include the watchlist, App passes setTab", function(){
   var ch = read("src/screens/Chart.jsx");
   assert.match(ch, /import GannPanel from "\.\/GannPanel"/);
-  assert.match(ch, /<GannPanel candles=\{candles\} tf=\{tf\} symLabel=\{sym\.sym\} onLine=\{setGann\} setTab/);
-  assert.match(ch, /gann=\{gann\}/);
+  assert.match(ch, /<GannPanel candles=\{gannCandles\} tf=\{tf\} symLabel=\{symbol\} onLine=\{setGann\} setTab/);
+  assert.match(ch, /overlays=\{overlays\}/, "the Gann line is drawn on the one Pro chart");
+  assert.match(ch, /import ProChart from "\.\.\/components\/ProChart"/);
   assert.match(ch, /useWatchlist\(\)/);
   assert.match(ch, /symbols\.map\(function\(s,i\)/);
   assert.match(ch, /lineSeries\(visible, gann\.line\)/);
-  assert.match(ch, /clipPath id="bpGannClip"/);
+  assert.match(read("src/components/ProChart.jsx"), /r\.props\.overlays/, "ProChart draws the caller's overlay lines");
   assert.match(ch, /SYMBOLS = \[/, "the original proven symbol list is still there");
   assert.match(read("src/App.jsx"), /<ChartEngine setTab=\{setTab\}\/>/);
 });
@@ -128,8 +129,8 @@ test("colour policy: the tool uses blue and neutral tokens; green and red are no
   var gp = read("src/screens/GannPanel.jsx");
   assert.ok(!/c\.up\b|c\.down\b|c\.bull\b|c\.bear\b|#[0-9A-Fa-f]{6}/.test(gp), "no market-direction tokens and no hard-coded colours in the panel");
   var ch = read("src/screens/Chart.jsx");
-  var seg = ch.slice(ch.indexOf("Gann 1x1 line: blue"), ch.indexOf("Time axis - reserved"));
-  assert.ok(/theme\.c\.blue/.test(seg) && !/\bG\b|\bR\b|c\.up|c\.down/.test(seg));
+  var seg = ch.slice(ch.indexOf("Gann 1x1 line on the chart"), ch.indexOf("var chip ="));
+  assert.ok(/color:c\.blue/.test(seg) && !/c\.up|c\.down/.test(seg));
 });
 test("accessibility: labelled controls, 44px touch targets, 16px inputs, expanded state", function(){
   var gp = read("src/screens/GannPanel.jsx");

@@ -195,7 +195,7 @@ function MoreScreen(props) {
       {id:"rangeintel", label:"Range Intelligence", sub:"Multi-timeframe range structure - educational analysis"},
       {id:"stockresearchpro", label:"AI Stock Research Pro", sub:"Real technical analysis, honest data-availability"},
       {id:"marketreplay", label:"Market Replay Simulator", sub:"Replay real historical candles, mark your decisions"},
-      {id:"econcalendar", label:"Economic Calendar Pro", sub:"Next F&O expiry and what each event means"},
+      {id:"econcalendar", label:"Economic Calendar Pro", sub:"Results, F&O ban list, IPOs, RBI and Fed dates, expiry"},
       {id:"fiidii", label:"FII / DII Activity", sub:"Daily institutional cash flow from NSE"},
       {id:"rotation", label:"Sector Rotation", sub:"Leading and lagging sectors vs NIFTY 50"},
       {id:"marketheatmap", label:"Market Heatmap Pro", sub:"NIFTY 50, Bank Nifty and sector heatmaps"},

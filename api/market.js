@@ -24,6 +24,7 @@ import { getInstruments } from "./_lib/instruments.js";
 import { getProCandles } from "./_lib/proCandles.js";
 import { getGiftNifty } from "./_lib/giftNifty.js";
 import { getFiiDii } from "./_lib/fiiDii.js";
+import { getMarketCalendar } from "./_lib/marketCalendar.js";
 
 export default async function handler(req, res){
   res.setHeader("Cache-Control", "s-maxage=15, stale-while-revalidate=60");
@@ -115,6 +116,23 @@ export default async function handler(req, res){
       var fd = await getFiiDii();
       res.setHeader("Cache-Control", fd.ok ? "public, s-maxage=900, stale-while-revalidate=1800" : "s-maxage=120");
       return res.status(200).json(fd);
+    }catch(e){
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ ok:false, reason:"error" });
+    }
+  }
+
+  // Live market calendar (api/_lib/marketCalendar.js): results / board meetings, F&O ban
+  // list, IPOs, NSE holidays, RBI and Fed decision dates, plus the next NIFTY expiry from
+  // Dhan. Each section carries its own status; a failed one says unavailable.
+  if(action == "calendar"){
+    try{
+      var cal = await getMarketCalendar();
+      var ex = await getExpiryListData("NIFTY").catch(function(){ return null; });
+      var exList = ex && Array.isArray(ex.expiries) ? ex.expiries : [];
+      var out = Object.assign({}, cal, { expiry: exList.length ? { status:"live", items:exList.slice(0, 2) } : { status:"unavailable" } });
+      res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=1800");
+      return res.status(200).json(out);
     }catch(e){
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({ ok:false, reason:"error" });

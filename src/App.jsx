@@ -20,6 +20,7 @@ import DisclaimerTicker from "./components/DisclaimerTicker";
 // had zero other consumers (confirmed), safe to remove.
 import TopBar from "./components/TopBar";
 import MainNav from "./components/MainNav";
+import { MicNavButton } from "./voice/CopilotParts";
 import { FirstRunTutorial, OfflineBanner, AlertHistory as AlertHistoryScreen } from "./components/LaunchKit";
 import AlertBanner from "./components/AlertBanner";
 import { ToolsScreen, ChallengesScreen, SubScreen } from "./screens/InlineScreens";
@@ -171,7 +172,7 @@ function MoreScreen(props) {
     ]},
     {title:"Tools & Calculators", items:[
       {id:"datahub",  label:"Data Hub",             sub:"Indices, breadth, options, FII/DII in one place"},
-      {id:"voice",    label:"AI Voice Assistant",  sub:"Ask market questions by voice"},
+      {id:"voice",    label:"Voice Market Co-Pilot",  sub:"Ask by voice in Telugu, Hindi or English"},
       {id:"backtest", label:"Backtesting",          sub:"Test strategies on historical data"},
       {id:"strategy", label:"Strategy Builder",     sub:"Create custom buy/sell rules"},
       {id:"journal",  label:"Trading Journal",      sub:"Track trades and P&L history"},
@@ -736,6 +737,7 @@ function GlobalHeader(props){
       {props.user ? <MainNav variant="header" tab={props.tab} setTab={props.setTab} isAdmin={props.isAdmin}/> : null}
       <div style={{flex:1}}></div>
       <button onClick={function(){theme.setTheme(isDarkTheme?"light":"dark");}} title={isDarkTheme?"Switch to Light":"Switch to Dark"} style={{background:"none",border:"1px solid "+BD,borderRadius:8,width:30,height:30,cursor:"pointer",color:T1,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center"}}>{isDarkTheme?"\u2600":"\u263E"}</button>
+      {props.user ? <MicNavButton onClick={function(){props.setTab("voice");}} color={T1} style={{width:30,height:30}}/> : null}
       {props.user ? <button onClick={function(){props.setTab("alerts");}} title="Alerts" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128276;</button> : null}
       {!props.user ? <AuthButton onClick={props.onLogin}/> : (
       <div style={{position:"relative"}}>

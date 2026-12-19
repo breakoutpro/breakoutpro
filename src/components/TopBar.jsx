@@ -3,6 +3,7 @@ import TickerBar from "./TickerBar";
 import { useSharedMood } from "../state/sharedMood";
 import BrandLogo from "./BrandLogo";
 import AuthButton from "./AuthButton";
+import { MicNavButton } from "../voice/CopilotParts";
 import { useResponsive } from "../hooks/useResponsive";
 
 
@@ -38,6 +39,7 @@ export default function TopBar(props){
         <div style={{display:"flex",alignItems:"center",gap:narrow ? 6 : 10,flexShrink:0,position:"relative"}}>
           {/* Scalper lives only in the bottom navigation bar (one button app-wide). */}
           <button onClick={function(){theme.setTheme(isDark?"light":"dark");}} aria-label="Toggle theme" style={{background:"none",border:"1px solid "+BD,borderRadius:6,width:26,height:26,padding:0,cursor:"pointer",color:T1,fontSize:13}}>{isDark?"\u2600":"\u263E"}</button>
+          {!guest ? <MicNavButton onClick={function(){setTab("voice");}} color={T1}/> : null}
           {!guest ? <button onClick={function(){setTab("search");}} aria-label="Search" style={{background:"none",border:"none",padding:4,cursor:"pointer"}}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={T1} strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           </button> : null}

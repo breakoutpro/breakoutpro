@@ -121,8 +121,40 @@ function getCandles(sym, frame){
     .catch(function(){ return []; });
 }
 
+// Index option contracts ("NIFTY-25600-CE", nearest expiry) have no Yahoo candles: they are read
+// from the Pro chart feed (Dhan), one request per timeframe, and only COMPLETED candles are kept.
+var OPTION_KEY = /^(NIFTY|BANKNIFTY|FINNIFTY|SENSEX)-\d{3,6}-(CE|PE)$/;
+function getProBars(sym, min, now){
+  return fetch("/api/market?action=procandles&symbol=" + encodeURIComponent(sym) + "&tf=" + min + "m")
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(!j || !j.ok || !j.candles) return [];
+      return toBars(j.candles.map(function(r){ return { time:r[0], open:r[1], high:r[2], low:r[3], close:r[4], volume:r[5] }; }))
+        .filter(function(b){ return b.t + min * 60000 <= now; });
+    })
+    .catch(function(){ return []; });
+}
+function scanOption(sym, settings, seen, now){
+  var tfs = (settings.tfs || []).filter(function(m){ return BOT_TIMEFRAMES.indexOf(m) >= 0; });
+  return Promise.all(tfs.map(function(m){ return getProBars(sym, m, now); })).then(function(all){
+    var fired = [];
+    tfs.forEach(function(min, i){
+      var res = detectSignals(all[i]);
+      if(!res.ok || !isFresh(res.barTime, min, now, 60000)) return;
+      res.signals.forEach(function(sig){
+        var key = eventKey(sym, min, sig);
+        if(seen[key]) return;
+        seen[key] = now;
+        fired.push({ sym:sym, tf:min, id:sig.id, direction:sig.direction, text:signalText(sym, min, sig), barTime:sig.t, at:now });
+      });
+    });
+    return fired;
+  });
+}
+
 // One scan of one symbol. Returns the new signals that were alerted.
 function scanSymbol(sym, settings, seen, now, cache){
+  if(OPTION_KEY.test(sym)) return scanOption(sym, settings, seen, now);
   var tfs = settings.tfs || [];
   var needOne = tfs.indexOf(1) >= 0 || tfs.indexOf(3) >= 0 || tfs.indexOf(10) >= 0;
   var minute = Math.floor(now / 60000);

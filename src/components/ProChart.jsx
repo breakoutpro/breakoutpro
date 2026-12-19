@@ -5,7 +5,7 @@ import { getMarketStatus } from "../utils/marketStatus";
 import { INTRADAY_TF, previousDayLevels, swingLevels, volumeProfile } from "../market/proChartModel";
 import { heikinAshi, STUDIES } from "../market/chartStudies";
 import { barStep } from "../market/chartDrawings";
-import { CHART_TIMEFRAMES, loadCandles } from "../market/chartDatafeed";
+import { CHART_TIMEFRAMES, loadCandles, symbolLabel } from "../market/chartDatafeed";
 import { buildStudies, fillStudies } from "./chart/studySeries";
 import { createDrawingsPrimitive } from "./chart/drawingsPrimitive";
 import { useDrawings } from "./chart/useDrawings";
@@ -269,14 +269,14 @@ export default function ProChart(props){
         if(!d.ok){
           if(fresh){
             ref.current.data = []; ref.current.times = [];
-            setState({ loading:false, error:"Chart data unavailable for " + symbol + " right now.", source:null, isIndex:false, built:null });
+            setState({ loading:false, error:"Chart data unavailable for " + symbolLabel(symbol) + " right now.", source:null, isIndex:false, built:null });
           }
           return;
         }
         ref.current.vol0 = !!d.volumeAvailable;
         apply(d.candles, fresh);
         if(ref.current.props.onData) ref.current.props.onData(d.candles);
-        setState({ loading:false, error:null, source:d.source, isIndex:!!d.isIndex, built:d.built, vol:!!d.volumeAvailable, at:clockIst(Date.now()) });
+        setState({ loading:false, error:null, source:d.source, isIndex:!!d.isIndex, expiry:d.expiry, built:d.built, vol:!!d.volumeAvailable, at:clockIst(Date.now()) });
       }).catch(function(){ if(live && fresh) setState({ loading:false, error:"Chart data unavailable right now.", source:null, isIndex:false, built:null }); });
     }
     load(true);
@@ -344,7 +344,7 @@ export default function ProChart(props){
         onIndicators={function(){ setMenu(!menu); }} menuOpen={menu} indCount={active.length}
         vp={showProfile} setVp={setShowProfile} drawOpen={drawOpen} setDrawOpen={setDrawOpen} full={full} setFull={setFull}/>
       <div data-testid="pro-chart-legend" style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:11, color:c.text2, minHeight:16, padding:"0 2px 4px", alignItems:"center" }}>
-        <span style={{ fontWeight:900, color:c.text1 }}>{symbol} {tf}</span>
+        <span style={{ fontWeight:900, color:c.text1 }}>{symbolLabel(symbol)} {tf}{state.expiry ? " \u00b7 exp " + state.expiry : ""}</span>
         {show ? <span>O <b style={{ color:c.text1 }}>{fmt(show.o)}</b></span> : null}
         {show ? <span>H <b style={{ color:c.up }}>{fmt(show.h)}</b></span> : null}
         {show ? <span>L <b style={{ color:c.down }}>{fmt(show.l)}</b></span> : null}

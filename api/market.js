@@ -21,7 +21,7 @@ import { buildProfile } from "./_lib/stockProfile.js";
 import { dhanTokenStatus } from "./_lib/dhanToken.js";
 import { angelStatus } from "./_lib/providers/angelone.js";
 import { getInstruments } from "./_lib/instruments.js";
-import { getProCandles } from "./_lib/proCandles.js";
+import { getProCandles, parseOptionKey, getSecurityCandles, nearestExpiry } from "./_lib/proCandles.js";
 import { getGiftNifty } from "./_lib/giftNifty.js";
 import { getFiiDii } from "./_lib/fiiDii.js";
 import { getMarketCalendar } from "./_lib/marketCalendar.js";
@@ -86,7 +86,8 @@ export default async function handler(req, res){
   // candles: [time, open, high, low, close, volume]; source says dhan or yahoo.
   if(action == "procandles"){
     try{
-      var pc = await getProCandles(q.symbol, q.tf);
+      var opt = parseOptionKey(q.symbol);
+      var pc = opt ? await getOptionCandles(opt, q.tf) : await getProCandles(q.symbol, q.tf);
       var openNow = sessionAt(Date.now()) == "OPEN";
       var daily = q.tf == "1D" || q.tf == "1W";
       res.setHeader("Cache-Control", pc.ok ? ("public, s-maxage=" + (openNow ? (daily ? 60 : 15) : 300) + ", stale-while-revalidate=60") : "no-store");
@@ -370,6 +371,31 @@ function buildStatusPayload(cacheEntry, err, window){
     strikes: status === "UNAVAILABLE" ? [] : windowed
   };
   return payload;
+}
+
+// ---- Option contract candles (procandles with symbol "NIFTY-25600-CE") ----
+// Nearest expiry from the expiry list, the contract's Dhan security id from the option chain
+// (kept in memory per expiry, it never changes), then Dhan intraday candles for that contract.
+var _optIdCache = new Map();
+async function getOptionCandles(opt, tf){
+  var ex = await getExpiryListData(opt.under);
+  var expiry = nearestExpiry(ex && ex.expiries);
+  if(!expiry) return { ok:false, symbol:opt.key, tf:tf, reason:"no_expiry", detail:[ex && ex.message || "expiry list unavailable"] };
+  var idKey = opt.under + "|" + expiry + "|" + opt.strike + "|" + opt.type;
+  var id = _optIdCache.get(idKey);
+  if(!id){
+    await getOptionChainData(opt.under, expiry, 15);
+    var entry = _oiCache.get(opt.under + "|" + expiry);
+    var rows = entry && entry.normalized ? entry.normalized.strikesFull : [];
+    rows.forEach(function(r){
+      ["ce", "pe"].forEach(function(side){
+        if(r[side] && r[side].securityId != null) _optIdCache.set(opt.under + "|" + expiry + "|" + r.strike + "|" + side.toUpperCase(), String(r[side].securityId));
+      });
+    });
+    id = _optIdCache.get(idKey);
+  }
+  if(!id) return { ok:false, symbol:opt.key, tf:tf, expiry:expiry, reason:"strike_not_found" };
+  return getSecurityCandles({ id:id, seg:opt.seg, inst:"OPTIDX" }, tf, { symbol:opt.key, expiry:expiry, underlying:opt.under, strike:opt.strike, optionType:opt.type });
 }
 
 // windowStrikes - ATM-centered slice so the UI never has to render every

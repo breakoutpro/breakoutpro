@@ -1,230 +1,231 @@
 import { useState, useEffect, useRef } from "react";
-import { nowT } from "../utils/helpers";
-
 import { useTheme } from "../theme/ThemeProvider";
-import { speak as engineSpeak } from "../alerts/voiceEngine.js";
-var DB="#0A0E1A",CB="#0F1629",BD="#1E2D4A";
-var BLUE="#3B82F6",BLUE2="#60A5FA";
-var UP="#22C55E",DOWN="#EF4444";
-var T1="#FFFFFF",T2="#8899BB",T3="#475569";
+import { useLang, setLang } from "../i18n/translations";
+import { useSharedMood } from "../state/sharedMood";
+import { useMarketMood } from "../hooks/useMarketMood";
+import { useLiveScanner, nseSessionOpen } from "../state/liveFeeds";
+import { useOptionChainSnapshot } from "../hooks/useOptionChainSnapshot";
+import { useFiiDii } from "../state/fiiDiiFeed";
+import { speak, codeFor, voiceSupported, whenVoicesReady } from "../alerts/voiceEngine.js";
+import { deskText } from "../desk/deskLang";
+import { fmt } from "../desk/mentorModel.js";
+import { copilotText, copilotLang } from "../voice/copilotLang";
+import { detectIntent } from "../voice/copilotIntent";
+import { answerFor, spokenText } from "../voice/copilotModel";
+import { MicButton, AnswerCard, QuestionChips } from "../voice/CopilotParts";
 
-var QUICK_CMDS=[
-  "What is NIFTY today?",
-  "Explain RSI indicator",
-  "What is a Doji candle?",
-  "NIFTY support and resistance",
-  "What is PCR ratio?",
-  "Explain breakout trading",
-  "What is VWAP?",
-  "Market mood today",
+// BreakoutPro - screens/VoiceAssistant.jsx (tab "voice")
+// Voice Market Co-Pilot (Dec 19). The trader asks by voice or by typing, in
+// Telugu, Hindi or English ("NIFTY ippudu ela undi?"), and hears the answer
+// in the same language. Answers are built in the app from its own live data
+// (no AI key needed): market-mood indices, the NIFTY 50 daily scan (CPR,
+// pivots, breadth, sectors, EMA 20 / 50, RSI 14), the Dhan option chain (PCR,
+// Max Pain, walls) and the NSE FII / DII report. The card shows the numbers
+// used, the sources and the IST time. Data words only; not SEBI registered.
+// Voice input: the browser's SpeechRecognition (Chrome on Android, Chrome /
+// Edge on a computer; Safari partly; Firefox none -> typed question).
+// Voice output: alerts/voiceEngine.js (best natural female voice per language).
+// Rules: no backtick, no triple-equals, ASCII only, theme via useTheme().
+
+var LANG_CHIPS = [
+  { code:"te", label:"\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41" },
+  { code:"hi", label:"\u0939\u093f\u0928\u094d\u0926\u0940" },
+  { code:"en", label:"English" }
 ];
 
-function speak(text){
-  engineSpeak(text);
+function dayLabel(d){
+  var t = new Date(String(d) + "T12:00:00+05:30");
+  if(!isFinite(t.getTime())) return null;
+  try { return t.toLocaleDateString("en-IN", { day:"numeric", month:"short", timeZone:"Asia/Kolkata" }); } catch(e){ return String(d); }
+}
+
+function recognizer(){
+  if(typeof window == "undefined") return null;
+  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 }
 
 export default function VoiceAssistant(props){
-  var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-  BD=theme.c.border; BLUE2=theme.c.blue; CB=theme.c.card; DB=theme.c.bg; DOWN=theme.c.down; T2=theme.c.text2; T3=theme.c.text3;
-  // Theme-sourced overrides - shadow the module-level hardcoded fallbacks above.
-  var BLUE = theme.c.blue; T1=theme.c.text1;
+  var shared = useSharedMood();
+  if(shared) return <CopilotView {...props} mm={shared}/>;
+  return <OwnFeed {...props}/>;
+}
 
-  var onBack=props.onBack||function(){};
-  var [listening,setListening]=useState(false);
-  var [transcript,setTranscript]=useState("");
-  var [aiReply,setAiReply]=useState("");
-  var [loading,setLoading]=useState(false);
-  var [error,setError]=useState("");
-  var [history,setHistory]=useState([]);
-  var [speaking,setSpeaking]=useState(false);
-  var recRef=useRef(null);
+function OwnFeed(props){
+  var mm = useMarketMood();
+  return <CopilotView {...props} mm={mm}/>;
+}
 
-  var supported=typeof window !== "undefined" && (window.SpeechRecognition||window.webkitSpeechRecognition);
+function CopilotView(props){
+  var c = useTheme().c;
+  var lang = copilotLang(useLang());
+  var dtx = deskText(lang), vtx = copilotText(lang);
+  var mm = props.mm || {};
+  var scan = useLiveScanner();
+  var fii = useFiiDii();
+  var optN = useOptionChainSnapshot("NIFTY");
+  var optB = useOptionChainSnapshot("BANKNIFTY");
+  var [asked, setAsked] = useState(null);
+  var [typed, setTyped] = useState("");
+  var [listening, setListening] = useState(false);
+  var [heard, setHeard] = useState("");
+  var [err, setErr] = useState(null);
+  var [note, setNote] = useState(null);
+  var [speaking, setSpeaking] = useState(false);
+  var [history, setHistory] = useState([]);
+  var recRef = useRef(null);
+  var heardRef = useRef("");
+  var errRef = useRef(false);
+  var spokenRef = useRef(null);
+  var SR = recognizer();
 
-  function startListening(){
-    if(!supported){setError("Voice not supported on this browser. Use Chrome.");return;}
-    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    var rec=new SR();
-    rec.lang="en-IN";
-    rec.continuous=false;
-    rec.interimResults=true;
-    rec.onstart=function(){setListening(true);setTranscript("");setError("");};
-    rec.onresult=function(e){
-      var t=Array.from(e.results).map(function(r){return r[0].transcript;}).join(" ");
-      setTranscript(t);
-    };
-    rec.onend=function(){
-      setListening(false);
-      if(transcript) askAI(transcript);
-    };
-    rec.onerror=function(e){
-      setListening(false);
-      setError("Mic error: "+e.error+". Allow mic permission.");
-    };
-    recRef.current=rec;
-    rec.start();
+  var syms = (scan.movers || []).map(function(m){ return m.sym; });
+
+  function ask(q){
+    var text = String(q || "").trim();
+    if(!text) return;
+    var intent = detectIntent(text, syms);
+    setErr(null);
+    setAsked({ q:text, intent:intent, at:Date.now(), id:Date.now() + Math.random() });
+    setHistory(function(h){ return [text].concat(h.filter(function(x){ return x != text; })).slice(0, 5); });
   }
 
-  function stopListening(){
-    if(recRef.current){recRef.current.stop();}
-    setListening(false);
-  }
-
-  function askAI(question){
-    if(!question.trim())return;
-    setLoading(true);setAiReply("");setError("");
-    var prompt="You are a friendly Indian stock market educational assistant. Answer this question concisely in 2-3 sentences (educational only, not investment advice): "+question;
-    fetch("/api/ai",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        messages:[{role:"user",content:prompt}],
-        max_tokens:1000
-      })
-    })
-    .then(function(r){return r.json();})
-    .then(function(d){
-      var reply=d&&d.ok&&d.text?d.text:"AI is temporarily unavailable. Please try again later.";
-      setAiReply(reply);
-      setHistory(function(prev){return [{q:question,a:reply,time:nowT()}].concat(prev).slice(0,10);});
-      setLoading(false);
-      setSpeaking(true);
-      speak(reply);
-      setTimeout(function(){setSpeaking(false);},reply.length*60);
-    })
-    .catch(function(){
-      setError("AI failed. Check internet.");
-      setLoading(false);
+  function say(text){
+    if(!text) return;
+    if(!voiceSupported()){ setNote(vtx.noSpeech); return; }
+    whenVoicesReady().then(function(){
+      var r = speak(text, lang, { onstart:function(){ setSpeaking(true); }, onend:function(){ setSpeaking(false); } });
+      if(!r.ok) setNote(vtx.noSpeech);
+      else setNote(r.exact ? null : fmt(vtx.noVoice, { l:vtx.langName[lang] }));
     });
   }
 
   function stopSpeaking(){
-    if(window.speechSynthesis)window.speechSynthesis.cancel();
+    try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
     setSpeaking(false);
+  }
+
+  function stopMic(){
+    try{ if(recRef.current) recRef.current.stop(); }catch(e){}
+  }
+
+  function startMic(){
+    if(!SR){ setErr(vtx.noMic); return; }
+    stopSpeaking();
+    var rec;
+    try{ rec = new SR(); }catch(e){ setErr(vtx.noMic); return; }
+    rec.lang = codeFor(lang);
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    heardRef.current = "";
+    errRef.current = false;
+    rec.onresult = function(e){
+      var done = "", part = "";
+      for(var i = 0; i < e.results.length; i++){
+        var r = e.results[i];
+        if(r.isFinal) done += r[0].transcript; else part += r[0].transcript;
+      }
+      heardRef.current = (done || part).trim();
+      setHeard(heardRef.current);
+    };
+    rec.onerror = function(e){
+      var k = e && e.error;
+      if(k == "aborted") return;
+      errRef.current = true;
+      if(k == "not-allowed" || k == "service-not-allowed") setErr(vtx.micDenied);
+      else if(k == "no-speech") setErr(vtx.heardNothing);
+      else setErr(vtx.micErr);
+    };
+    rec.onend = function(){
+      setListening(false);
+      recRef.current = null;
+      var q = heardRef.current;
+      if(q) ask(q);
+      else if(!errRef.current) setErr(vtx.heardNothing);
+    };
+    recRef.current = rec;
+    setErr(null);
+    setHeard("");
+    try{ rec.start(); setListening(true); }catch(e){ setErr(vtx.micErr); }
   }
 
   useEffect(function(){
     return function(){
-      if(recRef.current)recRef.current.stop();
-      if(window.speechSynthesis)window.speechSynthesis.cancel();
+      try{ if(recRef.current) recRef.current.abort(); }catch(e){}
+      try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
     };
-  },[]);
+  }, []);
+
+  var idx = mm.data && mm.data.indices ? mm.data.indices : {};
+  var optSym = asked && asked.intent.sym == "BANKNIFTY" ? "BANKNIFTY" : "NIFTY";
+  var opt = optSym == "BANKNIFTY" ? optB : optN;
+  var data = { idx:idx, levels:scan.levels, breadth:scan.breadth, sectors:scan.sectors, benchmark:scan.benchmark,
+    movers:scan.movers, opt:opt.summary, optSym:opt.state == "ok" ? optSym : null, fii:fii.data };
+  var ans = asked ? answerFor(asked.intent, data, dtx, vtx) : null;
+  var waiting = false;
+  if(ans && !ans.ok){
+    var k = asked.intent.k;
+    var mmLoad = mm.status == "loading", scLoad = scan.state == "loading" || scan.state == "idle";
+    if(k == "index") waiting = mmLoad || scLoad;
+    else if(k == "stock" || k == "sector") waiting = scLoad;
+    else if(k == "vix") waiting = mmLoad;
+    else if(k == "options") waiting = opt.state == "loading";
+    else if(k == "fii") waiting = fii.state == "loading" || fii.state == "idle";
+  }
+
+  // Speak each answer once, when its data is in (or known to be missing).
+  useEffect(function(){
+    if(!asked || !ans || waiting || spokenRef.current == asked.id) return;
+    spokenRef.current = asked.id;
+    say(spokenText(ans, vtx));
+  });
+
+  var scanDay = null;
+  (scan.levels || []).forEach(function(l){ if(l && l.sym == "NIFTY" && l.prevDate) scanDay = l.prevDate; });
+  var scanDate = scanDay ? dayLabel(scanDay) : null;
+  var live = asked && (asked.intent.k == "index" || asked.intent.k == "stock" || asked.intent.k == "options" || asked.intent.k == "vix" || asked.intent.k == "sector");
+  var inp = {flex:1,minWidth:0,background:c.bg,border:"1px solid "+c.border,borderRadius:10,padding:"10px 12px",color:c.text1,fontSize:14,fontFamily:"inherit",boxSizing:"border-box"};
 
   return (
-    <div style={{background:DB,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:80}}>
-
-      {/* Header */}
-      <div style={{background:CB,padding:"16px 16px",borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:12}}>
-        <button onClick={onBack} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:14,cursor:"pointer"}}>&#8592;</button>
-        <div style={{flex:1}}>
-          <div style={{fontSize:18,fontWeight:900,color:T1}}>AI Voice Assistant</div>
-          <div style={{fontSize:12,color:T2}}>Ask market questions by voice</div>
+    <div data-testid="voice-copilot" style={{background:c.bg,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:90,color:c.text1}}>
+      <div style={{background:c.card,padding:"10px 14px",borderBottom:"1px solid "+c.border,display:"flex",alignItems:"center",gap:10}}>
+        <button type="button" onClick={props.onBack} aria-label="Back" style={{background:"none",border:"1px solid "+c.border,borderRadius:8,width:40,height:40,color:c.text1,fontSize:16,cursor:"pointer",flexShrink:0}}>&#8592;</button>
+        <div style={{minWidth:0,flex:1}}>
+          <div style={{fontSize:16,fontWeight:900,color:c.text1}}>{vtx.title}</div>
+          <div style={{fontSize:11,color:c.text2,lineHeight:1.4}}>{vtx.sub}</div>
         </div>
-        {speaking&&(
-          <button onClick={stopSpeaking} style={{background:"rgba(239,68,68,0.15)",border:"1px solid "+DOWN,borderRadius:10,padding:"4px 12px",color:DOWN,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Stop &#9632;</button>
-        )}
       </div>
 
-      <div style={{padding:"16px 16px"}}>
-
-        {/* Mic Button */}
-        <div style={{display:"flex",flexDirection:"column",alignItems:"center",marginBottom:24}}>
-          <div style={{position:"relative",marginBottom:16}}>
-            {listening&&(
-              <div style={{position:"absolute",inset:-16,borderRadius:"50%",border:"2px solid "+BLUE,opacity:0.4,animation:"va-ring 1.2s ease-out infinite"}}></div>
-            )}
-            {listening&&(
-              <div style={{position:"absolute",inset:-8,borderRadius:"50%",border:"2px solid "+BLUE,opacity:0.6,animation:"va-ring 1.2s ease-out infinite 0.4s"}}></div>
-            )}
-            <button
-              onClick={listening?stopListening:startListening}
-              style={{width:90,height:90,borderRadius:"50%",background:listening?"#2563EB":"#8B5CF6",border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:32,boxShadow:"none",transition:"all 0.3s"}}
-            >
-              {listening?"&#9632;":"&#127908;"}
-            </button>
-          </div>
-          <div style={{fontSize:12,fontWeight:700,color:listening?DOWN:T2}}>
-            {listening?"Listening... tap to stop":"Tap mic to ask"}
-          </div>
-          {transcript&&(
-            <div style={{marginTop:8,background:"rgba(255,255,255,0.05)",border:"1px solid "+BD,borderRadius:10,padding:"8px 12px",maxWidth:280,textAlign:"center"}}>
-              <div style={{fontSize:12,color:T3,marginBottom:4}}>You said:</div>
-              <div style={{fontSize:12,color:T1,fontStyle:"italic"}}>"{transcript}"</div>
-            </div>
-          )}
-        </div>
-
-        {/* AI Reply */}
-        {(loading||aiReply)&&(
-          <div style={{background:theme.c.card,border:"1px solid rgba(124,58,237,0.25)",borderRadius:16,padding:"16px",marginBottom:16}}>
-            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
-              <div style={{width:24,height:24,borderRadius:7,background:""+BLUE+"",display:"flex",alignItems:"center",justifyContent:"center"}}>
-                <span style={{fontSize:12,fontWeight:900,color:"#fff"}}>AI</span>
-              </div>
-              <span style={{fontSize:12,fontWeight:700,color:BLUE}}>AI Answer</span>
-              {speaking&&(
-                <div style={{display:"flex",gap:4,alignItems:"center",marginLeft:4}}>
-                  {[0,1,2].map(function(i){return <div key={i} style={{width:3,height:12,background:BLUE,borderRadius:2,animation:"va-wave 0.8s ease infinite",animationDelay:i*0.15+"s"}}></div>;})}
-                  <span style={{fontSize:12,color:BLUE,marginLeft:4}}>Speaking...</span>
-                </div>
-              )}
-            </div>
-            {loading?(
-              <div style={{display:"flex",gap:4,alignItems:"center"}}>
-                <div style={{width:14,height:14,border:"2px solid "+BD,borderTopColor:BLUE,borderRadius:"50%",animation:"va-spin 0.8s linear infinite"}}></div>
-                <span style={{fontSize:12,color:T2}}>Thinking...</span>
-              </div>
-            ):(
-              <div style={{fontSize:12,color:T1,lineHeight:1.7}}>{aiReply}</div>
-            )}
-            <div style={{marginTop:8,fontSize:12,color:T3}}>Educational only. Not investment advice.</div>
-          </div>
-        )}
-
-        {error&&(
-          <div style={{background:"rgba(239,68,68,0.1)",border:"1px solid rgba(239,68,68,0.3)",borderRadius:10,padding:"12px 12px",marginBottom:16}}>
-            <div style={{fontSize:12,color:DOWN}}>{error}</div>
-          </div>
-        )}
-
-        {/* Quick Commands */}
-        <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8,marginBottom:12}}>QUICK QUESTIONS</div>
-        <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:16}}>
-          {QUICK_CMDS.map(function(cmd){
-            return (
-              <button key={cmd} onClick={function(){setTranscript(cmd);askAI(cmd);}} style={{background:CB,border:"1px solid "+BD,borderRadius:12,padding:"12px 24px",color:T2,fontSize:12,fontWeight:500,cursor:"pointer",fontFamily:"inherit",textAlign:"left",display:"flex",alignItems:"center",gap:8}}>
-                <span style={{fontSize:14}}>&#128483;</span>
-                {cmd}
-              </button>
-            );
+      <div style={{maxWidth:720,margin:"0 auto",padding:"14px",display:"flex",flexDirection:"column",gap:14}}>
+        <div style={{display:"flex",gap:6,justifyContent:"center"}}>
+          {LANG_CHIPS.map(function(l){
+            var on = lang == l.code;
+            return <button key={l.code} type="button" aria-pressed={on} onClick={function(){ stopMic(); setLang(l.code); }}
+              style={{background:on ? c.blue : "none",border:"1px solid "+(on ? c.blue : c.border),borderRadius:16,padding:"6px 14px",fontSize:13,fontWeight:800,color:on ? "#FFFFFF" : c.text1,cursor:"pointer",fontFamily:"inherit"}}>{l.label}</button>;
           })}
         </div>
 
-        {/* History */}
-        {history.length>0&&(
-          <div>
-            <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8,marginBottom:12}}>RECENT QUESTIONS</div>
-            {history.map(function(h,i){
-              return (
-                <div key={i} style={{background:CB,border:"1px solid "+BD,borderRadius:16,padding:"12px 16px",marginBottom:8,cursor:"pointer"}} onClick={function(){setTranscript(h.q);askAI(h.q);}}>
-                  <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
-                    <div style={{fontSize:12,fontWeight:600,color:BLUE2}}>{h.q}</div>
-                    <div style={{fontSize:12,color:T3,flexShrink:0,marginLeft:8}}>{h.time}</div>
-                  </div>
-                  <div style={{fontSize:12,color:T2,lineHeight:1.5}}>{h.a.slice(0,100)}{h.a.length>100?"...":""}</div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <MicButton listening={listening} onClick={listening ? stopMic : startMic} label={vtx.tapMic} stopLabel={vtx.listening} heard={listening ? heard : ""} disabled={!SR}/>
 
+        <form onSubmit={function(e){ e.preventDefault(); ask(typed); setTyped(""); }} style={{display:"flex",gap:8}}>
+          <input value={typed} onChange={function(e){ setTyped(e.target.value); }} placeholder={vtx.typeHere} aria-label={vtx.typeHere} style={inp}/>
+          <button type="submit" style={{background:c.blue,border:"none",borderRadius:10,padding:"0 18px",color:"#FFFFFF",fontSize:14,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>{vtx.ask}</button>
+        </form>
+
+        {!SR ? <div style={{fontSize:12,color:c.text2,textAlign:"center"}}>{vtx.noMic}</div> : null}
+        {err ? <div role="alert" style={{fontSize:12,color:c.down,textAlign:"center"}}>{err}</div> : null}
+
+        {ans ? <AnswerCard ans={ans} q={asked.q} at={asked.at} waiting={waiting} closed={live && !nseSessionOpen()} speaking={speaking}
+          onSpeak={function(){ say(spokenText(ans, vtx)); }} onStop={stopSpeaking} dtx={dtx} vtx={vtx} scanDate={scanDate}/> : null}
+        {note ? <div style={{fontSize:11,color:c.text2,lineHeight:1.5}}>{note}</div> : null}
+
+        <QuestionChips title={vtx.tryAsking} items={vtx.quick} onPick={ask}/>
+        {history.length ? <QuestionChips title={vtx.recent} items={history} onPick={ask}/> : null}
+
+        <div style={{fontSize:11,color:c.text3,lineHeight:1.5}}>{vtx.support}</div>
+        <div style={{fontSize:11,color:c.text3,lineHeight:1.5,textAlign:"center"}}>{dtx.disclaimer}</div>
       </div>
-
-      <style>{`
-        @keyframes va-spin{to{transform:rotate(360deg)}}
-        @keyframes va-ring{0%{transform:scale(0.8);opacity:0.8}100%{transform:scale(1.4);opacity:0}}
-        @keyframes va-wave{0%,100%{height:4px}50%{height:14px}}
-      `}</style>
+      <style>{"@keyframes vc-ring{0%{transform:scale(0.85);opacity:0.8}100%{transform:scale(1.35);opacity:0}}"}</style>
     </div>
   );
-                             }
+}

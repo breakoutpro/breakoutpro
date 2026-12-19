@@ -37,6 +37,7 @@ export var MORE_ITEMS = [
   { label:"Sector Rotation", id:"rotation" },
   { label:"My Watchlist", id:"watchlist" },
   { label:"Pro Trader Desk", id:"prodesk" },
+  { label:"Voice Co-Pilot", id:"voice" },
   { label:"AI Chat", id:"ai" },
   { label:"Daily Market Banner", id:"banner", admin:true },
   { label:"Settings", id:"settings" }

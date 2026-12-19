@@ -25,6 +25,10 @@ export function normalizeSymbol(sym){
   if(INDEX_MAP[s]) return INDEX_MAP[s];
   s = s.replace(/\.NS$/, "").replace(/[^A-Z0-9&\-]/g, "");
   if(!s) return INDEX_MAP.NIFTY;
+  // Index option contract, nearest expiry: "NIFTY-25600-CE" (no Yahoo symbol; levels come from its candles).
+  if(/^(NIFTY|BANKNIFTY|FINNIFTY|SENSEX)-\d{3,6}-(CE|PE)$/.test(s)) return {key:s, label:s.replace(/-/g, " "), yahoo:null, index:false, option:true};
+  if(s == "FINNIFTY") return {key:s, label:"FIN NIFTY", yahoo:"NIFTY_FIN_SERVICE.NS", index:true};
+  if(s == "SENSEX") return {key:s, label:"SENSEX", yahoo:"^BSESN", index:true};
   return {key:s, label:s, yahoo:s + ".NS", index:false};
 }
 
@@ -88,6 +92,28 @@ export function buildDaily(candles, metaPrice){
   };
 }
 
+// Prior-day levels from intraday chart candles [{ t (sec), o, h, l, c }] - used for option
+// premiums, which have no daily feed here. The last IST day on the chart is "today"; the day
+// before it gives high / low / close and the CPR. Daily EMA / RSI are left out (null).
+export function levelsFromCandles(candles){
+  if(!candles || candles.length < 2) return null;
+  var days = [], cur = null;
+  candles.forEach(function(k){
+    var d = istDate(k.t);
+    if(!cur || cur.d != d){ cur = { d:d, h:k.h, l:k.l, c:k.c }; days.push(cur); }
+    if(k.h > cur.h) cur.h = k.h;
+    if(k.l < cur.l) cur.l = k.l;
+    cur.c = k.c;
+  });
+  if(days.length < 2) return null;
+  var prev = days[days.length - 2], ltp = candles[candles.length - 1].c;
+  return {
+    prevDate: prev.d, prevHigh: prev.h, prevLow: prev.l, prevClose: prev.c, ltp: ltp,
+    chgPct: prev.c ? (ltp - prev.c) / prev.c * 100 : null,
+    cpr: calcCpr(prev.h, prev.l, prev.c), ema9: null, ema21: null, rsi14: null
+  };
+}
+
 // Most recent session of 5-minute candles.
 export function lastSession(candles){
   if(!candles || candles.length==0) return [];
@@ -97,6 +123,7 @@ export function lastSession(candles){
 
 // Returns a promise of {daily, chart, chartKind:"5m"|"1D"|null}
 export function loadScalperData(symInfo){
+  if(!symInfo || !symInfo.yahoo) return Promise.resolve({daily:null, chart:[], chartKind:null});
   var base = "/api/history?symbol=" + encodeURIComponent(symInfo.yahoo);
   return Promise.all([
     getJson(base + "&range=3mo&interval=1d"),

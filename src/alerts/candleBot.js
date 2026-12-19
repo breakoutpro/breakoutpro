@@ -104,7 +104,8 @@ export function tfWord(min){ return min + "-minute"; }
 
 // "NIFTY 5-minute Doji formed", "RELIANCE 15-minute Breakout Ready"
 export function signalText(sym, min, sig){
-  var name = sym == "BANKNIFTY" ? "BANK NIFTY" : sym;
+  // Option contract keys read as words: "NIFTY-25600-CE" -> "NIFTY 25600 CE".
+  var name = sym == "BANKNIFTY" ? "BANK NIFTY" : (/^[A-Z]+-\d+-(CE|PE)$/.test(sym) ? sym.replace(/-/g, " ") : sym);
   // Data wording only (Dec 18): a filter result plus "check the chart", never a call.
   var lvl = sig.id == "breakout" || sig.id == "breakdown" || sig.id == "breakout_ready" || sig.id == "breakdown_ready";
   return name + " " + tfWord(min) + " " + sig.label + (lvl ? "" : " formed") + ". Filter result, check the chart.";

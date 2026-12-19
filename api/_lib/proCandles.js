@@ -175,6 +175,46 @@ async function fromYahoo(sym, spec){
   return { ok:true, rows:rows };
 }
 
+// ---- Index option contracts (Dec 19) -----------------------------------------------------
+// Key "NIFTY-25600-CE": underlying, strike, CE / PE, always the nearest weekly expiry. The key
+// fits the app's symbol rules (letters, digits, "-"), so lists and alerts can hold it like a stock.
+// Option candles come from Dhan only (Angel One / Yahoo have no option candles here).
+export var OPTION_RE = /^(NIFTY|BANKNIFTY|FINNIFTY|SENSEX)-(\d{3,6})-(CE|PE)$/;
+export function parseOptionKey(sym){
+  var m = OPTION_RE.exec(String(sym || "").toUpperCase().trim());
+  if(!m) return null;
+  return { key:m[0], under:m[1], strike:Number(m[2]), type:m[3], seg:m[1] == "SENSEX" ? "BSE_FNO" : "NSE_FNO" };
+}
+
+// Nearest expiry on or after today (IST) from Dhan's expiry list ("2026-12-23", ...).
+export function nearestExpiry(list, today){
+  var t = today || new Date(Date.now() + IST * 1000).toISOString().slice(0, 10);
+  var sorted = (list || []).slice().sort();
+  for(var i = 0; i < sorted.length; i++) if(String(sorted[i]).slice(0, 10) >= t) return sorted[i];
+  return null;
+}
+
+// Candles for one Dhan security (an option contract). sec: { id, seg, inst }.
+export async function getSecurityCandles(sec, tfIn, meta, opts){
+  opts = opts || {};
+  var tf = String(tfIn || "5m");
+  var spec = TF_SPEC[tf];
+  if(!sec || !sec.id || !spec) return { ok:false, reason:"invalid_input", timeframes:TIMEFRAMES };
+  var nowSec = Math.floor((opts.now || Date.now()) / 1000);
+  var got = await fromDhan(sec, spec, nowSec).catch(function(){ return { ok:false, reason:"dhan_error" }; });
+  if(!got.ok) return { ok:false, symbol:meta && meta.symbol, tf:tf, reason:"no_candles", detail:[got.reason] };
+  var rows = got.rows;
+  if(tf == "1W") rows = joinWeekly(rows);
+  else if(spec.base != "D") rows = joinIntraday(rows, spec.n);
+  if(rows.length > 2500) rows = rows.slice(rows.length - 2500);
+  return Object.assign({
+    ok:true, tf:tf, isIndex:false, isOption:true, source:"dhan", fallbackReason:null,
+    built:tf == "1W" ? "daily_joined_weekly" : (spec.n > 1 ? "joined_" + spec.n : "native"),
+    volumeAvailable:rows.some(function(r){ return r.v > 0; }), fetchedAt:Date.now(),
+    candles:rows.map(function(r){ return [r.t, r.o, r.h, r.l, r.c, r.v]; })
+  }, meta || {});
+}
+
 // Main entry. symbol: NSE ticker or index key. Returns { ok, symbol, tf, candles, source, ... }.
 export async function getProCandles(symbolIn, tfIn, opts){
   opts = opts || {};

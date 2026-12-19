@@ -14,6 +14,20 @@ import { fromRows } from "./proChartModel.js";
 
 export var CHART_TIMEFRAMES = ["1m", "2m", "3m", "4m", "5m", "10m", "15m", "30m", "1h", "75m", "125m", "1D", "1W"];
 
+// Index option contract keys: "NIFTY-25600-CE" = NIFTY 25600 call, nearest weekly expiry.
+var OPTION_KEY = /^(NIFTY|BANKNIFTY|FINNIFTY|SENSEX)-(\d{3,6})-(CE|PE)$/;
+export function isOptionKey(sym){ return OPTION_KEY.test(String(sym || "")); }
+export function optionKey(under, strike, type){ return String(under).toUpperCase() + "-" + Math.round(Number(strike)) + "-" + String(type).toUpperCase(); }
+// Readable name for any chart symbol: "NIFTY-25600-CE" -> "NIFTY 25600 CE", "BANKNIFTY" -> "BANK NIFTY".
+export function symbolLabel(sym){
+  var s = String(sym || "").toUpperCase();
+  if(OPTION_KEY.test(s)) return s.replace(/-/g, " ");
+  if(s == "NIFTY") return "NIFTY 50";
+  if(s == "BANKNIFTY") return "BANK NIFTY";
+  if(s == "FINNIFTY") return "FIN NIFTY";
+  return s;
+}
+
 // Our timeframe <-> TradingView resolution string.
 var TF_TO_RES = { "1m":"1", "2m":"2", "3m":"3", "4m":"4", "5m":"5", "10m":"10", "15m":"15", "30m":"30", "1h":"60", "75m":"75", "125m":"125", "1D":"1D", "1W":"1W" };
 export function tfToResolution(tf){ return TF_TO_RES[tf] || null; }
@@ -32,7 +46,7 @@ export function loadCandles(symbol, tf, signal){
     .then(function(r){ return r.json(); })
     .then(function(d){
       if(!d || !d.ok || !d.candles || !d.candles.length) return { ok:false, reason:(d && d.reason) || "no_candles", candles:[] };
-      return { ok:true, candles:fromRows(d.candles), source:d.source, isIndex:!!d.isIndex, built:d.built, volumeAvailable:!!d.volumeAvailable };
+      return { ok:true, candles:fromRows(d.candles), source:d.source, isIndex:!!d.isIndex, isOption:!!d.isOption, expiry:d.expiry || null, built:d.built, volumeAvailable:!!d.volumeAvailable };
     });
 }
 

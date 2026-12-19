@@ -245,3 +245,12 @@ test("Dec 18 round 5: scanner API adds ATR 14 and a mid-cap universe", function(
   assert.ok(s.indexOf("var MIDCAPS = [") > 0 && s.indexOf('uni == "midcap"') > 0);
   assert.ok(read("src/state/liveFeeds.js").indexOf('"/api/scanner-data?universe=midcap"') > 0);
 });
+
+test("Dec 19: small BREAKING tag, bigger headline, pulse cells full width on phone", function(){
+  var s = read("src/components/MarketNewsTicker.jsx");
+  assert.ok(s.indexOf(': "MARKET BREAKING"}') < 0 && s.indexOf('aria-label="Open Market News Reader"') < 0, "no big red label block");
+  assert.ok(s.indexOf('data-testid="news-breaking-tag"') > 0 && s.indexOf("fontSize:9,fontWeight:900") > 0, "small BREAKING tag");
+  assert.ok(s.indexOf("fontSize:props.compact ? 14 : 15,fontWeight:700") > 0, "bigger headline text");
+  var p = read("src/screens/home/HomeMarketPulse.jsx");
+  assert.ok(p.indexOf('flex:compact ? "1 1 100%" : 1,width:compact ? "100%" : "auto"') > 0, "phone pulse cells take the full width");
+});

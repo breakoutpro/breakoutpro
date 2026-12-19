@@ -10,7 +10,8 @@ import { NUM } from "../../theme/numeric";
 // compact one-row strip, not a big card: NIFTY (level, % vs previous close,
 // position against today's CPR), FII / DII net cash flow (Rs crore, NSE
 // daily report) and NIFTY PCR, all in the one bold number style. Phone: the
-// same 3 cells in a 3-column mini strip.
+// same 3 cells in a 3-column mini strip under the title (Dec 19 fix: the
+// cells now take the full width on the phone, they were squeezed to 0).
 // Data-only wording (no Bullish / Bearish, no buy / sell): Breakout Pro is
 // not SEBI registered. Missing value -> "Data unavailable". The link opens
 // AI Market Guardian.
@@ -36,7 +37,7 @@ export default function HomeMarketPulse(props){
         </span>
         {compact ? <button type="button" onClick={function(){ go("guardian"); }} style={{background:"none",border:"none",color:c.blue,fontSize:11,fontWeight:800,cursor:"pointer",padding:0,fontFamily:"inherit",whiteSpace:"nowrap"}}>AI Guardian &#8250;</button> : null}
       </div>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(3, minmax(0, 1fr))",flex:1,minWidth:0}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3, minmax(0, 1fr))",flex:compact ? "1 1 100%" : 1,width:compact ? "100%" : "auto",minWidth:0}}>
         {cells.map(function(x, i){
           return (
             <div key={x.id} data-testid="pulse-cell" style={{display:"flex",flexDirection:"column",gap:1,padding:compact ? "6px 8px" : "6px 12px",borderLeft:i ? "1px solid "+c.border : "none",minWidth:0}}>

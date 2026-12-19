@@ -18,6 +18,9 @@ import MarketNewsReader, { newsAgo, shortSource } from "./MarketNewsReader";
 // Dec 18 (round 5, his ask): a long headline wraps onto 2 lines (no "..."
 // cut on one line), and a small ring on the right counts 10s -> 1s until the
 // next headline.
+// Dec 19 (his ask): the big red BREAKING block is gone. A small red
+// BREAKING tag sits on the source line, and the headline itself gets the
+// whole width in a bigger, bolder font (14 px phone, 15 px laptop).
 // Rules: no backtick, no triple-equals, ASCII only.
 
 export var ROTATE_MS = 10000;
@@ -80,24 +83,25 @@ export default function MarketNewsTicker(props){
   return (
     <div data-testid="market-news-ticker" role="region" aria-label="Market breaking news"
       style={{display:"flex",alignItems:"stretch",minHeight:props.compact ? 44 : 40,background:c.card,border:"1px solid "+c.border,borderRadius:radius,overflow:"hidden",marginBottom:props.mb == null ? 8 : props.mb,boxSizing:"border-box",width:"100%",minWidth:0}}>
-      <button type="button" onClick={function(){ openReader(cur ? Math.min(idx, count - 1) : 0); }} aria-label="Open Market News Reader" style={{display:"flex",alignItems:"center",gap:5,padding:"0 10px",background:c.down,color:"#FFFFFF",fontSize:10,fontWeight:900,letterSpacing:0.6,whiteSpace:"nowrap",flexShrink:0,border:"none",cursor:"pointer",fontFamily:"inherit"}}>
-        <span style={{width:6,height:6,borderRadius:"50%",background:"#FFFFFF",animation:"bp-pulse 1.2s infinite"}}></span>
-        {props.compact ? "BREAKING" : "MARKET BREAKING"}
-      </button>
       <div onMouseEnter={function(){ setPaused(true); }} onMouseLeave={function(){ setPaused(false); }}
         onTouchStart={function(){ setPaused(true); }} onTouchEnd={function(){ setPaused(false); }}
         style={{flex:1,minWidth:0,display:"flex",alignItems:"center",overflow:"hidden"}}>
         {cur ? (
           <button type="button" data-testid="news-headline" aria-live="polite" onClick={function(){ openReader(Math.min(idx, count - 1)); }} title={cur.title}
-            style={{display:"flex",alignItems:"center",gap:8,width:"100%",minWidth:0,height:"100%",padding:"5px 10px 5px 12px",background:"none",border:"none",color:c.text1,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit",textAlign:"left",
+            style={{display:"flex",alignItems:"center",gap:8,width:"100%",minWidth:0,height:"100%",padding:"7px 10px 7px 12px",background:"none",border:"none",color:c.text1,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit",textAlign:"left",
               opacity:shown ? 1 : 0,transition:"opacity 0.25s ease"}}>
-            <span style={{flex:1,minWidth:0,display:"flex",flexDirection:"column",gap:1}}>
-              <span style={{lineHeight:1.3,overflow:"hidden",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflowWrap:"anywhere"}}>{cur.title}</span>
-              <span style={{fontSize:10,fontWeight:700,color:c.text3,whiteSpace:"nowrap"}}>{shortSource(cur.source)}{cur.pubDate ? " \u00b7 " + newsAgo(cur.pubDate, now) : ""}</span>
+            <span style={{flex:1,minWidth:0,display:"flex",flexDirection:"column",gap:3}}>
+              <span style={{display:"flex",alignItems:"center",gap:6,minWidth:0}}>
+                <span data-testid="news-breaking-tag" style={{display:"inline-flex",alignItems:"center",gap:4,background:c.down,color:"#FFFFFF",fontSize:9,fontWeight:900,letterSpacing:0.6,borderRadius:3,padding:"1px 5px",lineHeight:"13px",flexShrink:0}}>
+                  <span style={{width:5,height:5,borderRadius:"50%",background:"#FFFFFF",animation:"bp-pulse 1.2s infinite"}}></span>BREAKING
+                </span>
+                <span style={{fontSize:10,fontWeight:700,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0}}>{shortSource(cur.source)}{cur.pubDate ? " \u00b7 " + newsAgo(cur.pubDate, now) : ""}</span>
+              </span>
+              <span style={{fontSize:props.compact ? 14 : 15,fontWeight:700,lineHeight:1.3,overflow:"hidden",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflowWrap:"anywhere"}}>{cur.title}</span>
             </span>
           </button>
         ) : (
-          <span style={{padding:"0 12px",fontSize:11,color:c.text2,whiteSpace:"nowrap"}}>{news.state == "loading" ? "Loading market headlines..." : "Market news unavailable right now."}</span>
+          <span style={{padding:"10px 12px",fontSize:12,color:c.text2,whiteSpace:"nowrap"}}><span style={{color:c.down,fontWeight:900,fontSize:9,letterSpacing:0.6,marginRight:6}}>BREAKING</span>{news.state == "loading" ? "Loading market headlines..." : "Market news unavailable right now."}</span>
         )}
       </div>
       {count > 1 ? <CountdownRing left={left} paused={paused} c={c}/> : null}

@@ -27,8 +27,8 @@ export function resilientFetch(url, opts){
   var activeTimeoutId = null;
   var REQUEST_TIMEOUT_MS = 10000; // bounded per-request deadline, prevents a hung fetch() from freezing polling forever
 
-  function emit(data, status, at, fromCache){
-    if(o.onUpdate) o.onUpdate({ data:data, status:status, lastUpdated:at||Date.now(), fromCache:!!fromCache });
+  function emit(data, status, at, fromCache, seed){
+    if(o.onUpdate) o.onUpdate({ data:data, status:status, lastUpdated:at||Date.now(), fromCache:!!fromCache, seed:!!seed });
   }
 
   function offline(){
@@ -89,6 +89,14 @@ export function resilientFetch(url, opts){
   // React to reconnect: immediate refetch.
   function onOnline(){ attempt = 0; if(timer){ clearTimeout(timer); } run(); }
   try{ window.addEventListener("online", onOnline); }catch(e){}
+
+  // Dec 19: opts.seedFromCache - show this device's last good answer at once
+  // (marked fromCache + seed) while the first live request is still on its
+  // way, so a slow or closed-market start never shows blanks.
+  if(o.seedFromCache){
+    var seedEntry = cacheGet(cacheKey);
+    if(seedEntry && seedEntry.data) emit(seedEntry.data, classifyCache(seedEntry), seedEntry.at, true, true);
+  }
 
   run();
 

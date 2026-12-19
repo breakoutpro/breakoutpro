@@ -6,10 +6,16 @@
 
 import { useEffect, useState } from "react";
 import { parseFiiDiiBody } from "./fiiDiiModel.js";
+import { saveLast, loadLast } from "./lastSession.js";
 export { parseFiiDiiBody, fmtCr, flowSummary } from "./fiiDiiModel.js";
 
 var REFRESH_MS = 15 * 60 * 1000;
-var store = { state:"idle", data:null, at:0, reason:null };
+// Dec 19 (his ask): start from this device's last real NSE report (it is a
+// daily report, so the last one stays the latest over a weekend), and keep
+// it when NSE does not answer, instead of "Data unavailable".
+var savedFd = loadLast("fiidii");
+var store = savedFd ? { state:"live", data:savedFd.data, at:0, reason:null, lastSession:true }
+                    : { state:"idle", data:null, at:0, reason:null };
 var subs = [];
 var inflight = null;
 
@@ -24,7 +30,14 @@ export function loadFiiDii(force){
     .catch(function(){ return { ok:false, reason:"network" }; })
     .then(function(j){
       var p = parseFiiDiiBody(j);
-      store = { state:p.state, data:p.data, reason:p.reason, at:Date.now() };
+      if(p.state == "live"){
+        store = { state:p.state, data:p.data, reason:p.reason, at:Date.now() };
+        saveLast("fiidii", p.data);
+      } else if(store.data && store.state == "live"){
+        store = Object.assign({}, store, { at:Date.now(), lastSession:true }); // keep the last real report
+      } else {
+        store = { state:p.state, data:p.data, reason:p.reason, at:Date.now() };
+      }
       inflight = null;
       emit();
       return store;

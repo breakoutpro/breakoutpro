@@ -82,7 +82,8 @@ export function pulseLines(q, levels, fd, s){
 // "AI Market Pulse" strip: NIFTY vs CPR, FII / DII net, PCR. Data only.
 // Each cell: { id, label, value, sub, tone } - value null -> Data unavailable.
 // tone: "up" / "down" / null (colour of the value only, not a call).
-export function pulseStrip(q, levels, fd, s){
+// opts.pcrLastSession: the PCR is the last closed session's (market closed).
+export function pulseStrip(q, levels, fd, s, opts){
   var out = [];
   var ltp = q && isNum(q.ltp) ? q.ltp : null;
   var niftySub = null;
@@ -107,6 +108,7 @@ export function pulseStrip(q, levels, fd, s){
   }
   out.push({ id:"flow", label:"FII / DII net", value:fii != null ? "FII " + fmtCr(fii, true) + " cr" : null,
     sub:dii != null ? "DII " + fmtCr(dii, true) + " cr" : null, tone:fii != null ? (fii > 0 ? "up" : (fii < 0 ? "down" : null)) : null });
-  out.push({ id:"pcr", label:"NIFTY PCR", value:s && isNum(s.pcr) ? s.pcr.toFixed(2) : null, sub:s && isNum(s.pcr) ? "Data Only" : null, tone:null });
+  var pcrSub = s && isNum(s.pcr) ? (opts && opts.pcrLastSession ? "Last session | Data Only" : "Data Only") : null;
+  out.push({ id:"pcr", label:"NIFTY PCR", value:s && isNum(s.pcr) ? s.pcr.toFixed(2) : null, sub:pcrSub, tone:null });
   return out;
 }

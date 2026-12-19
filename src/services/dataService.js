@@ -57,6 +57,15 @@ var dataService = {
   // hardcoded. Resolves to { status, message, expiries:[...], updated }.
   getExpiryList: function(symbol){ return call("expirylist", {symbol:symbol}); },
 
+  // Live market calendar (results, F&O ban list, IPOs, holidays, RBI / Fed dates, expiry).
+  // Returns the whole body (each section has its own status), or null.
+  getCalendar: function(){
+    return fetch(BASE + "?action=calendar")
+      .then(function(r){ return r.json(); })
+      .then(function(j){ return j && j.ok ? j : null; })
+      .catch(function(){ return null; });
+  },
+
   // Market depth (bid/ask ladder).
   getMarketDepth: function(symbol){ return call("depth", {symbol:symbol}); },
 

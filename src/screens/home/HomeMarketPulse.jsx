@@ -26,7 +26,7 @@ export default function HomeMarketPulse(props){
   var fd = useFiiDii();
   var snap = useOptionChainSnapshot("NIFTY");
   var q = mm.data && mm.data.indices ? mm.data.indices.NIFTY : null;
-  var cells = pulseStrip(q, props.scan ? props.scan.levels : null, fd, snap.summary);
+  var cells = pulseStrip(q, props.scan ? props.scan.levels : null, fd, snap.summary, { pcrLastSession:!!snap.lastSession });
   function toneCol(t){ return t == "up" ? c.up : (t == "down" ? c.down : c.text1); }
   return (
     <div data-testid="home-market-pulse" style={{display:"flex",alignItems:"stretch",flexWrap:compact ? "wrap" : "nowrap",background:c.card,border:"1px solid "+c.border,borderLeft:"2px solid "+c.blue,borderRadius:6,boxSizing:"border-box",width:"100%",minWidth:0,overflow:"hidden"}}>

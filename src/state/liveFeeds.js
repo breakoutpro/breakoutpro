@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { saveLast, loadLast } from "./lastSession.js";
 
 // BreakoutPro - src/state/liveFeeds.js
 // ONE shared copy of each live feed for the whole app, so Home (mobile and
@@ -23,8 +24,14 @@ export function nseSessionOpen(now){
   return mins >= 540 && mins <= 940; // 09:00 to 15:40 IST
 }
 
-function createStore(url, parse, openMs, closedMs){
-  var st = { state:"loading", data:null, fetchedAt:null, failed:false };
+// Dec 19 (his ask): saveKey - the last good answer is kept on this device
+// (state/lastSession.js), so the next visit starts from the last closed
+// session's real data (lastSession:true) instead of blanks, and a failed
+// fetch on a weekend keeps showing it.
+function createStore(url, parse, openMs, closedMs, saveKey){
+  var saved = saveKey ? loadLast(saveKey) : null;
+  var st = saved ? { state:"ok", data:saved.data, fetchedAt:saved.at, failed:false, lastSession:true }
+                 : { state:"loading", data:null, fetchedAt:null, failed:false };
   var subs = [];
   var timer = null, inflight = false;
 
@@ -39,7 +46,7 @@ function createStore(url, parse, openMs, closedMs){
     inflight = true;
     fetch(url).then(function(r){ return r.json(); }).then(function(j){
       var d = parse(j);
-      if(d) st = { state:"ok", data:d, fetchedAt:Date.now(), failed:false };
+      if(d){ st = { state:"ok", data:d, fetchedAt:Date.now(), failed:false }; if(saveKey) saveLast(saveKey, d, st.fetchedAt); }
       else st = st.data ? Object.assign({}, st, { failed:true }) : { state:"error", data:null, fetchedAt:null, failed:true };
     }).catch(function(){
       st = st.data ? Object.assign({}, st, { failed:true }) : { state:"error", data:null, fetchedAt:null, failed:true };
@@ -78,7 +85,7 @@ function parseScanner(j){
     universe:j.universe || null, generatedAt:j.generatedAt || null
   };
 }
-var scannerStore = createStore("/api/scanner-data", parseScanner, 60000, 600000);
+var scannerStore = createStore("/api/scanner-data", parseScanner, 60000, 600000, "scanner");
 
 // Same shape the Home hook always returned, plus scanned / generatedAt / refresh.
 export function useLiveScanner(){
@@ -101,7 +108,7 @@ function parseMidcap(j){
   if(!j || j.ok == false || !Array.isArray(j.movers)) return null;
   return { movers:j.movers, scanned:j.scanned != null ? j.scanned : j.movers.length, universe:j.universe || null, generatedAt:j.generatedAt || null };
 }
-var midcapStore = createStore("/api/scanner-data?universe=midcap", parseMidcap, 120000, 600000);
+var midcapStore = createStore("/api/scanner-data?universe=midcap", parseMidcap, 120000, 600000, "midcap");
 
 export function useMidcapMovers(){
   var s = useStore(midcapStore);
@@ -114,7 +121,7 @@ function parseNews(j){
   if(!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return null;
   return { items:j.items, sources:j.sources || [], fetchedAt:j.fetchedAt || null };
 }
-var newsStore = createStore("/api/news?scope=india", parseNews, 180000, 600000);
+var newsStore = createStore("/api/news?scope=india", parseNews, 180000, 600000, "news");
 
 export function useMarketNews(){
   var s = useStore(newsStore);

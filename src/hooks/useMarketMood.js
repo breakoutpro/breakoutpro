@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { computeMoodScore } from "../screens/MarketMoodEngine";
 import { resilientFetch } from "../services/resilientFetch";
 import { canFire, buildPush } from "../state/notificationRegistry";
+import { cacheGet } from "../state/appStateRegistry";
+import { fillMissingIndices } from "../state/lastSession";
 
 // BreakoutPro - useMarketMood.js
 // Dual-layer refresh: fast market data (~10s, via resilientFetch) + AI
@@ -44,6 +46,12 @@ export function useMarketMood(){
   var prevMoodStateRef = useRef(null); // last accepted {label,stage,confidence} for alert transitions
   var lastAlertAtRef = useRef(0);      // cooldown
   var lastAlertKeyRef = useRef("");    // dedupe identical transition
+  // Dec 19: last payload with real index prices (this visit, or this
+  // device's saved copy), used to fill an index the newest answer lacks.
+  var lastGoodRef = useRef(null);
+  if(lastGoodRef.current == null){
+    try{ var saved = cacheGet("marketMood"); lastGoodRef.current = saved && saved.data && saved.data.indices ? saved.data : false; }catch(e){ lastGoodRef.current = false; }
+  }
 
   function meaningfulSignature(m, d){
     if(!m) return "";
@@ -137,7 +145,7 @@ export function useMarketMood(){
   }
 
   function onUpdate(update){
-    fetchingRef.current = false;
+    if(!update.seed) fetchingRef.current = false; // the seed is not the in-flight request
     if(!mountedRef.current) return;
 
     var netStatus = update.status;                 // LIVE/DELAYED/STALE/OFFLINE/UNAVAILABLE
@@ -160,7 +168,10 @@ export function useMarketMood(){
       return;
     }
 
-    var d = update.data;
+    // Dec 19 (his ask): an index missing from this answer keeps its last
+    // real quote (last closed session), never a blank and never a made-up value.
+    var d = fillMissingIndices(update.data, lastGoodRef.current || null);
+    lastGoodRef.current = d;
     var m = computeMoodScore(d);
     setData(d); setMood(m); setLastUpdated(at);
     checkMoodTransition(m); // deterministic-only, never driven by AI text
@@ -182,6 +193,7 @@ export function useMarketMood(){
 
     controllerRef.current = resilientFetch("/api/market-mood-data", {
       cacheKey:"marketMood",
+      seedFromCache:true,
       onUpdate:onUpdate
     });
     fetchingRef.current = true; // initial fetch is already in flight

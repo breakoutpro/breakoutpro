@@ -5,6 +5,7 @@
 // Rules: no backtick, no ===, ASCII.
 
 import { classifyQuote } from "../src/market/marketData.js";
+import { indexFromCandles } from "./_lib/indexFallback.js";
 
 // In-memory cache (per warm serverless instance only - best effort, not
 // guaranteed across invocations). Different TTLs per data type: core
@@ -163,6 +164,15 @@ function dailyHistory(symbolEnc){
 var IDX = { NIFTY:"^NSEI", SENSEX:"^BSESN", BANKNIFTY:"^NSEBANK", FINNIFTY:"NIFTY_FIN_SERVICE.NS", VIX:"^INDIAVIX" };
 var IDX_ENC = { NIFTY:"%5ENSEI", SENSEX:"%5EBSESN", BANKNIFTY:"%5ENSEBANK", FINNIFTY:"NIFTY_FIN_SERVICE.NS", VIX:"%5EINDIAVIX" }; // for chart endpoint
 
+// Dec 19 (his ask): when the live quote for an index does not come back
+// (weekend, holiday, after hours or a Yahoo quote hiccup) the index is
+// filled from the LAST COMPLETED NSE SESSION instead of showing "--":
+// close, previous close and % change from the real daily candles (same
+// Yahoo chart data the sparklines use). Never a made-up number: no candles
+// -> the index stays unavailable. LAST_GOOD keeps the last real quote of
+// each index on a warm server instance as a second fallback.
+var LAST_GOOD = {};
+
 // Global indices relevant as overnight/global-cue reference. No GIFT Nifty
 // symbol here - there is no verified, reliable public Yahoo ticker for it.
 var GLOBAL_SYMS = {
@@ -209,17 +219,31 @@ function buildGroup(symMap, quoteMap){
 }
 
 export default async function handler(req, res){
-  res.setHeader("Cache-Control", "s-maxage=10, stale-while-revalidate=30");
   var session = marketSession();
   var now = Date.now();
+  var closedSession = session == "WEEKEND" || session == "CLOSED" || session == "POST_CLOSE";
+
+  // Daily candles for every core index, fetched together with the quotes
+  // (in parallel, not one after another) so a cold start answers faster and
+  // the last-session fallback below always has its candles ready.
+  var HIST_KEYS = ["NIFTY", "BANKNIFTY", "SENSEX", "VIX", "FINNIFTY"];
+  var histJobs = HIST_KEYS.map(function(hk){
+    if(CACHE.hist[hk] && (now - (CACHE.histAt[hk]||0)) <= HIST_TTL) return Promise.resolve();
+    return dailyHistory(IDX_ENC[hk]).then(function(h){
+      if(h){ CACHE.hist[hk] = h; CACHE.histAt[hk] = now; }
+    }).catch(function(){});
+  });
 
   // --- CORE Indian indices: batched single request, cached raw for QUOTE_TTL,
   // freshness always recomputed fresh at request time (never frozen stale). ---
   var indices = {};
   try{
     if(!CACHE.quotes || (now - CACHE.quotesAt) >= QUOTE_TTL){
-      CACHE.quotes = await fetchQuoteBatch([IDX.NIFTY, IDX.SENSEX, IDX.BANKNIFTY, IDX.FINNIFTY, IDX.VIX]);
+      var got = await Promise.all([fetchQuoteBatch([IDX.NIFTY, IDX.SENSEX, IDX.BANKNIFTY, IDX.FINNIFTY, IDX.VIX])].concat(histJobs));
+      CACHE.quotes = got[0];
       CACHE.quotesAt = now;
+    } else {
+      await Promise.all(histJobs);
     }
     var qmap = CACHE.quotes || {};
     var keys = Object.keys(IDX);
@@ -237,8 +261,16 @@ export default async function handler(req, res){
           volume:q.regularMarketVolume!=null?q.regularMarketVolume:null,
           freshness:classifyIndexQuote(q, ts, session)
         };
+        LAST_GOOD[k] = indices[k];
       } else {
-        indices[k] = { ltp:null, freshness:{ status:"UNAVAILABLE", sourceTimestamp:null, fetchedAt:now, freshnessSeconds:null } };
+        // No live quote: last completed session from the daily candles, else
+        // the last real quote this server saw, else honestly unavailable.
+        var fb = indexFromCandles(CACHE.hist[k], now);
+        if(!fb && LAST_GOOD[k] && LAST_GOOD[k].ltp != null){
+          fb = Object.assign({}, LAST_GOOD[k], { lastSession:true,
+            freshness:Object.assign({}, LAST_GOOD[k].freshness, { fetchedAt:now, status:"DELAYED", statusReason:"last_session" }) });
+        }
+        indices[k] = fb || { ltp:null, freshness:{ status:"UNAVAILABLE", sourceTimestamp:null, fetchedAt:now, freshnessSeconds:null } };
       }
     }
   }catch(e){
@@ -248,11 +280,7 @@ export default async function handler(req, res){
   // --- 3-day NIFTY context (unchanged behavior, long cache). ---
   var context3d = null;
   try{
-    if(!CACHE.hist.NIFTY || (now - (CACHE.histAt.NIFTY||0)) > HIST_TTL){
-      CACHE.hist.NIFTY = await dailyHistory(IDX_ENC.NIFTY);
-      CACHE.histAt.NIFTY = now;
-    }
-    var candles = CACHE.hist.NIFTY;
+    var candles = CACHE.hist.NIFTY; // fetched above, together with the quotes
     if(candles && candles.length>=4){
       var last4 = candles.slice(-4);
       var first = last4[0].c, latest = last4[last4.length-1].c;
@@ -284,10 +312,7 @@ export default async function handler(req, res){
   for(var hk in histSymbols){
     if(!histSymbols.hasOwnProperty(hk)) continue;
     try{
-      if(!CACHE.hist[hk] || (now - (CACHE.histAt[hk]||0)) > HIST_TTL){
-        CACHE.hist[hk] = await dailyHistory(histSymbols[hk]);
-        CACHE.histAt[hk] = now;
-      }
+      // Candles were fetched above, together with the quotes.
       var hc = CACHE.hist[hk];
       if(hc && hc.length>=2){
         var recent = hc.slice(-10);
@@ -309,11 +334,7 @@ export default async function handler(req, res){
   // --- VIX history (new, long cache, reuses the same daily-candle fetch). ---
   var vixHistory = null;
   try{
-    if(!CACHE.hist.VIX || (now - (CACHE.histAt.VIX||0)) > HIST_TTL){
-      CACHE.hist.VIX = await dailyHistory(IDX_ENC.VIX);
-      CACHE.histAt.VIX = now;
-    }
-    var vc = CACHE.hist.VIX;
+    var vc = CACHE.hist.VIX; // fetched above, together with the quotes
     if(vc && vc.length>=5){
       var vrecent = vc.slice(-10);
       var closes = vrecent.map(function(x){ return Math.round(x.c*100)/100; });
@@ -395,6 +416,14 @@ export default async function handler(req, res){
   }catch(e){ macro.crude = null; }
 
   if(vixHistory && vixHistory.points) indexHistory.VIX = { status:vixHistory.status, points:vixHistory.points, candles:vixHistory.candles, sessions:vixHistory.sessions };
+
+  // Market closed and every core index has a value: the numbers will not
+  // change until the next session, so the CDN may keep this answer for 5
+  // minutes (and serve it while refreshing). Anything missing or market
+  // open: the old short cache, so a gap is retried within seconds.
+  var complete = true;
+  for(var ck in IDX){ if(IDX.hasOwnProperty(ck) && (!indices[ck] || indices[ck].ltp == null)) complete = false; }
+  res.setHeader("Cache-Control", closedSession && complete ? "s-maxage=300, stale-while-revalidate=3600" : "s-maxage=10, stale-while-revalidate=30");
 
   return res.status(200).json({
     ok:true,

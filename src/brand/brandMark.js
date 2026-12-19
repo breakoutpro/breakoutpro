@@ -13,9 +13,11 @@ export var BRAND = {
   name:"Breakout Pro",
   tagline:"Trade smarter. Learn faster. Grow bigger.",
   site:"breakoutpro.in",
-  tile:"#1D5BFF",
-  tileTop:"#3B8BFF",
-  tileBottom:"#1240D8",
+  tile:"#2563EB",
+  // Dec 19 (his ask): royal blue #2563EB -> #1D4ED8, the same blue as the
+  // installed app icon (public/icons), so header and home-screen icon match.
+  tileTop:"#2563EB",
+  tileBottom:"#1D4ED8",
   green:"#22C55E",
   red:"#EF4444",
   blue:"#2F7BFF",

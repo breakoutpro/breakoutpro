@@ -19,14 +19,17 @@
 // network for a newer shell. v2 fixed that at the strategy level, not just
 // by bumping the cache name once - see the fetch handler below.
 
-var SHELL_CACHE = "bp-shell-v4"; // v4 (Dec 18): new blue B icons
+var SHELL_CACHE = "bp-shell-v5"; // v5 (Dec 19): app icon with BREAKOUT PRO under the blue B
 var SHELL_ASSETS = [
   "/",
   "/index.html",
   "/manifest.json",
   "/favicon.ico",
   "/icons/icon-192.png",
-  "/icons/icon-512.png"
+  "/icons/icon-512.png",
+  "/icons/icon-192-maskable.png",
+  "/icons/icon-512-maskable.png",
+  "/icons/apple-touch-icon.png"
 ];
 
 self.addEventListener("install", function(e) {

@@ -548,7 +548,7 @@ function AppInner() {
         {tab=="paper"     ? <PaperTrading isPrem={isPrem} setTab={setTab}/> : null}
         {tab=="news"     ? <NewsScreen news={LIVE_NEWS} overnightNews={liveNewsData.overnightNews} isAdmin={isAdmin} setTab={setTab}/> : null}
         {tab=="candle"   ? <CandleScreen setTab={setTab}/> : null}
-        {tab=="chart"    ? <ChartEngine/> : null}
+        {tab=="chart"    ? <ChartEngine setTab={setTab}/> : null}
         {tab=="detector" ? <CandleDetector setTab={setTab}/> : null}
         {tab=="analysis" ? <MarketAnalysis/> : null}
         {tab=="scalper"  ? <ScalperMode setTab={setTab} symbol={scalpSym} onSymbol={setScalpSym}/> : null}

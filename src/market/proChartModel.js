@@ -4,8 +4,8 @@
 // epoch seconds (UTC). Nothing here is invented: every level is a price the stock really traded at.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-export var PRO_TIMEFRAMES = ["1m", "2m", "3m", "4m", "5m", "10m", "15m", "30m", "75m", "125m", "1D", "1W"];
-export var INTRADAY_TF = { "1m":1, "2m":1, "3m":1, "4m":1, "5m":1, "10m":1, "15m":1, "30m":1, "75m":1, "125m":1 };
+export var PRO_TIMEFRAMES = ["1m", "2m", "3m", "4m", "5m", "10m", "15m", "30m", "1h", "75m", "125m", "1D", "1W"];
+export var INTRADAY_TF = { "1m":1, "2m":1, "3m":1, "4m":1, "5m":1, "10m":1, "15m":1, "30m":1, "1h":1, "75m":1, "125m":1 };
 
 var IST = 19800;
 function dayOf(t){ return Math.floor((t + IST) / 86400); }

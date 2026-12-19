@@ -3,7 +3,7 @@
 No new environment variables or services are required. Existing ones are unchanged:
 
 * Smart Alerts: `SESSION_SECRET`, `BETA_CODES`, `CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (see `docs/SMART_ALERTS_SETUP.md`).
-* Optional providers: `DHAN_*`, `INDIANAPI_KEY`, `UPSTOX_ACCESS_TOKEN`, Angel One variables.
+* Optional providers: `DHAN_*`, `INDIANAPI_KEY`, `UPSTOX_ACCESS_TOKEN`, Angel One variables (`ANGELONE_*`, see `docs/ANGELONE_SETUP.md`).
 
 ## Vercel Hobby function limit
 

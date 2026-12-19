@@ -11,11 +11,16 @@
 //  - Rate limits: a 429 or repeated failures open a circuit breaker with growing back-off; while open
 //    the layer serves the last cached copy (its own status degrades with age) or UNAVAILABLE.
 //  - Nothing is invented. A symbol the provider cannot resolve comes back UNAVAILABLE.
+//  - Angel One (providers/angelone.js): when its keys and ANGELONE_ENABLED are set, quotes are asked
+//    from Angel One first (real time, up to 50 symbols, 1 request a second); Yahoo fills the rest.
+//    An Angel One failure never opens the Yahoo breaker. Tests that pass fetchImpl skip Angel One.
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import { toYahooSymbol, fromYahooSymbol, normalizeQuote, markCompleted, hasVolume, frameKey, FRAMES, STATUS } from "../../src/market/marketData.js";
 import { sessionAt } from "../../src/alerts/alertEngine.js";
 import { fetchFrame, parseChart } from "./alertData.js";
+import * as angel from "./providers/angelone.js";
+import { securityIdForCached, getInstruments } from "./instruments.js";
 
 export var LIMITS = { BATCH:50, MAX_SYMBOLS:500, FALLBACK_MAX:20, CONCURRENCY:4, TIMEOUT_MS:6000,
   TTL_OPEN_MS:15000, TTL_CLOSED_MS:300000, CANDLE_TTL_OPEN_MS:30000, CANDLE_TTL_CLOSED_MS:600000,
@@ -130,8 +135,47 @@ function runLimited(jobs, limit){
   return Promise.all(ws).then(function(){ return results; });
 }
 
-// Upstream fetch for symbols that are not fresh in the cache. Returns { raw:{ysym:raw}, codes:[...], source }.
-function fetchUpstream(ysyms, opts){
+// Angel One first for the symbols it can map. Resolves { raw:{ysym:raw}, codes, used }.
+export function fetchAngel(ysyms, opts){
+  opts = opts || {};
+  var useAngel = opts.angelDeps ? angel.isConfigured(opts.angelDeps.env) : (!opts.fetchImpl && angel.isConfigured());
+  if(!useAngel || !ysyms.length) return Promise.resolve({ raw:{}, codes:[], used:false });
+  var lookup = opts.tokenLookup || securityIdForCached;
+  if(!opts.tokenLookup) getInstruments().catch(function(){});   // warm the stock token list for the next call
+  var items = [], back = {};
+  ysyms.forEach(function(y){
+    var sym = fromYahooSymbol(y);
+    var sec = angel.securityFor(sym, angel.INDEX_TOKENS[sym] ? null : lookup(sym));
+    if(sec && items.length < angel.LIMITS.QUOTE_MAX){ items.push({ sym:sym, exch:sec.exch, token:sec.token }); back[sym] = y; }
+  });
+  if(!items.length) return Promise.resolve({ raw:{}, codes:[], used:false });
+  return angel.getQuotesRaw(items, opts.angelDeps).then(function(r){
+    var raw = {};
+    Object.keys(r.raw || {}).forEach(function(sym){ if(back[sym]) raw[back[sym]] = r.raw[sym]; });
+    return { raw:raw, codes:r.codes || [], used:true };
+  }, function(){ return { raw:{}, codes:["angel_error"], used:true }; });
+}
+
+// Upstream fetch for symbols that are not fresh in the cache. Returns { raw:{ysym:raw}, codes:[...], source, sources:{ysym:source} }.
+function fetchUpstream(ysymsIn, opts){
+  return fetchAngel(ysymsIn, opts).then(function(a){
+    var left = ysymsIn.filter(function(y){ return !a.raw[y]; });
+    var done = function(res){
+      var sources = {};
+      Object.keys(res.raw).forEach(function(y){ sources[y] = res.source; });
+      Object.keys(a.raw).forEach(function(y){ res.raw[y] = a.raw[y]; sources[y] = "angelone"; });
+      res.sources = sources;
+      res.yahooAsked = left.length > 0;
+      res.angel = a.used ? { got:Object.keys(a.raw).length, codes:a.codes } : null;
+      if(a.used && !left.length) res.source = "angelone";
+      return res;
+    };
+    if(!left.length) return done({ raw:{}, codes:[], source:"yahoo", fallbackUsed:false });
+    return fetchYahoo(left, opts).then(done);
+  });
+}
+
+function fetchYahoo(ysyms, opts){
   var now = opts.now != null ? opts.now : Date.now();
   var raw = {}, codes = [], source = "yahoo";
   var jobs = chunk(ysyms, LIMITS.BATCH).map(function(batch){ return function(){ return fetchV7(batch, opts).then(function(r){ return { batch:batch, r:r }; }); }; });
@@ -194,15 +238,18 @@ export function getQuotes(symbols, opts){
       var gotAny = false;
       need.forEach(function(sym){
         var y = map[sym];
-        if(res.raw[y]){ state.quotes.set(y, { raw:res.raw[y], at:now, source:res.source }); gotAny = true; }
+        if(res.raw[y]){ state.quotes.set(y, { raw:res.raw[y], at:now, source:(res.sources && res.sources[y]) || res.source }); gotAny = true; }
       });
-      if(gotAny && res.codes.length == 0) noteSuccess();
-      else if(!gotAny) noteFailure(res.codes[0] || "provider_error", now);
+      // The breaker tracks Yahoo only: an Angel One-only fetch neither opens nor resets it.
+      if(res.yahooAsked){
+        if(gotAny && res.codes.length == 0) noteSuccess();
+        else if(!gotAny) noteFailure(res.codes[0] || "provider_error", now);
+      }
       return res;
     }, function(err){ state.inflight.delete(key); throw err; });
     state.inflight.set(key, p);
   }
-  return p.then(function(res){ return build(res.codes, res.source); });
+  return p.then(function(res){ var out = build(res.codes, res.source); if(res.angel) out.provider.angelone = res.angel; return out; });
 }
 
 // Raw frame with cache, in-flight sharing and the circuit breaker. Used by getCandles and by the alert runner.

@@ -6,6 +6,7 @@
 //   Yahoo (free, no key)  -> live index + stock prices
 //   IndianAPI (free key)  -> fundamentals, 52W, gainers/losers, IPO, news
 //   Dhan (real, DHAN_ACCESS_TOKEN/DHAN_CLIENT_ID set) -> option chain, Greeks
+//   Angel One (ANGELONE_* set, ANGELONE_ENABLED=true) -> real-time quotes first, chart candles after Dhan
 //
 // To make Dhan primary for indices too later: point those actions at it.
 // App code (dataService.js, and everything above it) never changes.
@@ -18,6 +19,7 @@ import { toYahooSymbol, fromYahooSymbol } from "../src/market/marketData.js";
 import { analyzeSymbol } from "../src/market/intradayRadar.js";
 import { buildProfile } from "./_lib/stockProfile.js";
 import { dhanTokenStatus } from "./_lib/dhanToken.js";
+import { angelStatus } from "./_lib/providers/angelone.js";
 import { getInstruments } from "./_lib/instruments.js";
 import { getProCandles } from "./_lib/proCandles.js";
 import { getGiftNifty } from "./_lib/giftNifty.js";
@@ -36,6 +38,17 @@ export default async function handler(req, res){
     res.setHeader("Cache-Control", "no-store");
     try{
       return res.status(200).json(await dhanTokenStatus({ check: q.check == "1" }));
+    }catch(e){
+      return res.status(200).json({ ok:false, reason:"error" });
+    }
+  }
+
+  // ---- Angel One SmartAPI (api/_lib/providers/angelone.js) ----
+  // angelone : public status, never shows a key or token. &check=1 logs in if needed and reads NIFTY.
+  if(action == "angelone"){
+    res.setHeader("Cache-Control", "no-store");
+    try{
+      return res.status(200).json(await angelStatus({ check: q.check == "1" }));
     }catch(e){
       return res.status(200).json({ ok:false, reason:"error" });
     }

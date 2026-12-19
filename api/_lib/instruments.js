@@ -182,3 +182,19 @@ export async function securityIdFor(sym){
   }
   return null;
 }
+
+// Same lookup, but only from a list already in memory (never starts a download). Used by the quote
+// path so a cold instance does not wait for the instrument file. Null when not loaded or not listed.
+export function securityIdForCached(sym){
+  var list = CACHE.body;
+  if(!list || !list.ok) return null;
+  var s = String(sym || "").toUpperCase();
+  var lo = 0, hi = list.items.length - 1;
+  while(lo <= hi){
+    var mid = (lo + hi) >> 1;
+    var k = list.items[mid][0];
+    if(k == s) return list.items[mid][2];
+    if(k < s) lo = mid + 1; else hi = mid - 1;
+  }
+  return null;
+}

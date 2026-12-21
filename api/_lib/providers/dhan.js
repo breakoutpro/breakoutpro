@@ -159,8 +159,9 @@ export function getQuote(symbol){
 // not just the parsed body - the option-chain endpoint in market.js needs
 // that envelope to tell a real Dhan error apart from a network failure via
 // classifyDhanError(), and to never guess at a success shape.
-export function getOptionChainResult(symbol, expiry){
-  var s = SEC[symbol];
+// under (optional, Dec 21): { id, seg } for a stock underlying, e.g. { id:"1333", seg:"NSE_EQ" }.
+export function getOptionChainResult(symbol, expiry, under){
+  var s = under || SEC[symbol];
   if(!s) return Promise.resolve({ ok:false, httpStatus:0, json:null, networkError:"invalid_underlying" });
   return postJSON("/optionchain", {
     UnderlyingScrip: Number(s.id),
@@ -178,8 +179,8 @@ export function getOptionChain(symbol, expiry){
 
 // POST /v2/optionchain/expirylist - returns the raw result envelope for the
 // same reason getOptionChainResult does.
-export function getExpiryListResult(symbol){
-  var s = SEC[symbol];
+export function getExpiryListResult(symbol, under){
+  var s = under || SEC[symbol];
   if(!s) return Promise.resolve({ ok:false, httpStatus:0, json:null, networkError:"invalid_underlying" });
   return postJSON("/optionchain/expirylist", {
     UnderlyingScrip: Number(s.id),

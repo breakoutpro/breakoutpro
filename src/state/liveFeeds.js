@@ -116,6 +116,35 @@ export function useMidcapMovers(){
   return { state:s.state, movers:d ? d.movers : [], scanned:d ? d.scanned : null, universe:d ? d.universe : null, generatedAt:d ? d.generatedAt : null };
 }
 
+// ---- Today's Momentum Stocks (Dec 21) ---------------------------------------
+// /api/scanner-data?universe=momentum: large / mid / small cap groups, each
+// ranked best first by the 0-100 momentum score (api/_lib/momentumScore.js).
+// Refreshes every 2 minutes in session; the last good answer is kept on this
+// device so a weekend visit shows the last session.
+function parseMomentum(j){
+  if(!j || j.ok == false || !j.groups) return null;
+  var g = j.groups;
+  return {
+    groups:{ large:g.large || [], mid:g.mid || [], small:g.small || [] },
+    scanned:j.scanned || null, universe:j.universe || null, session:j.session || null,
+    minListed:j.minListed != null ? j.minListed : 30, newsCount:j.newsCount || 0,
+    newsSources:j.newsSources || [], generatedAt:j.generatedAt || null
+  };
+}
+var momentumStore = createStore("/api/scanner-data?universe=momentum", parseMomentum, 120000, 600000, "momentum");
+
+export function useMomentum(){
+  var s = useStore(momentumStore);
+  var d = s.data;
+  return {
+    state:s.state, failed:s.failed, lastSession:!!s.lastSession, fetchedAt:s.fetchedAt,
+    groups:d ? d.groups : { large:[], mid:[], small:[] },
+    scanned:d ? d.scanned : null, universe:d ? d.universe : null, session:d ? d.session : null,
+    minListed:d ? d.minListed : 30, newsCount:d ? d.newsCount : 0, newsSources:d ? d.newsSources : [],
+    generatedAt:d ? d.generatedAt : null, refresh:momentumStore.refresh
+  };
+}
+
 // ---- Market-only news -------------------------------------------------------
 function parseNews(j){
   if(!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return null;

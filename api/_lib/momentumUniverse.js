@@ -24,8 +24,8 @@ export var MOMENTUM_SMALL = [
   "CDSL","ANGELONE","IEX","CAMS","RADICO","AMBER","CYIENT","BIRLASOFT",
   "SONATSOFTW","ZENSARTECH","RBLBANK","CREDITACC","MANAPPURAM","IIFL",
   "NATCOPHARM","GRANULES","CESC","NCC","HFCL","RAILTEL","IRCON","NBCC",
-  "HINDCOPPER","GSPL","ZEEL","PVRINOX","CHAMBLFERT","RCF","AARTIIND",
-  "TRIDENT","KARURVYSYA","JBCHEPHARM"
+  "HINDCOPPER","EIDPARRY","ZEEL","PVRINOX","CHAMBLFERT","RCF","AARTIIND",
+  "TRIDENT","KARURVYSYA","KEC"
 ];
 
 export var NEWS_KEYS = {
@@ -58,9 +58,9 @@ export var NEWS_KEYS = {
   SONATSOFTW:["sonata software"], ZENSARTECH:["zensar"], RBLBANK:["rbl bank"], CREDITACC:["creditaccess"],
   MANAPPURAM:["manappuram"], IIFL:["iifl finance"], NATCOPHARM:["natco"], GRANULES:["granules"],
   CESC:["cesc"], NCC:["ncc ltd","ncc limited"], HFCL:["hfcl"], RAILTEL:["railtel"],
-  IRCON:["ircon"], NBCC:["nbcc"], HINDCOPPER:["hindustan copper"], GSPL:["gujarat state petronet","gspl"],
+  IRCON:["ircon"], NBCC:["nbcc"], HINDCOPPER:["hindustan copper"], EIDPARRY:["eid parry"],
   ZEEL:["zee entertainment","zeel"], PVRINOX:["pvr inox","pvr"], CHAMBLFERT:["chambal fertilisers","chambal fertilizers"], RCF:["rashtriya chemicals","rcf"],
-  AARTIIND:["aarti industries"], TRIDENT:["trident ltd","trident limited"], KARURVYSYA:["karur vysya"], JBCHEPHARM:["jb chemicals"]
+  AARTIIND:["aarti industries"], TRIDENT:["trident ltd","trident limited"], KARURVYSYA:["karur vysya"], KEC:["kec international"]
 };
 
 // Lower-case keywords for one symbol (its own entry, or the symbol itself).

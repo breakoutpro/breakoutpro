@@ -208,14 +208,12 @@ test("Dec 18 round 5: Home = 3 tools, pulse strip, movers | swing with top 2 eac
 test("Dec 18 round 5: swing filters are data only (no buy / sell / target)", async function(){
   var m = await import("../src/screens/home/swingModel.js");
   var large = [
-    { sym:"AAA", ltp:110, ema20:105, ema50:100, rsi14:60, atrMove:1.4, chg5d:3, cap:"large" },
-    { sym:"BBB", ltp:90, ema20:95, ema50:100, rsi14:40, atrMove:0.2, chg5d:-1, cap:"large" }
+    { sym:"AAA", ltp:110, chgPct:1.2, ema20:105, ema50:100, rsi14:60, atrMove:1.4, chg5d:3, cap:"large" },
+    { sym:"BBB", ltp:90, chgPct:0.5, ema20:95, ema50:100, rsi14:40, atrMove:0.2, chg5d:-1, cap:"large" }
   ];
-  var mid = [ { sym:"CCC", ltp:52, ema20:50, ema50:48, rsi14:75, atrMove:1.1, chg5d:5, cap:"mid" } ];
-  var rows = m.swingRows(large, mid, true);
-  assert.deepEqual(rows.map(function(r){ return r.sym; }), ["AAA", "CCC"]);
-  assert.equal(rows[0].score, 3);
-  assert.equal(m.swingRows(large, mid, false).length, 3);
+  var mid = [ { sym:"CCC", ltp:52, chgPct:2, ema20:50, ema50:48, rsi14:75, atrMove:1.1, chg5d:5, cap:"mid" } ];
+  var rows = m.swingTop(large, mid);
+  assert.deepEqual(rows.map(function(r){ return r.sym; }), ["AAA"]);
   var all = read("src/screens/home/swingModel.js") + read("src/screens/home/HomeSwingCard.jsx") + read("src/screens/SwingScreen.jsx");
   assert.ok(!/Bullish|Bearish|\bbuy\b|\bsell\b|target|stop ?loss|signal|profit/i.test(all.replace(/No buy \/ sell \/ target/g, "")), "data-only wording");
   ["src/screens/home/swingModel.js", "src/screens/home/HomeSwingCard.jsx", "src/screens/SwingScreen.jsx", "src/components/MarketStatusDot.jsx", "src/components/MarketNewsTicker.jsx", "api/scanner-data.js"].forEach(function(f){

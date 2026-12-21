@@ -24,7 +24,7 @@ import HomeSwingCard from "./HomeSwingCard";
 //   (layout files). Secondary tools live in the More menu.
 // Breakout Pro is analysis and education, not a brokerage: no order
 // buttons, no Bullish / Bearish or buy / sell wording.
-// props: variant, mm, setTab, onStock, onScalp, onOptions, user, isAdmin, onLogin
+// props: variant, mm, setTab, onStock, onScalp, onOptions, user, isPrem, isAdmin, onLogin
 // Rules: no backtick, no triple-equals, ASCII only.
 
 export default function HomeHub(props){
@@ -48,7 +48,7 @@ function Workspace(props){
       <HomeMarketPulse mm={props.mm} scan={scan} setTab={props.setTab} compact={mobile}/>
       <div data-testid="home-live-view" style={{display:"grid",gridTemplateColumns:mobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",gap:gap,alignItems:"stretch"}}>
         <HomeBreakoutRadar scan={scan} onStock={openStock} setTab={props.setTab} max={2} compact={mobile} fill={true} title="Top Live Breakouts / Movers" openLabel="Chart"/>
-        <HomeSwingCard scan={scan} onStock={openStock} setTab={props.setTab} max={2} compact={mobile}/>
+        <HomeSwingCard scan={scan} onStock={openStock} setTab={props.setTab} max={2} compact={mobile} isPrem={!!(props.isPrem || props.isAdmin)}/>
       </div>
     </div>
   );

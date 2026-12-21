@@ -425,6 +425,8 @@ function buildStatusPayload(cacheEntry, err, window){
     maxPain: n.maxPain,
     highestCallOi: n.highestCallOi,
     highestPutOi: n.highestPutOi,
+    supportPutOi: n.supportPutOi || null,
+    resistanceCallOi: n.resistanceCallOi || null,
     totalStrikesAvailable: n.strikesFull.length,
     strikes: status === "UNAVAILABLE" ? [] : windowed
   };
@@ -589,8 +591,27 @@ function normalizeOptionChain(j, symbol, expiry){
     maxPain: maxPain,
     highestCallOi: highestCallOi,
     highestPutOi: highestPutOi,
+    supportPutOi: sideWall(strikesFull, "pe", underlyingLtp),
+    resistanceCallOi: sideWall(strikesFull, "ce", underlyingLtp),
     strikesFull: strikesFull
   };
+}
+
+// Dec 22: Options Pulse support / resistance on the right side of the price. Support = the
+// strike with the highest Put OI at or below the underlying price, resistance = the strike with
+// the highest Call OI at or above it (highestPutOi / highestCallOi stay the whole-chain walls).
+// Null when the price is unknown or no strike on that side has OI.
+function sideWall(strikesFull, side, ltp){
+  if(ltp == null || !isFinite(ltp)) return null;
+  var best = null;
+  strikesFull.forEach(function(s){
+    var leg = s[side];
+    var oi = leg && leg.oi != null ? leg.oi : 0;
+    if(!(oi > 0)) return;
+    if(side == "pe" ? s.strike > ltp : s.strike < ltp) return;
+    if(!best || oi > best.oi) best = { strike:s.strike, oi:oi };
+  });
+  return best;
 }
 
 function numOrNull(v){

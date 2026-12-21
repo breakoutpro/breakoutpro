@@ -47,8 +47,14 @@ export function parseHoldings(rows){
     var t = Date.parse(String(s).replace(/-/g, " "));
     return isFinite(t) ? t : 0;
   }
-  function pick(r, keys){
+  function pick(r, keys, re){
     for(var i = 0; i < keys.length; i++){ var v = numText(r[keys[i]]); if(v != null) return v; }
+    var ks = Object.keys(r);
+    for(var k = 0; k < ks.length; k++){
+      if(!re.test(ks[k])) continue;
+      var x = numText(r[ks[k]]);
+      if(x != null && x >= 0 && x <= 100) return x;
+    }
     return null;
   }
   var PROM = ["pr_and_prgrp", "promoterAndPromoterGroup", "promoter", "promoters"];
@@ -59,7 +65,7 @@ export function parseHoldings(rows){
     var t = when(r);
     if(!t || seen[t]) return;
     seen[t] = true;
-    list.push({ t:t, promoter:pick(r, PROM), fii:pick(r, FII) });
+    list.push({ t:t, promoter:pick(r, PROM, /promot|pr_and/i), fii:pick(r, FII, /^fii|^fpi|foreign/i) });
   });
   list.sort(function(a, b){ return b.t - a.t; });
   if(!list.length) return null;
@@ -94,7 +100,7 @@ async function nseHoldings(sym){
     try{ ck = await warmNse(); }catch(e){ ck = ""; }
     var url = NSE_HOME + "api/corporate-share-holdings-master?index=equities&symbol=" + encodeURIComponent(sym);
     var r = await timed(url, { headers:{ "User-Agent":UA, "Accept":"application/json, text/plain, */*", "Accept-Language":"en-US,en;q=0.9",
-      "Referer":NSE_HOME + "companies-listing/corporate-filings-shareholding-pattern", "Cookie":ck } }, 6000);
+      "Referer":NSE_HOME + "companies-listing/corporate-filings-shareholding-pattern", "Cookie":ck } }, 9000);
     if(!r.ok) return { holding:null, reason:"nse_http_" + r.status };
     var txt = await r.text();
     var j = null;

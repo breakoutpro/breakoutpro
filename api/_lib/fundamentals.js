@@ -96,10 +96,12 @@ async function nseHoldings(sym){
     var r = await timed(url, { headers:{ "User-Agent":UA, "Accept":"application/json, text/plain, */*", "Accept-Language":"en-US,en;q=0.9",
       "Referer":NSE_HOME + "companies-listing/corporate-filings-shareholding-pattern", "Cookie":ck } }, 6000);
     if(!r.ok) return { holding:null, reason:"nse_http_" + r.status };
-    var j = await r.json();
+    var txt = await r.text();
+    var j = null;
+    try{ j = JSON.parse(txt); }catch(e){ return { holding:null, reason:"nse_not_json" }; }
     var rows = Array.isArray(j) ? j : (j && Array.isArray(j.data) ? j.data : null);
     return { holding:parseHoldings(rows), fields:rows && rows[0] ? Object.keys(rows[0]).slice(0, 30) : null };
-  }catch(e){ return { holding:null, reason:"nse_error" }; }
+  }catch(e){ return { holding:null, reason:"nse_error " + String(e && (e.name || e.message) || e).slice(0, 40) }; }
 }
 
 export async function getFundamentals(symbol, opts){

@@ -5,6 +5,10 @@ import { useSmartWatch, addSmart, removeSmart } from "../hooks/useSmartWatch";
 import UpgradeModal from "../components/UpgradeModal";
 import ProChart from "../components/ProChart";
 import { Card, Stat, Grid2, CapBadge, RangeBar, Zones, NewsList, fmtPrice, fmtDay, fmtMonth, UNAVAILABLE } from "./StockIntel360Parts";
+import { normalizeSymbol, loadScalperData } from "../state/scalperLevels";
+import StockOptionsPulse from "./stock/StockOptionsPulse";
+import StockHealth from "./stock/StockHealth";
+import { priorDayLines } from "./stock/stockPulseModel.js";
 
 // BreakoutPro - StockIntel360.jsx
 // 360 Complete Stock Intelligence view, opened when any stock is tapped.
@@ -13,6 +17,11 @@ import { Card, Stat, Grid2, CapBadge, RangeBar, Zones, NewsList, fmtPrice, fmtDa
 //   Auto price rejection zones and high-demand support zones, floor pivots
 //   Stock-only news feed
 //   Pro candlestick chart (components/ProChart.jsx): 1m to 1W, volume, volume profile, levels
+// Dec 21 (his ask, TradingView + Sensibull + Screener on one screen): top, the chart with one-tap
+// CPR, PDH/PDL, VWAP, EMA 20 / 50 chips (prior-day CPR and PDH / PDL from daily data); middle,
+// Options Pulse (max pain, PCR, highest Put / Call OI strikes); then the 30-Second Fundamental
+// Health box (cap bucket, ROE, debt / equity, promoter / FII holding change). It replaces the old
+// cap card, whose IPO date was never available.
 // Data: /api/market?action=profile (Yahoo Finance, delayed; market cap falls back to Google
 // Finance) and /api/news?sym= (free RSS). Missing values show "Data unavailable".
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -45,6 +54,7 @@ export default function StockIntel360(props){
   var [news, setNews] = useState({ loading:false, items:[], error:false });
   var [modal, setModal] = useState(false);
   var [note, setNote] = useState("");
+  var [daily, setDaily] = useState(null);
   var smart = useSmartWatch();
   var sym = stock && stock.sym;
 
@@ -62,6 +72,15 @@ export default function StockIntel360(props){
       .then(function(r){ return r.json(); })
       .then(function(d){ if(live) setNews({ loading:false, items:d && d.ok && Array.isArray(d.items) ? d.items : [], error:!(d && d.ok) && !(d && d.reason == "no_items") }); })
       .catch(function(){ if(live) setNews({ loading:false, items:[], error:true }); });
+    return function(){ live = false; };
+  }, [sym]);
+
+  // Prior-day CPR and high / low for the chart's CPR and PDH/PDL chips (same data as Scalper Mode).
+  useEffect(function(){
+    if(!sym) return;
+    var live = true;
+    setDaily(null);
+    loadScalperData(normalizeSymbol(sym)).then(function(r){ if(live) setDaily(r && r.daily ? r.daily : null); }).catch(function(){});
     return function(){ live = false; };
   }, [sym]);
 
@@ -119,17 +138,11 @@ export default function StockIntel360(props){
         {note ? <div style={{ fontSize:11, color:c.text2, marginTop:6 }}>{note}</div> : null}
       </Card> : null}
 
-      {sym ? <ProChart symbol={sym} height={360}/> : null}
+      {sym ? <ProChart symbol={sym} height={360} quick={true} levels={priorDayLines(daily, c)}/> : null}
 
-      {sym ? <Card title="Cap Category & Fundamentals" right={<CapBadge cap={d && d.capCategory}/>}>
-        <Grid2>
-          <Stat label="Market Cap" value={d && d.marketCapText} sub={d && d.marketCapSource ? "Source: " + d.marketCapSource : null}/>
-          <Stat label="Cap Category" value={d && d.capCategory} sub="By market cap (approx. AMFI cut-offs)"/>
-          <Stat label="IPO Listing Date" value={null}/>
-          <Stat label="Price history since" value={d && fmtMonth(d.allTime && d.allTime.since)} sub="First month of available price history"/>
-        </Grid2>
-        <div style={{ fontSize:10, color:c.text3, marginTop:8, lineHeight:1.5 }}>The exact IPO listing date is not in any free feed we can read, so it shows as unavailable. Cap badge uses approximate cut-offs: Large above Rs 1 L Cr, Mid Rs 30,000 Cr to 1 L Cr, Small below.</div>
-      </Card> : null}
+      {sym ? <StockOptionsPulse sym={sym}/> : null}
+
+      {sym && !normalizeSymbol(sym).index ? <StockHealth sym={sym} profile={d}/> : null}
 
       {sym ? <Card title="Key Price Milestones">
         <Grid2>

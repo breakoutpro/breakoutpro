@@ -20,11 +20,12 @@ import { analyzeSymbol } from "../src/market/intradayRadar.js";
 import { buildProfile } from "./_lib/stockProfile.js";
 import { dhanTokenStatus } from "./_lib/dhanToken.js";
 import { angelStatus } from "./_lib/providers/angelone.js";
-import { getInstruments } from "./_lib/instruments.js";
+import { getInstruments, securityIdFor } from "./_lib/instruments.js";
 import { getProCandles, parseOptionKey, getSecurityCandles, nearestExpiry } from "./_lib/proCandles.js";
 import { getGiftNifty } from "./_lib/giftNifty.js";
 import { getFiiDii } from "./_lib/fiiDii.js";
 import { getMarketCalendar } from "./_lib/marketCalendar.js";
+import { getFundamentals } from "./_lib/fundamentals.js";
 
 export default async function handler(req, res){
   res.setHeader("Cache-Control", "s-maxage=15, stale-while-revalidate=60");
@@ -142,6 +143,19 @@ export default async function handler(req, res){
 
   // 360 Stock Intelligence: market cap, cap badge, first trade date, ATH/ATL, 52W, support /
   // rejection zones for ONE NSE stock (api/_lib/stockProfile.js). Missing fields come back null.
+  // 30-Second Fundamental Health (Dec 21): ROE, debt / equity, promoter and FII holding change.
+  if(action == "fundamentals"){
+    try{
+      var fun = await getFundamentals(String(q.symbol || ""), { debug:q.debug == "1" });
+      var full = fun.ok && fun.roe != null && fun.holding;
+      res.setHeader("Cache-Control", full ? "public, s-maxage=21600, stale-while-revalidate=86400" : "no-store");
+      return res.status(200).json(fun);
+    }catch(e){
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ ok:false, reason:"error" });
+    }
+  }
+
   if(action == "profile"){
     try{
       var prof = await buildProfile(String(q.symbol || ""));
@@ -249,13 +263,42 @@ var _expiryCache = new Map();  // key: symbol -> { expiries, fetchedAt }
 
 function nowIso(){ return new Date().toISOString(); }
 
+// ---- Stock option chains (Dec 21, his ask: options pulse on the stock view) ----
+// Indices use the fixed Dhan ids in providers/dhan.js. Any other symbol is looked up in the
+// instrument list (NSE_EQ security id). Dhan's docs only show IDX_I for indices, so for a stock the
+// underlying segment is tried as NSE_EQ, then NSE_FNO; the one Dhan answers is kept per symbol.
+// A stock with no F&O contracts gets an honest "no options" message, never a number.
+var STOCK_SEGS = ["NSE_EQ", "NSE_FNO"];
+var _stockUnder = new Map(); // symbol -> { id, seg } that answered
+var NO_RETRY = { invalid_access_token:1, expired_token:1, invalid_client_id:1, missing_data_subscription:1, rate_limit:1 };
+
+function isIndexUnderlying(symbol){ return dhan.OPTION_CHAIN_SUPPORTED_UNDERLYINGS.indexOf(symbol) >= 0; }
+
+async function stockExpiryResult(symbol){
+  var known = _stockUnder.get(symbol);
+  if(known) return { result:await dhan.getExpiryListResult(symbol, known), under:known };
+  var sid = await securityIdFor(symbol).catch(function(){ return null; });
+  if(!sid) return { result:null, under:null, notListed:true };
+  var last = null;
+  for(var i = 0; i < STOCK_SEGS.length; i++){
+    var u = { id:String(sid), seg:STOCK_SEGS[i] };
+    var r = await dhan.getExpiryListResult(symbol, u);
+    var e = dhan.classifyDhanError(r);
+    var list = r && r.json && Array.isArray(r.json.data) ? r.json.data : null;
+    if(!e && list && list.length){ _stockUnder.set(symbol, u); return { result:r, under:u }; }
+    last = { result:r, under:u };
+    if(e && NO_RETRY[e.code]) break;
+  }
+  return last;
+}
+
 async function getExpiryListData(symbol){
   symbol = String(symbol || "").toUpperCase().trim();
   if(!symbol){
     return { status:"UNAVAILABLE", message:"Missing required param: symbol", expiries:[] };
   }
-  if(dhan.OPTION_CHAIN_SUPPORTED_UNDERLYINGS.indexOf(symbol) < 0){
-    return { status:"UNAVAILABLE", message:"Live Option Intelligence is not mapped for " + symbol + " yet. Supported: " + dhan.OPTION_CHAIN_SUPPORTED_UNDERLYINGS.join(", "), expiries:[] };
+  if(!/^[A-Z0-9&-]{1,20}$/.test(symbol)){
+    return { status:"UNAVAILABLE", message:"Unknown symbol " + symbol + ".", expiries:[] };
   }
 
   var cached = _expiryCache.get(symbol);
@@ -263,7 +306,19 @@ async function getExpiryListData(symbol){
     return { status:"LIVE", message:null, expiries:cached.expiries, updated:new Date(cached.fetchedAt).toISOString() };
   }
 
-  var result = await dhan.getExpiryListResult(symbol);
+  var result;
+  if(isIndexUnderlying(symbol)) result = await dhan.getExpiryListResult(symbol);
+  else {
+    var st = await stockExpiryResult(symbol);
+    if(!st || st.notListed){
+      return { status:"UNAVAILABLE", message:symbol + " is not in the NSE instrument list.", errorCode:"not_listed", expiries:[] };
+    }
+    result = st.result;
+    var stList = result && result.json && Array.isArray(result.json.data) ? result.json.data : null;
+    if(!dhan.classifyDhanError(result) && (!stList || !stList.length)){
+      return { status:"UNAVAILABLE", message:"No option contracts for " + symbol + " (not in F&O).", errorCode:"no_fno", expiries:[] };
+    }
+  }
   var err = dhan.classifyDhanError(result);
   if(err){
     // Serve a stale cached list rather than an empty selector, if we have one.
@@ -294,8 +349,11 @@ async function getOptionChainData(symbol, expiry, windowParam){
   if(!symbol){
     return { status:"UNAVAILABLE", message:"Missing required param: symbol" };
   }
-  if(dhan.OPTION_CHAIN_SUPPORTED_UNDERLYINGS.indexOf(symbol) < 0){
-    return { status:"UNAVAILABLE", message:"Live Option Intelligence is not mapped for " + symbol + " yet. Supported: " + dhan.OPTION_CHAIN_SUPPORTED_UNDERLYINGS.join(", ") };
+  var under = null;
+  if(!isIndexUnderlying(symbol)){
+    under = _stockUnder.get(symbol);
+    if(!under){ await getExpiryListData(symbol); under = _stockUnder.get(symbol); }
+    if(!under) return { status:"UNAVAILABLE", message:"No option chain for " + symbol + " (not in F&O, or the expiry list did not load)." };
   }
   if(!expiry){
     return { status:"UNAVAILABLE", message:"Missing required param: expiry (call action=expirylist first and pass one of its returned dates)." };
@@ -311,7 +369,7 @@ async function getOptionChainData(symbol, expiry, windowParam){
     return buildStatusPayload(cacheEntry, null);
   }
 
-  var result = await dhan.getOptionChainResult(symbol, expiry);
+  var result = await dhan.getOptionChainResult(symbol, expiry, under);
   var attemptAt = Date.now();
   var err = dhan.classifyDhanError(result);
 

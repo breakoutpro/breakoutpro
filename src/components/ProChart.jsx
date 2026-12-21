@@ -11,6 +11,7 @@ import { createDrawingsPrimitive } from "./chart/drawingsPrimitive";
 import { useDrawings } from "./chart/useDrawings";
 import ChartToolbar, { StudiesMenu, chipStyle } from "./chart/ChartToolbar";
 import DrawToolbar from "./chart/DrawToolbar";
+import QuickToggles from "./chart/QuickToggles";
 
 // BreakoutPro - components/ProChart.jsx
 // The one Pro chart of the app (Chart tab, Stock 360, Scalper), TradingView style, built on
@@ -26,7 +27,10 @@ import DrawToolbar from "./chart/DrawToolbar";
 // props: symbol, tf (start timeframe), height (fixed height), fill (fill the parent's height,
 //        drawing tools open), left (node shown before the timeframes), levels ([{ price, label, color }]
 //        extra lines, e.g. CPR from Scalper), overlays ([{ key, points:[{ t, v }], color, dashed }]),
-//        onTf(tf), onData(candles)
+//        onTf(tf), onData(candles), quick (show the one-tap CPR / PDH-PDL / VWAP / EMA 20 / EMA 50 row)
+// Dec 21: a caller level may carry group "cpr" or "pdhl". The CPR / PDH-PDL switches then show or
+// hide those lines (prior-day values from daily data, right on every timeframe) and the chart's own
+// candle-based CPR / PDH-PDL are not drawn, so a line never shows twice.
 // Rules: no backtick, no triple-equals, ASCII only.
 
 var IST = 19800;
@@ -39,8 +43,17 @@ var DRAW_KEY = "bp_prochart_draw";
 function store(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
 function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function loadInd(){
-  try{ var o = JSON.parse(read(IND_KEY) || "null"); if(o && typeof o == "object"){ if(o.vol == null) o.vol = true; return o; } }catch(e){}
-  return { vol:true, ema20:true };
+  try{ var o = JSON.parse(read(IND_KEY) || "null"); if(o && typeof o == "object"){ if(o.vol == null) o.vol = true; if(o.pdhl == null) o.pdhl = true; return o; } }catch(e){}
+  return { vol:true, ema20:true, pdhl:true };
+}
+function hasGroup(levels, g){
+  for(var i = 0; i < (levels || []).length; i++) if(levels[i] && levels[i].group == g) return true;
+  return false;
+}
+// Studies to build: the chart's own CPR is left out while the caller gives prior-day CPR lines.
+function studyInd(ind, levels){
+  if(!ind.cpr || !hasGroup(levels, "cpr")) return ind;
+  var o = Object.assign({}, ind); o.cpr = false; return o;
 }
 function fmt(n){
   if(n == null || !isFinite(n)) return "--";
@@ -128,7 +141,7 @@ export default function ProChart(props){
     main.attachPrimitive(primRef.current);
     primRef.current.set({ color:c.blue, text:c.text2, bg:c.card });
     r.chart = chart; r.main = main; r.vol = vol; r.lines = []; r.ov = [];
-    r.st = buildStudies(chart, null, r.ind, c, el.clientHeight || height);
+    r.st = buildStudies(chart, null, studyInd(r.ind, props.levels), c, el.clientHeight || height);
 
     function onMove(p){
       if(!p || !p.time || !p.seriesData){ setLegend(null); return; }
@@ -205,14 +218,19 @@ export default function ProChart(props){
       if(price == null || !isFinite(price)) return;
       r.lines.push(r.main.createPriceLine({ price:price, color:color, lineWidth:width || 1, lineStyle:style, axisLabelVisible:true, title:title }));
     }
-    if(INTRADAY_TF[tf]){
+    var lv = r.props.levels || [];
+    if(INTRADAY_TF[tf] && r.ind.pdhl && !hasGroup(lv, "pdhl")){
       var pd = previousDayLevels(data);
       if(pd){ add(pd.high, "PDH", "#F59E0B", LineStyle.Dashed, 2); add(pd.low, "PDL", "#F59E0B", LineStyle.Dashed, 2); }
     }
     var sw = swingLevels(data, ltp);
     sw.resistance.forEach(function(l, i){ add(l.price, "Res " + (i + 1), c.down, LineStyle.LargeDashed); });
     sw.support.forEach(function(l, i){ add(l.price, "Sup " + (i + 1), c.up, LineStyle.LargeDashed); });
-    (r.props.levels || []).forEach(function(l){ add(l.price, l.label || "", l.color || c.blue, LineStyle.Dashed, 2); });
+    lv.forEach(function(l){
+      if(l.group == "cpr" && !r.ind.cpr) return;
+      if(l.group == "pdhl" && !r.ind.pdhl) return;
+      add(l.price, l.label || "", l.color || c.blue, LineStyle.Dashed, 2);
+    });
   }
 
   // Caller's overlay lines (the Gann tool on the Chart tab).
@@ -297,12 +315,21 @@ export default function ProChart(props){
     r.ind = ind;
     store(IND_KEY, JSON.stringify(ind));
     if(!r.chart) return;
-    r.st = buildStudies(r.chart, r.st, ind, c, boxRef.current ? boxRef.current.clientHeight : height);
+    r.st = buildStudies(r.chart, r.st, studyInd(ind, props.levels), c, boxRef.current ? boxRef.current.clientHeight : height);
     if(r.vol) r.vol.applyOptions({ visible:!!(ind.vol && r.vol0) });
     fillStudies(r.st, r.data, c, !!INTRADAY_TF[tf], !!r.vol0);
+    if(r.data.length) drawLevels(r.data);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(ind)]);
-  useEffect(function(){ if(ref.current.data.length) drawLevels(ref.current.data); }, [JSON.stringify(props.levels || [])]);
+  useEffect(function(){
+    var r = ref.current;
+    if(r.chart && ind.cpr){
+      r.st = buildStudies(r.chart, r.st, studyInd(ind, props.levels), c, boxRef.current ? boxRef.current.clientHeight : height);
+      fillStudies(r.st, r.data, c, !!INTRADAY_TF[tf], !!r.vol0);
+    }
+    if(r.data.length) drawLevels(r.data);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(props.levels || [])]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(function(){ drawOverlays(); }, [props.overlays]);
 
@@ -322,7 +349,9 @@ export default function ProChart(props){
   var intraday = !!INTRADAY_TF[tf];
   function note(k){
     if(k == "vwap" && (!intraday || state.isIndex)) return "Needs intraday candles with volume";
-    if(k == "cpr" && !intraday) return "Shows on intraday timeframes";
+    if(k == "cpr" && !intraday && !hasGroup(props.levels, "cpr")) return "Shows on intraday timeframes";
+    if(k == "pdhl" && !intraday && !hasGroup(props.levels, "pdhl")) return "Shows on intraday timeframes";
+    if((k == "ema20" || k == "ema50") && ref.current.data.length && ref.current.data.length < (k == "ema20" ? 20 : 50)) return "Needs more candles";
     if(k == "vol" && state.isIndex) return "Index has no volume";
     return null;
   }
@@ -343,6 +372,7 @@ export default function ProChart(props){
       <ChartToolbar c={c} left={props.left} tfs={CHART_TIMEFRAMES} tf={tf} setTf={setTf} type={type} setType={setType}
         onIndicators={function(){ setMenu(!menu); }} menuOpen={menu} indCount={active.length}
         vp={showProfile} setVp={setShowProfile} drawOpen={drawOpen} setDrawOpen={setDrawOpen} full={full} setFull={setFull}/>
+      {props.quick ? <QuickToggles c={c} ind={ind} toggle={toggleInd} note={note}/> : null}
       <div data-testid="pro-chart-legend" style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:11, color:c.text2, minHeight:16, padding:"0 2px 4px", alignItems:"center" }}>
         <span style={{ fontWeight:900, color:c.text1 }}>{symbolLabel(symbol)} {tf}{state.expiry ? " \u00b7 exp " + state.expiry : ""}</span>
         {show ? <span>O <b style={{ color:c.text1 }}>{fmt(show.o)}</b></span> : null}

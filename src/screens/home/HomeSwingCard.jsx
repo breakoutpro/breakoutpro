@@ -6,7 +6,7 @@ import { signedNum } from "./homeCleanModel";
 import { HubCard, num, NUMF } from "./HomeUi";
 
 // BreakoutPro - home/HomeSwingCard.jsx
-// "Swing Trading (Large & Mid-Cap)" preview on the logged-in Home (Dec 18,
+// "Swing: Large & Mid Cap" preview on the logged-in Home (Dec 18,
 // his ask). Shows ONLY the top 2 stocks that meet 2 or more of the 3 swing
 // filters (20 EMA > 50 EMA with close above 20 EMA, RSI 14 in the 50-70 zone,
 // a 1x ATR 14 move). Large caps = NIFTY 50 (shared scanner feed), mid caps =
@@ -62,7 +62,7 @@ export default function HomeSwingCard(props){
   );
 
   return (
-    <HubCard testid="home-swing-card" code="SWG" title="Swing Trading (Large & Mid-Cap)" accent={c.blue} right={right} onClick={openAll}>
+    <HubCard testid="home-swing-card" code="SWG" title="Swing: Large & Mid Cap" accent={c.blue} right={right} onClick={openAll}>
       {body}
       <div style={{fontSize:11,color:c.text3,marginTop:"auto"}}>Daily filter results. Data only, not advice.</div>
     </HubCard>

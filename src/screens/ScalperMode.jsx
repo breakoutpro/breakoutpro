@@ -6,6 +6,9 @@ import { loadScalpList, saveScalpList, addTo, removeFrom } from "../state/scalpL
 import ProChart from "../components/ProChart";
 import ScalperPicker from "./scalper/ScalperPicker";
 import ScalperSide from "./scalper/ScalperSide";
+import StockOptionsPulse from "./stock/StockOptionsPulse";
+import StockHealth from "./stock/StockHealth";
+import { priorDayLines, underlyingOf } from "./stock/stockPulseModel.js";
 
 // BreakoutPro - ScalperMode.jsx
 // Scalper Mode: a big chart for fast intraday reading, with the trader's own list.
@@ -18,6 +21,8 @@ import ScalperSide from "./scalper/ScalperSide";
 //     one alert bot).
 //   - Levels: prior-day CPR, high / low / close from /api/history (stocks, indices); for option
 //     premiums from the chart's own candles.
+//   - Dec 21: one-tap chart chips (CPR, PDH/PDL, VWAP, EMA 20, EMA 50), Options Pulse (max pain,
+//     PCR, highest Put / Call OI strikes) and, for stocks, the 30-second fundamentals box.
 // props: symbol (open this one, e.g. from a Home Scalp button), setTab, onSymbol(sym), isPrem
 // Rules: no backtick, no triple-equals, ASCII only, theme via useTheme().
 
@@ -71,7 +76,6 @@ export default function ScalperMode(props){
   }
 
   var levels = sel.option ? optLevels : daily.d;
-  var cpr = levels ? levels.cpr : null;
   var ch = levels ? levels.chgPct : null;
   var chips = list.indexOf(sel.key) >= 0 ? list : [sel.key].concat(list);
 
@@ -81,14 +85,20 @@ export default function ScalperMode(props){
   var xBtn = { background:"none", border:"none", color:c.text3, cursor:"pointer", padding:"7px 8px 7px 4px", fontSize:13, fontWeight:800, minHeight:34, fontFamily:"inherit" };
 
   var chart = (
-    <ProChart key={sel.key} symbol={sel.key} fill={true}
+    <ProChart key={sel.key} symbol={sel.key} fill={true} quick={true}
       onData={sel.option ? function(k){ setOptLevels(levelsFromCandles(k)); } : null}
-      levels={cpr ? [
-        { price:cpr.tc, label:"TC", color:c.blue }, { price:cpr.pivot, label:"P", color:c.blue }, { price:cpr.bc, label:"BC", color:c.blue },
-        { price:cpr.r1, label:"R1", color:c.down }, { price:cpr.s1, label:"S1", color:c.up }
-      ] : []}/>
+      levels={priorDayLines(levels, c)}/>
   );
-  var side = <ScalperSide c={c} sym={sel} levels={levels} loading={!sel.option && daily.state == "loading"} isPrem={props.isPrem}/>;
+  // Dec 21 (his ask): options pulse (underlying of an option premium) and, for a stock, the
+  // 30-second fundamentals, above the alerts and levels.
+  var under = underlyingOf(sel.key);
+  var side = (
+    <div>
+      <StockOptionsPulse sym={under}/>
+      {!sel.index && !sel.option ? <StockHealth sym={sel.key}/> : null}
+      <ScalperSide c={c} sym={sel} levels={levels} loading={!sel.option && daily.state == "loading"} isPrem={props.isPrem}/>
+    </div>
+  );
 
   return (
     <div data-testid="scalper-mode" style={{ background:c.bg, minHeight:"100vh", fontFamily:"Inter,Arial,sans-serif", paddingBottom:24, color:c.text1 }}>

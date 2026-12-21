@@ -1,5 +1,10 @@
 export const config = { runtime: "edge" };
 
+import { MARKET_FEEDS, fetchFeed, mergeItems } from "./_lib/rss.js";
+import { filterIndianMarketNews, dropAdviceHeadlines } from "./_lib/newsScope.js";
+import { MOMENTUM_MID, MOMENTUM_SMALL, newsKeysFor, headlineNames } from "./_lib/momentumUniverse.js";
+import { momentumRow, rankMomentum, newsFor, MIN_LISTED } from "./_lib/momentumScore.js";
+
 // Scans all 50 NIFTY 50 stocks (daily Yahoo candles, fetched in parallel).
 // The response is CDN-cached for 60 seconds so every screen and every
 // visitor shares the same snapshot (same prices, same timestamp).
@@ -19,6 +24,10 @@ export const config = { runtime: "edge" };
 //            Dec 18: also ATR 14 (atr14) and today's move in ATR multiples
 //            (atrMove), and cap "large" (NIFTY 50). ?universe=midcap returns
 //            the same rows (cap "mid") for the MIDCAPS list.
+//  Dec 21: ?universe=momentum - "Today's Momentum Stocks": large (NIFTY 50),
+//            mid and small cap lists (_lib/momentumUniverse.js), each stock
+//            scored 0-100 from daily candles + market headlines
+//            (_lib/momentumScore.js), ranked best first inside each group.
 //  breadth - advancing / declining / unchanged count over "movers" (the
 //            scanned NIFTY 50 stocks, NOT the whole exchange). The stock
 //            lists behind it are in "movers" (sorted by the client).
@@ -336,6 +345,67 @@ async function midcapResponse(){
   });
 }
 
+// Market headlines (Indian share-market only, no tip / call headlines) for the
+// news part of the momentum score. A feed that does not answer is skipped.
+async function momentumNews(){
+  try{
+    var got = await Promise.all(MARKET_FEEDS.map(function(f){ return fetchFeed(f.url, f.source, { timeoutMs:6000, limit:40 }); }));
+    var ok = got.filter(function(g){ return g.ok; });
+    var items = dropAdviceHeadlines(filterIndianMarketNews(mergeItems(ok.map(function(g){ return g.items; }), 120)));
+    return { items:items, sources:ok.map(function(g){ return g.source; }) };
+  }catch(e){ return { items:[], sources:[] }; }
+}
+
+// Yahoo daily candles for a list, in chunks so Yahoo is not hit with 120
+// requests at once.
+async function candlesFor(list, chunk){
+  var out = [];
+  for(var i=0;i<list.length;i+=chunk){
+    var part = await Promise.all(list.slice(i, i+chunk).map(function(s){ return fetchCandles(s + ".NS"); }));
+    out = out.concat(part);
+  }
+  return out;
+}
+
+// ?universe=momentum - Today's Momentum Stocks (Dec 21). Three groups, each
+// ranked best first. On a weekend / holiday the latest candle is the last
+// completed session, and every row carries its session date.
+async function momentumResponse(){
+  var groups = [
+    { cap:"large", list:WATCHLIST },
+    { cap:"mid", list:MOMENTUM_MID },
+    { cap:"small", list:MOMENTUM_SMALL }
+  ];
+  var all = [];
+  groups.forEach(function(g){ g.list.forEach(function(s){ all.push({ sym:s, cap:g.cap }); }); });
+  var res = await Promise.all([ candlesFor(all.map(function(x){ return x.sym; }), 40), momentumNews() ]);
+  var data = res[0], news = res[1];
+  var out = { large:[], mid:[], small:[] };
+  var scanned = { large:0, mid:0, small:0 };
+  var session = null;
+  for(var i=0;i<all.length;i++){
+    var c = data[i];
+    if(!c) continue;
+    var mv = mover(all[i].sym, c);
+    var nw = news.items.length ? newsFor(news.items, newsKeysFor(all[i].sym), headlineNames) : null;
+    var row = momentumRow(all[i].sym, all[i].cap, c, mv, nw);
+    if(!row) continue;
+    scanned[all[i].cap]++;
+    out[all[i].cap].push(row);
+    if(!session || row.date > session) session = row.date;
+  }
+  var ranked = { large:rankMomentum(out.large), mid:rankMomentum(out.mid), small:rankMomentum(out.small) };
+  return new Response(JSON.stringify({
+    ok:true, generatedAt:Date.now(), session:session, minListed:MIN_LISTED,
+    universe:{ large:WATCHLIST.length, mid:MOMENTUM_MID.length, small:MOMENTUM_SMALL.length },
+    scanned:scanned, newsSources:news.sources, newsCount:news.items.length,
+    groups:ranked
+  }), {
+    status:200,
+    headers:{ "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Cache-Control":"public, max-age=60, s-maxage=120, stale-while-revalidate=600" }
+  });
+}
+
 export default async function handler(req){
   try{
     var sectorKey = null;
@@ -344,6 +414,7 @@ export default async function handler(req){
     var uni = null;
     try{ uni = new URL(req.url).searchParams.get("universe"); }catch(e){}
     if(uni == "midcap") return await midcapResponse();
+    if(uni == "momentum") return await momentumResponse();
     var stockJobs = WATCHLIST.map(function(s){ return fetchCandles(s + ".NS"); });
     var indexJobs = INDICES.map(function(x){ return fetchCandles(x.yahoo); });
     var sectorJobs = SECTORS.map(function(x){ return fetchCandles(x.yahoo); });

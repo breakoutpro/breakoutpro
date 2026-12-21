@@ -27,6 +27,7 @@ export var MAIN_NAV = [
 // Secondary tools behind "More" (laptop dropdown; the phone side menu lists
 // the same). The Daily Market Banner is an admin-only entry.
 export var MORE_ITEMS = [
+  { label:"Today's Momentum Stocks", id:"momentum" },
   { label:"Paper Trading", id:"paper" },
   { label:"Trading Journal", id:"journal" },
   { label:"Heatmap", id:"marketheatmap" },

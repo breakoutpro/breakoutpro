@@ -12,6 +12,7 @@ import { useDrawings } from "./chart/useDrawings";
 import ChartToolbar, { StudiesMenu, chipStyle } from "./chart/ChartToolbar";
 import DrawToolbar from "./chart/DrawToolbar";
 import QuickToggles from "./chart/QuickToggles";
+import CompactChartBar, { IndicatorSheet } from "./chart/CompactChartBar";
 
 // BreakoutPro - components/ProChart.jsx
 // The one Pro chart of the app (Chart tab, Stock 360, Scalper), TradingView style, built on
@@ -31,6 +32,10 @@ import QuickToggles from "./chart/QuickToggles";
 // Dec 21: a caller level may carry group "cpr" or "pdhl". The CPR / PDH-PDL switches then show or
 // hide those lines (prior-day values from daily data, right on every timeframe) and the chart's own
 // candle-based CPR / PDH-PDL are not drawn, so a line never shows twice.
+// Dec 21 (his ask): compact (phone Scalper Mode) = no card frame, ONE 38px tool row
+// (CompactChartBar), indicators in a bottom sheet, and the OHLC line plus active indicator badges
+// drawn over the top-left of the chart canvas (TradingView style), so the candles get the height.
+//        legendExtra (node shown after OHLC in the overlay, e.g. day change %)
 // Rules: no backtick, no triple-equals, ASCII only.
 
 var IST = 19800;
@@ -39,6 +44,7 @@ var TF_KEY = "bp_prochart_tf";
 var IND_KEY = "bp_prochart_ind";
 var TYPE_KEY = "bp_prochart_type";
 var DRAW_KEY = "bp_prochart_draw";
+var DRAW_KEY_M = "bp_prochart_draw_m";
 
 function store(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
 function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
@@ -99,7 +105,9 @@ export default function ProChart(props){
   var [ind, setInd] = useState(loadInd);
   var [menu, setMenu] = useState(false);
   var [full, setFull] = useState(false);
-  var [drawOpen, setDrawOpenState] = useState(function(){ var v = read(DRAW_KEY); return v == null ? !!props.fill : v == "1"; });
+  var compact = !!props.compact;
+  var drawKey = compact ? DRAW_KEY_M : DRAW_KEY;
+  var [drawOpen, setDrawOpenState] = useState(function(){ var v = read(drawKey); return v == null ? (!!props.fill && !compact) : v == "1"; });
   var boxRef = useRef(null), canvasRef = useRef(null);
   var primRef = useRef(null);
   if(!primRef.current) primRef.current = createDrawingsPrimitive();
@@ -116,7 +124,16 @@ export default function ProChart(props){
 
   function setTf(t){ setTfState(t); store(TF_KEY, t); if(props.onTf) props.onTf(t); }
   function setType(t){ setTypeState(t); store(TYPE_KEY, t); }
-  function setDrawOpen(v){ setDrawOpenState(v); store(DRAW_KEY, v ? "1" : "0"); if(!v) dr.setTool("cursor"); }
+  function setDrawOpen(v){ setDrawOpenState(v); store(drawKey, v ? "1" : "0"); if(!v) dr.setTool("cursor"); }
+  // Back to the latest candles at the normal zoom (compact bar's reset button).
+  function resetView(){
+    var r = ref.current;
+    if(!r.chart) return;
+    var n = r.data.length;
+    if(!n){ r.chart.timeScale().fitContent(); return; }
+    r.chart.priceScale("right").applyOptions({ autoScale:true });
+    r.chart.timeScale().setVisibleLogicalRange({ from:Math.max(0, n - (INTRADAY_TF[r.tf] ? 90 : 120)), to:n + 6 });
+  }
 
   // Create the chart once per theme and chart type.
   useEffect(function(){
@@ -363,32 +380,53 @@ export default function ProChart(props){
   var tool = dr.tool != "cursor" ? dr.tool : null;
 
   var wrap = full
-    ? { position:"fixed", inset:0, zIndex:9000, background:c.bg, padding:"8px 8px 6px", display:"flex", flexDirection:"column" }
-    : { background:c.card, border:"1px solid " + c.border, borderRadius:12, padding:"8px 8px 6px", marginBottom:props.fill ? 0 : 12,
-        display:"flex", flexDirection:"column", flex:props.fill ? 1 : "none", minHeight:props.fill ? 0 : "auto", boxSizing:"border-box" };
+    ? { position:"fixed", inset:0, zIndex:9000, background:c.bg, padding:compact ? 0 : "8px 8px 6px", display:"flex", flexDirection:"column" }
+    : compact
+      ? { background:c.bg, display:"flex", flexDirection:"column", flex:1, minHeight:0, boxSizing:"border-box" }
+      : { background:c.card, border:"1px solid " + c.border, borderRadius:12, padding:"8px 8px 6px", marginBottom:props.fill ? 0 : 12,
+          display:"flex", flexDirection:"column", flex:props.fill ? 1 : "none", minHeight:props.fill ? 0 : "auto", boxSizing:"border-box" };
+
+  var ohlc = [
+    <span key="s" style={{ fontWeight:900, color:c.text1 }}>{symbolLabel(symbol)} {tf}{state.expiry ? " \u00b7 exp " + state.expiry : ""}</span>,
+    show ? <span key="o">O <b style={{ color:c.text1 }}>{fmt(show.o)}</b></span> : null,
+    show ? <span key="h">H <b style={{ color:c.up }}>{fmt(show.h)}</b></span> : null,
+    show ? <span key="l">L <b style={{ color:c.down }}>{fmt(show.l)}</b></span> : null,
+    show ? <span key="c">C <b style={{ color:show.c >= show.o ? c.up : c.down }}>{fmt(show.c)}</b></span> : null,
+    show && state.vol && ind.vol ? <span key="v">Vol <b style={{ color:c.text1 }}>{fmtVol(show.v)}</b></span> : null
+  ];
+  function badge(key, label, color, onClick){
+    return (
+      <button key={key} type="button" onClick={onClick} title={"Remove " + label} aria-label={"Remove " + label}
+        style={compact
+          ? { display:"inline-flex", alignItems:"center", gap:4, padding:"1px 6px", minHeight:20, fontSize:10, fontWeight:700, borderRadius:6, cursor:"pointer",
+              fontFamily:"inherit", border:"1px solid " + c.border, background:c.card, color:c.text2, opacity:0.88, pointerEvents:"auto" }
+          : Object.assign(chipStyle(c, false), { padding:"2px 6px", minHeight:22, fontSize:10, display:"inline-flex", gap:4, alignItems:"center" })}>
+        <span style={{ width:8, height:3, borderRadius:2, background:color }}></span>{label} x
+      </button>
+    );
+  }
+  var badges = active.filter(function(s){ return s.key != "vol"; }).map(function(s){ return badge(s.key, s.label, s.color, function(){ toggleInd(s.key); }); });
+  if(compact && ind.pdhl) badges.unshift(badge("pdhl", "PDH/PDL", "#F59E0B", function(){ toggleInd("pdhl"); }));
+  if(compact && showProfile) badges.push(badge("vp", "VP", "rgba(245,158,11,0.95)", function(){ setShowProfile(false); }));
 
   return (
     <div data-testid="pro-chart" style={wrap}>
-      <ChartToolbar c={c} left={props.left} tfs={CHART_TIMEFRAMES} tf={tf} setTf={setTf} type={type} setType={setType}
-        onIndicators={function(){ setMenu(!menu); }} menuOpen={menu} indCount={active.length}
-        vp={showProfile} setVp={setShowProfile} drawOpen={drawOpen} setDrawOpen={setDrawOpen} full={full} setFull={setFull}/>
-      {props.quick ? <QuickToggles c={c} ind={ind} toggle={toggleInd} note={note}/> : null}
-      <div data-testid="pro-chart-legend" style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:11, color:c.text2, minHeight:16, padding:"0 2px 4px", alignItems:"center" }}>
-        <span style={{ fontWeight:900, color:c.text1 }}>{symbolLabel(symbol)} {tf}{state.expiry ? " \u00b7 exp " + state.expiry : ""}</span>
-        {show ? <span>O <b style={{ color:c.text1 }}>{fmt(show.o)}</b></span> : null}
-        {show ? <span>H <b style={{ color:c.up }}>{fmt(show.h)}</b></span> : null}
-        {show ? <span>L <b style={{ color:c.down }}>{fmt(show.l)}</b></span> : null}
-        {show ? <span>C <b style={{ color:show.c >= show.o ? c.up : c.down }}>{fmt(show.c)}</b></span> : null}
-        {show && state.vol && ind.vol ? <span>Vol <b style={{ color:c.text1 }}>{fmtVol(show.v)}</b></span> : null}
-        {active.filter(function(s){ return s.key != "vol"; }).map(function(s){
-          return (
-            <button key={s.key} onClick={function(){ toggleInd(s.key); }} title={"Remove " + s.label} aria-label={"Remove " + s.label}
-              style={Object.assign(chipStyle(c, false), { padding:"2px 6px", minHeight:22, fontSize:10, display:"inline-flex", gap:4, alignItems:"center" })}>
-              <span style={{ width:8, height:3, borderRadius:2, background:s.color }}></span>{s.label} x
-            </button>
-          );
-        })}
-      </div>
+      {compact ? (
+        <CompactChartBar c={c} tfs={CHART_TIMEFRAMES} tf={tf} setTf={setTf} type={type} setType={setType}
+          onIndicators={function(){ setMenu(!menu); }} sheetOpen={menu} indCount={active.length}
+          drawOpen={drawOpen} setDrawOpen={setDrawOpen} onReset={resetView} full={full} setFull={setFull}/>
+      ) : (
+        <ChartToolbar c={c} left={props.left} tfs={CHART_TIMEFRAMES} tf={tf} setTf={setTf} type={type} setType={setType}
+          onIndicators={function(){ setMenu(!menu); }} menuOpen={menu} indCount={active.length}
+          vp={showProfile} setVp={setShowProfile} drawOpen={drawOpen} setDrawOpen={setDrawOpen} full={full} setFull={setFull}/>
+      )}
+      {props.quick && !compact ? <QuickToggles c={c} ind={ind} toggle={toggleInd} note={note}/> : null}
+      {compact ? null : (
+        <div data-testid="pro-chart-legend" style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:11, color:c.text2, minHeight:16, padding:"0 2px 4px", alignItems:"center" }}>
+          {ohlc}
+          {badges}
+        </div>
+      )}
       <div style={{ display:"flex", flex:stretch ? 1 : "none", minHeight:0, height:stretch ? "auto" : height }}>
         {drawOpen ? <DrawToolbar c={c} dr={dr}/> : null}
         <div style={{ position:"relative", flex:1, minWidth:0 }}>
@@ -397,19 +435,37 @@ export default function ProChart(props){
           <div ref={dr.overlay.ref} onPointerDown={dr.overlay.onPointerDown} onPointerMove={dr.overlay.onPointerMove}
             onPointerUp={dr.overlay.onPointerUp} onPointerCancel={dr.overlay.onPointerCancel}
             style={{ position:"absolute", inset:0, pointerEvents:dr.active ? "auto" : "none", touchAction:dr.active ? "none" : "auto", cursor:tool ? "crosshair" : "default" }}/>
-          {tool ? <div style={{ position:"absolute", top:6, left:8, fontSize:11, color:c.blue, background:c.card, border:"1px solid " + c.border, borderRadius:8, padding:"3px 8px", pointerEvents:"none" }}>
+          {compact ? (
+            <div data-testid="pro-chart-legend" style={{ position:"absolute", top:4, left:6, right:66, zIndex:3, pointerEvents:"none", fontSize:11, lineHeight:1.35, color:c.text2 }}>
+              <div style={{ display:"flex", flexWrap:"wrap", gap:"0 8px", alignItems:"center", opacity:0.92, fontVariantNumeric:"tabular-nums" }}>
+                {ohlc}
+                {props.legendExtra || null}
+              </div>
+              {badges.length ? <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginTop:3 }}>{badges}</div> : null}
+            </div>
+          ) : null}
+          {tool ? <div style={{ position:"absolute", top:compact ? 50 : 6, left:8, zIndex:4, fontSize:11, color:c.blue, background:c.card, border:"1px solid " + c.border, borderRadius:8, padding:"3px 8px", pointerEvents:"none" }}>
             {tool == "hline" || tool == "vline" ? "Tap the chart to place it" : "Tap two points, or press and drag"}</div> : null}
-          {menu ? <StudiesMenu c={c} ind={ind} toggle={toggleInd} note={note} onClose={function(){ setMenu(false); }}/> : null}
-          {state.loading ? <div style={{ position:"absolute", top:8, right:70, fontSize:11, color:c.text3 }}>Loading candles...</div> : null}
+          {menu && !compact ? <StudiesMenu c={c} ind={ind} toggle={toggleInd} note={note} onClose={function(){ setMenu(false); }}/> : null}
+          {state.loading ? <div style={{ position:"absolute", top:compact ? 40 : 8, right:70, fontSize:11, color:c.text3 }}>Loading candles...</div> : null}
           {state.error ? <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center", justifyContent:"center", textAlign:"center", padding:16, fontSize:12, color:c.text2 }}>{state.error}</div> : null}
         </div>
       </div>
-      <div style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:10, color:c.text3, paddingTop:4 }}>
-        <span>Lines: PDH / PDL previous day (amber), Res / Sup swing levels, POC most traded price. Educational only, not advice.</span>
-        <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" style={{ color:c.text3 }}>Charts by TradingView</a>
-        {state.source ? <span>{(state.source == "dhan" || state.source == "angelone") ? "NSE Market Data" : "Market data"}{state.at ? " \u00b7 updated " + state.at + " IST" : ""}{state.built && state.built != "native" ? ", built from smaller candles" : ""}</span> : null}
-        {state.isIndex ? <span>Index has no volume, so no volume profile</span> : null}
-      </div>
+      {compact ? (
+        <div style={{ display:"flex", gap:8, fontSize:9, color:c.text3, padding:"2px 6px", whiteSpace:"nowrap", overflow:"hidden", flexShrink:0 }}>
+          <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" style={{ color:c.text3 }}>Charts by TradingView</a>
+          {state.source ? <span>{(state.source == "dhan" || state.source == "angelone") ? "NSE Market Data" : "Market data"}{state.at ? " \u00b7 " + state.at + " IST" : ""}</span> : null}
+          <span>PDH / PDL amber, Res / Sup swing, POC most traded</span>
+        </div>
+      ) : (
+        <div style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:10, color:c.text3, paddingTop:4 }}>
+          <span>Lines: PDH / PDL previous day (amber), Res / Sup swing levels, POC most traded price. Educational only, not advice.</span>
+          <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" style={{ color:c.text3 }}>Charts by TradingView</a>
+          {state.source ? <span>{(state.source == "dhan" || state.source == "angelone") ? "NSE Market Data" : "Market data"}{state.at ? " \u00b7 updated " + state.at + " IST" : ""}{state.built && state.built != "native" ? ", built from smaller candles" : ""}</span> : null}
+          {state.isIndex ? <span>Index has no volume, so no volume profile</span> : null}
+        </div>
+      )}
+      {compact && menu ? <IndicatorSheet c={c} ind={ind} toggle={toggleInd} note={note} vp={showProfile} setVp={setShowProfile} onClose={function(){ setMenu(false); }}/> : null}
     </div>
   );
 }

@@ -69,7 +69,7 @@ test("wiring: option candles routed on the server, option scan in the one alert 
   assert.ok(s.indexOf("QUICK") < 0 && s.indexOf("RELIANCE") < 0 && s.indexOf("\"TCS\"") < 0, "no fixed stock chips");
   assert.match(s, /gridTemplateColumns:"minmax\(0, 1fr\) 340px"/);
   assert.match(s, /<ScalperPicker/); assert.match(s, /<ScalperSide/);
-  assert.match(read("src/App.jsx"), /<ScalperMode setTab=\{setTab\} symbol=\{scalpSym\} onSymbol=\{setScalpSym\} isPrem=\{isPrem \|\| isAdmin\}\/>/);
+  assert.match(read("src/App.jsx"), /<ScalperMode setTab=\{setTab\} symbol=\{scalpSym\} onSymbol=\{setScalpSym\} isPrem=\{isPrem \|\| isAdmin\} onBack=\{function\(\)\{goBack\("home"\);\}\}\/>/);
 });
 
 var FILES = ["src/screens/ScalperMode.jsx", "src/screens/scalper/ScalperPicker.jsx", "src/screens/scalper/ScalperSide.jsx", "src/state/scalpList.js",
@@ -81,5 +81,26 @@ test("source rules and data-only wording", function(){
     assert.ok(s.indexOf("`") < 0 && s.indexOf("===") < 0 && s.indexOf("!==") < 0, f + " syntax rules");
     var ui = s.split("\n").filter(function(l){ return !/^\s*(\/\/|\*)/.test(l); }).join("\n");
     assert.ok(!/\b(Buy now|Sell now|Stop ?loss|Recommend)/i.test(ui) && !/\bTarget\b/.test(ui), f + " advice wording");
+  });
+});
+
+test("phone Scalper Mode: app chrome hidden, 44px bar, one 38px chart row, indicator sheet, OHLC over the chart", function(){
+  var app = read("src/App.jsx");
+  assert.match(app, /!isDesktop && tab!="scalper"&&tab!="home"/, "TopBar (logo + ticker) hidden in Scalper on phone");
+  assert.match(app, /tab!="home" && tab!="scalper" \? <MainNav/, "Home / Markets tabs hidden in Scalper on phone");
+  var s = read("src/screens/ScalperMode.jsx");
+  assert.match(s, /data-testid="scalper-topbar" style=\{\{ height:44,/);
+  assert.match(s, /aria-label="Back"/); assert.match(s, />\+ Add<\/button>/);
+  assert.match(s, /compact=\{compact\}/);
+  var bar = read("src/components/chart/CompactChartBar.jsx");
+  assert.match(bar, /var BAR_H = 38;/);
+  ["aria-label=\"Timeframe\"", "aria-label=\"Chart type\"", "Indicators", "Drawing tools", "Reset chart view", "Full screen"].forEach(function(k){ assert.ok(bar.indexOf(k) >= 0, k); });
+  assert.match(bar, /Volume Profile/);
+  var pc = read("src/components/ProChart.jsx");
+  assert.match(pc, /props\.quick && !compact \? <QuickToggles/, "no separate chip row on phone");
+  assert.match(pc, /position:"absolute", top:4, left:6, right:66/, "OHLC overlay inside the chart");
+  assert.match(pc, /compact && menu \? <IndicatorSheet/);
+  [bar, pc, s].forEach(function(f){
+    assert.ok(!/[^\x00-\x7F]/.test(f) && f.indexOf("`") < 0 && f.indexOf("===") < 0 && f.indexOf("!==") < 0, "source rules");
   });
 });

@@ -559,7 +559,7 @@ function AppInner() {
         {tab=="chart"    ? <ChartEngine setTab={setTab}/> : null}
         {tab=="detector" ? <CandleDetector setTab={setTab}/> : null}
         {tab=="analysis" ? <MarketAnalysis/> : null}
-        {tab=="scalper"  ? <ScalperMode setTab={setTab} symbol={scalpSym} onSymbol={setScalpSym} isPrem={isPrem || isAdmin}/> : null}
+        {tab=="scalper"  ? <ScalperMode setTab={setTab} symbol={scalpSym} onSymbol={setScalpSym} isPrem={isPrem || isAdmin} onBack={function(){goBack("home");}}/> : null}
         {tab=="more"     ? <MoreScreen setTab={setTab}/> : null}
         {tab=="quiz"       ? <QuizScreen setTab={setTab}/> : null}
         {tab=="global"     ? <GlobalMarketsPro onBack={function(){goBack("more");}}/> : null}
@@ -619,16 +619,17 @@ function AppInner() {
   var appColumn = (
     <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
       <div ref={colScrollRef} style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
-        {!isDesktop && tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} user={user} onLogin={function(){openLogin(null);}} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
+        {/* Dec 21: Scalper Mode on phone / tablet hides the logo bar, ticker and tabs; it draws its own 44px bar (Back, stock tabs, + Add). */}
+        {!isDesktop && tab!="scalper"&&tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} user={user} onLogin={function(){openLogin(null);}} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
         {/* Dec 18: ONE top navigation row on phone / tablet after login (no bottom bar). Home draws its own under its header. */}
-        {!isDesktop && showMainNav(user) && tab!="home" ? <MainNav variant="row" tab={tab} setTab={setTab} isAdmin={isAdmin} onMore={function(){setSidebar(true);}}/> : null}
+        {!isDesktop && showMainNav(user) && tab!="home" && tab!="scalper" ? <MainNav variant="row" tab={tab} setTab={setTab} isAdmin={isAdmin} onMore={function(){setSidebar(true);}}/> : null}
         {/* SAFETY PATCH: PatternAlertBanner removed with its fake data source. */}
         <OfflineBanner/>
         {renderScreen()}
       </div>
       {/* BUILD FIX: ExpiryAlertPopup render removed with its import above. */}
       {/* No alert-permission banner on open: alerts ask for permission from Settings and the Watchlist Bot. */}
-      <DisclaimerTicker/>
+      <DisclaimerTicker wrap={!isDesktop && tab=="scalper"}/>
       {sidebar?(
         <div style={{position:"absolute",top:0,left:0,right:0,bottom:0,zIndex:200,display:"flex"}}>
           <div style={{width:260,background:theme.c.card,borderRight:"1px solid "+theme.c.border,display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>

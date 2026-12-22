@@ -3,7 +3,7 @@ import { computeMoodScore } from "../screens/MarketMoodEngine";
 import { resilientFetch } from "../services/resilientFetch";
 import { canFire, buildPush } from "../state/notificationRegistry";
 import { cacheGet } from "../state/appStateRegistry";
-import { fillMissingIndices } from "../state/lastSession";
+import { fillMissingIndices, hasIndexPrices } from "../state/lastSession";
 
 // BreakoutPro - useMarketMood.js
 // Dual-layer refresh: fast market data (~10s, via resilientFetch) + AI
@@ -194,6 +194,10 @@ export function useMarketMood(){
     controllerRef.current = resilientFetch("/api/market-mood-data", {
       cacheKey:"marketMood",
       seedFromCache:true,
+      // Dec 22: a cold server start can need more than 10 s; and an answer
+      // with no index price never replaces the last good copy on this phone.
+      timeoutMs:15000,
+      shouldCache:hasIndexPrices,
       onUpdate:onUpdate
     });
     fetchingRef.current = true; // initial fetch is already in flight

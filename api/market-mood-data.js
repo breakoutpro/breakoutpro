@@ -6,17 +6,21 @@
 
 import { classifyQuote } from "../src/market/marketData.js";
 import { indexFromCandles } from "./_lib/indexFallback.js";
+import * as angel from "./_lib/providers/angelone.js";
+import { CORE_INDEX_KEYS, indexFromAngel, indexFromYahoo, pickIndex, withDeadline } from "./_lib/moodIndices.js";
 
 // In-memory cache (per warm serverless instance only - best effort, not
 // guaranteed across invocations). Different TTLs per data type: core
 // Indian indices refresh fast (matches the 10s client poll), global/sector
 // quotes are moderate (they do not need per-10s freshness), history/VIX
 // history are long (daily-candle data, rarely changes intra-session).
-var CACHE = { quotes:null, quotesAt:0, global:null, globalAt:0, sectors:null, sectorsAt:0, hist:{}, histAt:{}, crumb:null, cookie:null, crumbAt:0 };
+var CACHE = { angel:null, angelAt:0, quotes:null, quotesAt:0, global:null, globalAt:0, sectors:null, sectorsAt:0, hist:{}, histAt:{}, crumb:null, cookie:null, crumbAt:0 };
 var QUOTE_TTL = 10 * 1000;
 var MODERATE_TTL = 60 * 1000;
 var HIST_TTL = 10 * 60 * 1000;
 var UPSTREAM_TIMEOUT = 5000;
+// Dec 22: Angel One gets at most this long before the answer goes out without it.
+var ANGEL_WAIT_MS = 4000;
 var CRUMB_TTL = 60 * 60 * 1000; // crumb/cookie stay valid well beyond an hour; refetched hourly to be safe
 
 // Yahoo's v7 quote endpoint rejects bare unauthenticated requests with a
@@ -28,11 +32,13 @@ function getCrumb(){
   if(CACHE.crumb && CACHE.cookie && (now - CACHE.crumbAt) < CRUMB_TTL){
     return Promise.resolve({ crumb:CACHE.crumb, cookie:CACHE.cookie });
   }
-  return fetch("https://fc.yahoo.com", { headers:{ "User-Agent":"Mozilla/5.0" } })
+  // Dec 22: both crumb calls have a deadline. Before, a hung fc.yahoo.com
+  // call had none and held the whole answer past the app's 10 s limit.
+  return timedFetch("https://fc.yahoo.com", { headers:{ "User-Agent":"Mozilla/5.0" } })
     .then(function(r){
       var setCookie = r.headers.get("set-cookie") || "";
       var cookie = setCookie.split(";")[0] || "";
-      return fetch("https://query1.finance.yahoo.com/v1/test/getcrumb", {
+      return timedFetch("https://query1.finance.yahoo.com/v1/test/getcrumb", {
         headers:{ "User-Agent":"Mozilla/5.0", "Cookie":cookie }
       }).then(function(cr){ return cr.text(); }).then(function(crumbText){
         if(crumbText && crumbText.indexOf("<")==-1){
@@ -43,6 +49,30 @@ function getCrumb(){
       });
     })
     .catch(function(){ return { crumb:null, cookie:null }; });
+}
+
+// Plain fetch with a hard deadline (rejects on timeout).
+function timedFetch(url, opts){
+  var ctrl = null, timer = null;
+  try{ ctrl = new AbortController(); }catch(e){ ctrl = null; }
+  var o = Object.assign({}, opts || {});
+  if(ctrl){ o.signal = ctrl.signal; timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, UPSTREAM_TIMEOUT); }
+  return fetch(url, o).then(function(r){ if(timer) clearTimeout(timer); return r; }, function(err){ if(timer) clearTimeout(timer); throw err; });
+}
+
+// Core index quotes from Angel One (real-time broker feed), cached per warm
+// instance like the Yahoo quotes. Resolves {} when Angel One is not set up,
+// fails or takes longer than ANGEL_WAIT_MS - Yahoo then fills in.
+function angelIndexQuotes(now){
+  if(!angel.isConfigured()) return Promise.resolve({});
+  if(CACHE.angel && (now - CACHE.angelAt) < QUOTE_TTL) return Promise.resolve(CACHE.angel);
+  var items = CORE_INDEX_KEYS.map(function(k){ var t = angel.INDEX_TOKENS[k]; return { sym:k, exch:t.exch, token:t.token }; });
+  var job = angel.getQuotesRaw(items).then(function(r){
+    var raw = r && r.ok && r.raw ? r.raw : {};
+    if(Object.keys(raw).length){ CACHE.angel = raw; CACHE.angelAt = now; }
+    return raw;
+  });
+  return withDeadline(job, ANGEL_WAIT_MS, {});
 }
 
 // fetch wrapped with a hard timeout so one slow provider never blocks the
@@ -56,7 +86,8 @@ function fetchWithTimeout(url, cookie){
   if(ctrl) opts.signal = ctrl.signal;
   if(ctrl){ timer = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, UPSTREAM_TIMEOUT); }
   return fetch(url, opts)
-    .then(function(r){ if(timer) clearTimeout(timer); return r.json(); })
+    .then(function(r){ return r.json(); })   // the deadline also covers reading the body
+    .then(function(j){ if(timer) clearTimeout(timer); return j; })
     .catch(function(){ if(timer) clearTimeout(timer); return null; });
 }
 
@@ -234,34 +265,45 @@ export default async function handler(req, res){
     }).catch(function(){});
   });
 
+  // Dec 22: global markets, sectors and crude history start now, together with
+  // the index quotes, instead of one after another at the end. Each one has
+  // its own deadline, so the answer reaches the app well inside its limit.
+  var globalJob = Promise.resolve();
+  if(!CACHE.global || (now - CACHE.globalAt) >= MODERATE_TTL){
+    var gsyms = []; for(var gk in GLOBAL_SYMS){ if(GLOBAL_SYMS.hasOwnProperty(gk)) gsyms.push(GLOBAL_SYMS[gk]); }
+    for(var mk in MACRO_SYMS){ if(MACRO_SYMS.hasOwnProperty(mk)) gsyms.push(MACRO_SYMS[mk]); }
+    globalJob = fetchQuoteBatch(gsyms).then(function(m){ CACHE.global = m; CACHE.globalAt = now; }).catch(function(){});
+  }
+  var sectorsJob = Promise.resolve();
+  if(!CACHE.sectors || (now - CACHE.sectorsAt) >= MODERATE_TTL){
+    var ssyms = []; for(var sk in SECTOR_SYMS){ if(SECTOR_SYMS.hasOwnProperty(sk)) ssyms.push(SECTOR_SYMS[sk]); }
+    sectorsJob = fetchQuoteBatch(ssyms).then(function(m){ CACHE.sectors = m; CACHE.sectorsAt = now; }).catch(function(){});
+  }
+  var crudeJob = Promise.resolve();
+  if(!CACHE.hist.CRUDE || (now - (CACHE.histAt.CRUDE||0)) > HIST_TTL){
+    crudeJob = dailyHistory("CL%3DF").then(function(h){ CACHE.hist.CRUDE = h; CACHE.histAt.CRUDE = now; }).catch(function(){});
+  }
+
   // --- CORE Indian indices: batched single request, cached raw for QUOTE_TTL,
   // freshness always recomputed fresh at request time (never frozen stale). ---
   var indices = {};
   try{
-    if(!CACHE.quotes || (now - CACHE.quotesAt) >= QUOTE_TTL){
-      var got = await Promise.all([fetchQuoteBatch([IDX.NIFTY, IDX.SENSEX, IDX.BANKNIFTY, IDX.FINNIFTY, IDX.VIX])].concat(histJobs));
-      CACHE.quotes = got[0];
-      CACHE.quotesAt = now;
-    } else {
-      await Promise.all(histJobs);
-    }
-    var qmap = CACHE.quotes || {};
+    // Dec 22: Angel One (real time) and Yahoo are asked together; the newest
+    // price per index wins. Daily candles are fetched in the same round.
+    var yahooJob = (!CACHE.quotes || (now - CACHE.quotesAt) >= QUOTE_TTL)
+      ? fetchQuoteBatch([IDX.NIFTY, IDX.SENSEX, IDX.BANKNIFTY, IDX.FINNIFTY, IDX.VIX]).then(function(m){ CACHE.quotes = m; CACHE.quotesAt = now; return m; })
+      : Promise.resolve(CACHE.quotes);
+    var got = await Promise.all([angelIndexQuotes(now), yahooJob].concat(histJobs));
+    var amap = got[0] || {};
+    var qmap = got[1] || CACHE.quotes || {};
+    var classifyAt = function(q, ts){ return classifyIndexQuote(q, ts, session); };
     var keys = Object.keys(IDX);
     for(var i=0;i<keys.length;i++){
-      var k = keys[i]; var q = qmap[IDX[k]];
-      if(q && q.regularMarketPrice!=null){
-        var ts = q.regularMarketTime ? q.regularMarketTime*1000 : null;
-        indices[k] = {
-          ltp:q.regularMarketPrice,
-          prevClose:q.regularMarketPreviousClose!=null?q.regularMarketPreviousClose:null,
-          open:q.regularMarketOpen!=null?q.regularMarketOpen:null,
-          high:q.regularMarketDayHigh!=null?q.regularMarketDayHigh:null,
-          low:q.regularMarketDayLow!=null?q.regularMarketDayLow:null,
-          chgPct:q.regularMarketChangePercent!=null?q.regularMarketChangePercent:null,
-          volume:q.regularMarketVolume!=null?q.regularMarketVolume:null,
-          freshness:classifyIndexQuote(q, ts, session)
-        };
-        LAST_GOOD[k] = indices[k];
+      var k = keys[i];
+      var picked = pickIndex(indexFromAngel(amap[k], classifyAt), indexFromYahoo(qmap[IDX[k]], classifyAt));
+      if(picked){
+        indices[k] = picked;
+        LAST_GOOD[k] = picked;
       } else {
         // No live quote: last completed session from the daily candles, else
         // the last real quote this server saw, else honestly unavailable.
@@ -352,23 +394,14 @@ export default async function handler(req, res){
   // --- Global markets (new, moderate cache, single batched request). ---
   var global = { status:"UNAVAILABLE", items:[] };
   try{
-    if(!CACHE.global || (now - CACHE.globalAt) >= MODERATE_TTL){
-      var gsyms = []; for(var gk in GLOBAL_SYMS){ if(GLOBAL_SYMS.hasOwnProperty(gk)) gsyms.push(GLOBAL_SYMS[gk]); }
-      for(var mk in MACRO_SYMS){ if(MACRO_SYMS.hasOwnProperty(mk)) gsyms.push(MACRO_SYMS[mk]); }
-      CACHE.global = await fetchQuoteBatch(gsyms);
-      CACHE.globalAt = now;
-    }
+    await globalJob;
     global = buildGroup(GLOBAL_SYMS, CACHE.global || {});
   }catch(e){ global = { status:"UNAVAILABLE", items:[] }; }
 
   // --- Sector performance (new, moderate cache, single batched request). ---
   var sectors = { status:"UNAVAILABLE", items:[] };
   try{
-    if(!CACHE.sectors || (now - CACHE.sectorsAt) >= MODERATE_TTL){
-      var ssyms = []; for(var sk in SECTOR_SYMS){ if(SECTOR_SYMS.hasOwnProperty(sk)) ssyms.push(SECTOR_SYMS[sk]); }
-      CACHE.sectors = await fetchQuoteBatch(ssyms);
-      CACHE.sectorsAt = now;
-    }
+    await sectorsJob;
     sectors = buildGroup(SECTOR_SYMS, CACHE.sectors || {});
   }catch(e){ sectors = { status:"UNAVAILABLE", items:[] }; }
 
@@ -399,10 +432,7 @@ export default async function handler(req, res){
   // Crude Oil realized volatility: stdev of the last 10 daily % returns, from
   // WTI daily closes (one cached history request, same endpoint as the rest).
   try{
-    if(!CACHE.hist.CRUDE || (now - (CACHE.histAt.CRUDE||0)) > HIST_TTL){
-      CACHE.hist.CRUDE = await dailyHistory("CL%3DF");
-      CACHE.histAt.CRUDE = now;
-    }
+    await crudeJob;
     var cc = CACHE.hist.CRUDE;
     if(cc && cc.length>=12){
       var cl = cc.slice(-11).map(function(x){ return x.c; });

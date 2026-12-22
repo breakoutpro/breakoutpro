@@ -38,6 +38,7 @@ export function swingChecks(r){
 export function swingTags(r){
   var k = swingChecks(r);
   var out = [];
+  if(r.fallback) out.push({ k:"gainer", t:"Top Gainer" });
   if(k.trend) out.push({ k:"trend", t:"Close > 20 EMA > 50 EMA" });
   if(k.rsi) out.push({ k:"rsi", t:"RSI " + Math.round(r.rsi14) + " (50-70 zone)" });
   if(k.atr) out.push({ k:"atr", t:r.atrMove.toFixed(1) + "x ATR move" });
@@ -94,4 +95,46 @@ export function swingSession(large, mid){
   return d + " " + MON[m-1] + " " + best.slice(0, 4);
 }
 
-export var EMPTY_TEXT = "No large or mid cap gainer passes all swing filters in this session.";
+// Dec 22 (his ask, launch): the Home box is never left empty on a red or
+// choppy day. Two tiers:
+//   Tier 1 - large / mid caps with CHG% above 0, close above 20 EMA above
+//            50 EMA and RSI 14 in the 50-70 zone (his launch rule; the ATR /
+//            volume move is shown as a tag, not required here).
+//   Tier 2 - when Tier 1 has fewer than FALLBACK_MIN stocks, the rest of the
+//            top 10 is filled with the session's highest % gainers (CHG%
+//            above 0, highest first), each with fallback:true and the tag
+//            "Top Gainer". Tier 1 rows always come first.
+// swingTop() above stays the strict rule for the swing phone alerts.
+export var FALLBACK_MIN = 3;
+
+export function pickChecks(r){
+  var k = swingChecks(r);
+  return { up:k.up, trend:k.trend, rsi:k.rsi, pass:k.up && k.trend && k.rsi };
+}
+
+export function swingPicks(large, mid, limit){
+  var n = isNum(limit) ? limit : TOP_N;
+  var seen = {};
+  var all = [];
+  (large || []).concat(mid || []).forEach(function(r){
+    if(!r || !r.sym || seen[r.sym]) return;
+    seen[r.sym] = true;
+    all.push(Object.assign({}, r, { cap:r.cap || "large", checks:swingChecks(r) }));
+  });
+  function byChg(a, b){
+    if(b.chgPct != a.chgPct) return b.chgPct - a.chgPct;
+    return a.sym < b.sym ? -1 : (a.sym > b.sym ? 1 : 0);
+  }
+  var tier1 = all.filter(function(r){ return pickChecks(r).pass; }).sort(byChg).slice(0, n);
+  var out = tier1.map(function(r){ return Object.assign(r, { fallback:false }); });
+  if(out.length < FALLBACK_MIN){
+    var used = {};
+    out.forEach(function(r){ used[r.sym] = true; });
+    var gainers = all.filter(function(r){ return !used[r.sym] && isNum(r.chgPct) && r.chgPct > 0; }).sort(byChg);
+    gainers.slice(0, n - out.length).forEach(function(r){ out.push(Object.assign(r, { fallback:true })); });
+  }
+  return out.map(function(r, i){ return Object.assign(r, { rank:i + 1 }); });
+}
+
+// Only when no large or mid cap stock is up at all in the session.
+export var EMPTY_TEXT = "No large or mid cap stock is up in this session yet.";

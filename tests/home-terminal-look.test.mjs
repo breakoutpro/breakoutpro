@@ -20,7 +20,8 @@ test("Home fills the full width: no centred cap on the laptop / desktop body", f
 test("every Home panel has a terminal header with an amber function code", function(){
   var ui = read("src/screens/home/HomeUi.jsx");
   ["export var MONO", "export function FnTag", "export function amber", "export function HubCard"].forEach(function(n){ assert.ok(ui.indexOf(n) >= 0, n); });
-  assert.ok(read("src/screens/home/HomeBreakoutRadar.jsx").indexOf("code=\"RDR\"") >= 0);
+  // Dec 22 (his ask, launch): the movers card uses a LIVE badge, not the RDR code.
+  assert.ok(read("src/screens/home/HomeBreakoutRadar.jsx").indexOf("badge={<LiveBadge/>}") >= 0);
   assert.ok(read("src/screens/home/HomeOptionsPulse.jsx").indexOf("code=\"OPT\"") >= 0);
   assert.ok(read("src/screens/home/HomeVoiceCopilot.jsx").indexOf("code=\"BOT\"") >= 0);
   assert.ok(read("src/screens/home/HomeTraderDesk.jsx").indexOf("<FnTag code=\"DSK\"/>") >= 0);

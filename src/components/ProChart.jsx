@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, memo } from "react";
 import { createChart, CandlestickSeries, BarSeries, LineSeries, AreaSeries, HistogramSeries, CrosshairMode, LineStyle } from "lightweight-charts";
 import { useTheme } from "../theme/ThemeProvider";
 import { getMarketStatus } from "../utils/marketStatus";
@@ -6,7 +6,7 @@ import { INTRADAY_TF, previousDayLevels, swingLevels, volumeProfile } from "../m
 import { heikinAshi, STUDIES } from "../market/chartStudies";
 import { barStep } from "../market/chartDrawings";
 import { CHART_TIMEFRAMES, loadCandles, loadTick, isOptionKey, symbolLabel } from "../market/chartDatafeed";
-import { applyTick } from "../market/liveTick";
+import { applyTick, volumeDelta } from "../market/liveTick";
 import { buildStudies, fillStudies } from "./chart/studySeries";
 import { createDrawingsPrimitive } from "./chart/drawingsPrimitive";
 import { useDrawings } from "./chart/useDrawings";
@@ -81,11 +81,17 @@ function clockIst(ms){
   return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
 }
 
+// Dec 22: every chart type shows the live horizontal price line and its
+// price label on the right axis; both move with each live tick.
+var LIVE_LINE = { lastValueVisible:true, priceLineVisible:true, priceLineWidth:1, priceLineStyle:LineStyle.Dashed };
 function makeMain(chart, type, c){
-  if(type == "bars") return chart.addSeries(BarSeries, { upColor:c.up, downColor:c.down, thinBars:false });
-  if(type == "line") return chart.addSeries(LineSeries, { color:c.blue, lineWidth:2 });
-  if(type == "area") return chart.addSeries(AreaSeries, { lineColor:c.blue, topColor:c.blueSoft, bottomColor:"rgba(0,0,0,0)", lineWidth:2 });
-  return chart.addSeries(CandlestickSeries, { upColor:c.up, downColor:c.down, borderUpColor:c.up, borderDownColor:c.down, wickUpColor:c.up, wickDownColor:c.down });
+  if(type == "bars") return chart.addSeries(BarSeries, Object.assign({ upColor:c.up, downColor:c.down, thinBars:false }, LIVE_LINE));
+  if(type == "line") return chart.addSeries(LineSeries, Object.assign({ color:c.blue, lineWidth:2 }, LIVE_LINE));
+  if(type == "area") return chart.addSeries(AreaSeries, Object.assign({ lineColor:c.blue, topColor:c.blueSoft, bottomColor:"rgba(0,0,0,0)", lineWidth:2 }, LIVE_LINE));
+  return chart.addSeries(CandlestickSeries, Object.assign({ upColor:c.up, downColor:c.down, borderUpColor:c.up, borderDownColor:c.down, wickUpColor:c.up, wickDownColor:c.down }, LIVE_LINE));
+}
+function volBar(d){
+  return { time:d.t + IST, value:d.v || 0, color:d.c >= d.o ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.45)" };
 }
 function mainData(data, type){
   if(type == "line" || type == "area") return data.map(function(d){ return { time:d.t + IST, value:d.c }; });
@@ -93,7 +99,7 @@ function mainData(data, type){
   return src.map(function(d){ return { time:d.t + IST, open:d.o, high:d.h, low:d.l, close:d.c }; });
 }
 
-export default function ProChart(props){
+function ProChart(props){
   var c = useTheme().c;
   var symbol = String(props.symbol || "").toUpperCase();
   var [tf, setTfState] = useState(function(){
@@ -273,7 +279,7 @@ export default function ProChart(props){
     var r = ref.current, c = r.c, tf = r.tf, type = r.type;
     if(!r.main) return;
     var ms = mainData(data, type);
-    var vs = data.map(function(d){ return { time:d.t + IST, value:d.v || 0, color:d.c >= d.o ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.45)" }; });
+    var vs = data.map(volBar);
     var old = r.data;
     var sameStart = !fresh && old.length && data.length && old[0].t == data[0].t && data.length - old.length >= 0 && data.length - old.length <= 2 && type != "ha";
     if(sameStart){
@@ -330,10 +336,13 @@ export default function ProChart(props){
   }, [symbol, tf]);
 
   // Dec 22: live price tick every 3 s while the market is open (intraday only).
+  // Each tick moves the active candle's close, high and low, its volume bar
+  // (shares traded since the last tick, from the day's total volume) and the
+  // live price line; a new candle starts when its time comes.
   var [, setTickAt] = useState(0);
   useEffect(function(){
     if(!symbol || !INTRADAY_TF[tf] || isOptionKey(symbol)) return;
-    var live = true, busy = false;
+    var live = true, busy = false, dayVol = null;
     var id = setInterval(function(){
       if(busy) return;
       if(typeof document != "undefined" && document.hidden) return;
@@ -345,11 +354,13 @@ export default function ProChart(props){
         if(!live || !q.ok) return;
         var r2 = ref.current;
         if(!r2.main || !r2.data.length || r2.tf != tf) return;
-        var res = applyTick(r2.data, tf, q.price, q.asOf);
+        var add = volumeDelta(dayVol, q.volume);
+        if(typeof q.volume == "number") dayVol = q.volume;
+        var res = applyTick(r2.data, tf, q.price, q.asOf, add);
         if(!res) return;
         var bar = res.data[res.data.length - 1];
         r2.main.update(mainData([bar], r2.type)[0]);
-        if(res.kind == "new" && r2.vol) r2.vol.update({ time:bar.t + IST, value:0, color:"rgba(34,197,94,0.45)" });
+        if(r2.vol) r2.vol.update(volBar(bar));
         r2.data = res.data;
         if(res.kind == "new"){
           r2.times = res.data.map(function(d){ return d.t; });
@@ -506,3 +517,22 @@ export default function ProChart(props){
     </div>
   );
 }
+
+// Dec 22 (speed): the chart re-renders only when what it draws changes.
+// Callbacks (onData, onTf) are read through ref.current.props when used and
+// the parents pass state setters, so a new function alone is no reason to
+// re-render; levels / overlays are compared by value.
+function sameChartProps(a, b){
+  for(var k in Object.assign({}, a, b)){
+    var x = a[k], y = b[k];
+    if(x == y) continue;
+    if(typeof x == "function" && typeof y == "function") continue;
+    if(k == "levels" || k == "overlays"){
+      try{ if(JSON.stringify(x || null) == JSON.stringify(y || null)) continue; }catch(e){}
+    }
+    return false;
+  }
+  return true;
+}
+
+export default memo(ProChart, sameChartProps);

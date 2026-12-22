@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { t, useLang } from "../i18n/translations";
 import { useResponsive } from "../hooks/useResponsive";
@@ -51,13 +51,15 @@ export default function ScannerScreen(props){
     return out;
   }
 
-  var all = matrixRows(scan);
-  var matched = filterMatrix(all, sel, mode);
+  // Dec 22 (speed): the 50-stock matrix is rebuilt only when the scan data
+  // or the chosen filters change, not on every re-render.
+  var all = useMemo(function(){ return matrixRows(scan); }, [scan]);
+  var matched = useMemo(function(){ return filterMatrix(all, sel, mode); }, [all, sel, mode]);
   // Free plan: the first 5 results. Subscribers (and admins) see them all.
   var FREE_ROWS = 5;
   var locked = !props.isPrem && matched.length > FREE_ROWS;
   var rows = locked ? matched.slice(0, FREE_ROWS) : matched;
-  var counts = chipCounts(all);
+  var counts = useMemo(function(){ return chipCounts(all); }, [all]);
   var asOf = scan.movers && scan.movers[0] ? scan.movers[0].date : null;
   var has = scan.state == "ok";
   function toggle(id){ setSel(sel.indexOf(id) >= 0 ? sel.filter(function(x){ return x != id; }) : sel.concat([id])); }

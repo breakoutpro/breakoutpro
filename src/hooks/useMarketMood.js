@@ -28,13 +28,28 @@ var AI_INTERVAL = 120 * 1000;
 var AI_ENDPOINT_AVAILABLE = false;
 var ALERT_COOLDOWN_MS = 15 * 60 * 1000; // minimum gap between market-mood alerts
 
+// Dec 22 (his ask: instant open): this device's last good answer, read
+// synchronously so the very first paint already shows the tickers and mood
+// (no "Loading" frame); the live answer replaces it silently. Only a copy
+// with real index prices counts; its own freshness labels are kept.
+function seedFromDevice(){
+  try{
+    var saved = cacheGet("marketMood");
+    if(saved && saved.data && hasIndexPrices(saved.data)) return { data:saved.data, at:saved.at || null };
+  }catch(e){}
+  return null;
+}
+
 export function useMarketMood(){
-  var [data, setData] = useState(null);          // real normalized server data
-  var [mood, setMood] = useState(null);           // deterministic score result
+  var seedRef = useRef(false);
+  if(seedRef.current == false) seedRef.current = seedFromDevice() || { none:true };
+  var seed = seedRef.current.none ? null : seedRef.current;
+  var [data, setData] = useState(seed ? seed.data : null);          // real normalized server data
+  var [mood, setMood] = useState(function(){ try{ return seed ? computeMoodScore(seed.data) : null; }catch(e){ return null; } });
   var [ai, setAi] = useState(null);               // AI synthesis text
-  var [status, setStatus] = useState("loading");  // loading | ok | error | offline (compat with existing UI)
-  var [networkStatus, setNetworkStatus] = useState(null); // raw resilientFetch status, for future use
-  var [lastUpdated, setLastUpdated] = useState(null);
+  var [status, setStatus] = useState(seed ? "ok" : "loading");  // loading | ok | error | offline (compat with existing UI)
+  var [networkStatus, setNetworkStatus] = useState(seed ? "STALE" : null); // raw resilientFetch status, for future use
+  var [lastUpdated, setLastUpdated] = useState(seed ? seed.at : null);
 
   var mountedRef = useRef(true);
   var controllerRef = useRef(null);

@@ -1,9 +1,14 @@
 // BreakoutPro - api/_lib/stockProfile.js
-// 360 Stock Intelligence data for ONE NSE stock, from free Yahoo Finance endpoints:
+// Range Intelligence data for ONE NSE stock (Dec 22: replaced the old 360 view), from free Yahoo
+// Finance endpoints:
 //   - v7 quote (with the shared cookie + crumb): company name, market cap, first trade date,
 //     52-week high / low as Yahoo reports them
 //   - chart, range=max interval=1mo: all-time high / low since the start of Yahoo's history
-//   - chart, range=1y interval=1d: 52-week high / low from candles, support / rejection zones
+//   - chart, range=1y interval=1d: 52-week high / low from candles, support / rejection zones,
+//     and the 3-month range analysis (src/utils/rangeIntel.js)
+//   - quoteSummary assetProfile (same cookie + crumb): sector and industry as Yahoo reports them
+// Sector badge: the NSE sector indices the stock belongs to (_lib/sectorMembers.js) first, then
+// Yahoo's sector, else null ("Data unavailable").
 // A field Yahoo does not answer is returned as null and the app shows "Data unavailable".
 // Nothing is estimated or filled in.
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -11,6 +16,8 @@
 import { getCrumb } from "./marketFeed.js";
 import { toYahooSymbol, fromYahooSymbol, isIndexKey } from "../../src/market/marketData.js";
 import { extremes, supplyDemandZones, floorPivots, capCategory, formatCr } from "../../src/utils/stockZones.js";
+import { analyzeRange } from "../../src/utils/rangeIntel.js";
+import { sectorIndexesOf } from "./sectorMembers.js";
 
 var TIMEOUT_MS = 7000;
 var CACHE = {};
@@ -60,6 +67,31 @@ async function v7(ysym){
   }catch(e){ return null; }
 }
 
+// Sector and industry from Yahoo's assetProfile module. Null when Yahoo does not answer.
+async function assetProfile(ysym){
+  try{
+    var auth = await getCrumb({});
+    var url = "https://query1.finance.yahoo.com/v10/finance/quoteSummary/" + encodeURIComponent(ysym) + "?modules=assetProfile";
+    if(auth.crumb) url += "&crumb=" + encodeURIComponent(auth.crumb);
+    var headers = { "User-Agent":"Mozilla/5.0", "Accept":"application/json" };
+    if(auth.cookie) headers.Cookie = auth.cookie;
+    var r = await timed(url, { headers:headers });
+    if(!r.ok) return null;
+    var j = await r.json();
+    var ap = j && j.quoteSummary && j.quoteSummary.result && j.quoteSummary.result[0] && j.quoteSummary.result[0].assetProfile;
+    if(!ap) return null;
+    return { sector:typeof ap.sector == "string" && ap.sector ? ap.sector : null, industry:typeof ap.industry == "string" && ap.industry ? ap.industry : null };
+  }catch(e){ return null; }
+}
+
+// Pure: sector badge data. indexes = NSE sector indices the stock is in; sector / industry = Yahoo's.
+export function sectorInfo(sym, ap){
+  var idx = sectorIndexesOf(sym);
+  var sector = ap && ap.sector ? ap.sector : null, industry = ap && ap.industry ? ap.industry : null;
+  if(!idx.length && !sector && !industry) return null;
+  return { indexes:idx, sector:sector, industry:industry, source:idx.length ? "NSE sector index" : "Yahoo Finance" };
+}
+
 // Fallback for market cap only: Google Finance's public quote page shows "Market cap" as text
 // like "17.38T INR". Parsed strictly; anything unexpected returns null (shown as unavailable).
 export function parseGoogleMcap(html){
@@ -90,6 +122,16 @@ function isoDay(ms){
   return d.getUTCFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (dd < 10 ? "0" : "") + dd;
 }
 
+// The 3-month analysis with ISO dates in place of timestamps, for the app.
+function rangeBody(m){
+  if(!m || !m.ok) return m ? { ok:false, reason:m.reason, sessions:m.sessions } : null;
+  function lv(x){ return { level:x.level, low:x.low, high:x.high, count:x.count, lastOn:isoDay(x.lastAt), distPct:x.distPct }; }
+  return { ok:true, high:m.high, highOn:isoDay(m.highAt), low:m.low, lowOn:isoDay(m.lowAt), ltp:m.ltp,
+    rangePct:m.rangePct, posPct:m.posPct, distHighPct:m.distHighPct, distLowPct:m.distLowPct, chg3m:m.chg3m,
+    from:isoDay(m.from), to:isoDay(m.to), sessions:m.sessions, status:m.status, statusLabel:m.statusLabel,
+    resistance:m.resistance.map(lv), support:m.support.map(lv), basis:"Last 3 months (90 days) of daily candles" };
+}
+
 export async function buildProfile(symbol){
   var ysym = toYahooSymbol(symbol);
   if(!ysym || isIndexKey(String(symbol || "").toUpperCase())) return { ok:false, reason:"bad_symbol" };
@@ -97,8 +139,8 @@ export async function buildProfile(symbol){
   var hit = CACHE[sym];
   if(hit && Date.now() - hit.at < TTL_MS) return hit.body;
 
-  var got = await Promise.all([ v7(ysym), chart(ysym, "max", "1mo"), chart(ysym, "1y", "1d") ]);
-  var quote = got[0], mon = got[1], day = got[2];
+  var got = await Promise.all([ v7(ysym), chart(ysym, "max", "1mo"), chart(ysym, "1y", "1d"), assetProfile(ysym) ]);
+  var quote = got[0], mon = got[1], day = got[2], ap = got[3];
   if(!day || !day.candles.length) return { ok:false, reason:"no_data", sym:sym };
 
   var dc = day.candles;
@@ -140,7 +182,9 @@ export async function buildProfile(symbol){
     week52: wk ? { high:wk.high, highOn:isoDay(wk.highAt), low:wk.low, lowOn:isoDay(wk.lowAt) } : null,
     allTime: all ? { high:all.high, highOn:isoDay(all.highAt), low:all.low, lowOn:isoDay(all.lowAt), since:historyFrom } : null,
     zones: zones.ok ? { resistance:zones.resistance, support:zones.support, atr:zones.atr, basis:"Swing highs/lows of the last 1 year of daily candles" } : null,
-    pivots: prior ? Object.assign({ basis:"Prior session " + isoDay(prior.t) }, floorPivots(prior.h, prior.l, prior.c)) : null
+    pivots: prior ? Object.assign({ basis:"Prior session " + isoDay(prior.t) }, floorPivots(prior.h, prior.l, prior.c)) : null,
+    sector: sectorInfo(sym, ap),
+    range3m: rangeBody(analyzeRange(dc, ltp))
   };
   CACHE[sym] = { at:Date.now(), body:body };
   return body;

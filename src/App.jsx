@@ -49,7 +49,7 @@ import HomeScreen   from "./screens/Home";
 import MarketsScreen from "./screens/Markets";
 import ScannerScreen from "./screens/Scanner";
 var ScanScreen = lazy(function(){ return import("./screens/ScanScreen"); });
-var StockIntel360 = lazy(function(){ return import("./screens/StockIntel360"); });
+var StockRange = lazy(function(){ return import("./screens/StockRange"); });
 var MarketHeatmapLive = lazy(function(){ return import("./screens/MarketHeatmapLive"); });
 var SmartWatchlist = lazy(function(){ return import("./screens/SmartWatchlist"); });
 import AIScreen     from "./screens/AI";
@@ -58,7 +58,7 @@ import NewsScreen   from "./screens/News";
 import ErrorBoundary from "./components/ErrorBoundary";
 var OIChain = lazy(function(){ return import("./screens/OIChain"); });
 var PriceActionZones = lazy(function(){ return import("./screens/PriceActionZones"); });
-var RangeIntelligence = lazy(function(){ return import("./screens/home/RangeIntelligence"); });
+var MultiTfStation = lazy(function(){ return import("./screens/home/RangeIntelligence"); });
 var MarketMood = lazy(function(){ return import("./screens/MarketMood"); });
 var BreakoutScanner = lazy(function(){ return import("./screens/BreakoutScanner"); });
 var AlertsScreen = lazy(function(){ return import("./screens/Alerts"); });
@@ -198,7 +198,8 @@ function MoreScreen(props) {
       {id:"aimentor",   label:"AI Mentor",              sub:"Ask trading questions, offline rule-based answers"},
       {id:"optionsintelpro", label:"Options Intelligence Pro", sub:"Greeks, Max Pain, PCR, IV Crush analytics"},
       {id:"pazones", label:"Smart Price Action Zones", sub:"Historical support/resistance zones - educational analysis"},
-      {id:"rangeintel", label:"Range Intelligence", sub:"Multi-timeframe range structure - educational analysis"},
+      {id:"rangeintel", label:"Range Intelligence", sub:"Any stock: 3-month range, support and resistance counts, Telugu / Hindi / English"},
+      {id:"mtfcandles", label:"Multi-TF Candle Station", sub:"Multi-timeframe candles and range structure - educational analysis"},
       {id:"stockresearchpro", label:"AI Stock Research Pro", sub:"Real technical analysis, honest data-availability"},
       {id:"marketreplay", label:"Market Replay Simulator", sub:"Replay real historical candles, mark your decisions"},
       {id:"econcalendar", label:"Economic Calendar Pro", sub:"Results, F&O ban list, IPOs, RBI and Fed dates, expiry"},
@@ -338,14 +339,15 @@ function AppInner() {
   var isAdmin = (user&&user.isAdmin) || false;
   // AI Candle and Voice Alert Bot: one poller for the whole app (real candles, market hours only).
   var botStatus = useMarketBackgroundRun(isPrem || isAdmin, !!user);
-  var [stock360,setStock360] = useState(null);
-  var [stock360Back,setStock360Back] = useState("home");
-  function open360(s){
+  // Range Intelligence (Dec 22): the one stock view. Every stock tap and the top search open it.
+  var [rangeStock,setRangeStock] = useState(null);
+  var [rangeBack,setRangeBack] = useState("home");
+  function openRange(s){
     var sym = typeof s == "string" ? s : (s && (s.sym || s.symbol));
     if(!sym) return;
-    setStock360({ sym:String(sym).toUpperCase(), name:(s && typeof s != "string" && s.name) || null });
-    setStock360Back(tab == "stock360" ? stock360Back : tab);
-    setTab("stock360");
+    setRangeStock({ sym:String(sym).toUpperCase(), name:(s && typeof s != "string" && s.name) || null });
+    setRangeBack(tab == "rangeintel" ? rangeBack : tab);
+    setTab("rangeintel");
   }
   var trialStart = saved&&saved.trialStart?saved.trialStart:Date.now();
   var trialDays  = Math.max(0,7-Math.floor((Date.now()-trialStart)/(1000*60*60*24)));
@@ -420,7 +422,7 @@ function AppInner() {
   // so opening them (and coming Back to them) never waits on a download.
   useEffect(function(){
     var loaders = [
-      function(){ return import("./screens/StockIntel360"); },
+      function(){ return import("./screens/StockRange"); },
       function(){ return import("./screens/OptionsIntelPro"); },
       function(){ return import("./screens/sector/SectorView"); },
       function(){ return import("./screens/SearchScreen"); },
@@ -492,7 +494,7 @@ function AppInner() {
   var hp={news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","marketmood","breakoutscan","stock360","smartwatch","pazones","sector","rotation","banner","swing","momentum"];
+  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","mtfcandles","marketmood","breakoutscan","smartwatch","pazones","sector","rotation","banner","swing","momentum"];
 
   function renderScreen(){
     // One shared market feed (mm) for every screen via MoodProvider, so
@@ -502,10 +504,10 @@ function AppInner() {
       <ErrorBoundary key={tab}>
       <Suspense fallback={<Loader/>}>
         <AlertBanner/>
-        {tab=="home"     ? <HomeScreen mm={mm} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={open360} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem || isAdmin} isAdmin={isAdmin} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}} onLogin={function(){openLogin(null);}}/> : null}
-        {tab=="markets"  ? <MarketsScreen setTab={setTab} onStock={open360}/> : null}
-        {tab=="indices"  ? <MarketsScreen key="indices" initialTab="indices" setTab={setTab} onStock={open360}/> : null}
-        {tab=="scan"     ? <ScannerScreen onStock={open360} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
+        {tab=="home"     ? <HomeScreen mm={mm} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={openRange} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem || isAdmin} isAdmin={isAdmin} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}} onLogin={function(){openLogin(null);}}/> : null}
+        {tab=="markets"  ? <MarketsScreen setTab={setTab} onStock={openRange}/> : null}
+        {tab=="indices"  ? <MarketsScreen key="indices" initialTab="indices" setTab={setTab} onStock={openRange}/> : null}
+        {tab=="scan"     ? <ScannerScreen onStock={openRange} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){goBack("home");}} /> : null}
         {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){goBack("home");}} /> : null}
         {tab=="backtest" ? <Backtesting     setTab={setTab} onBack={function(){goBack("home");}} /> : null}
@@ -514,17 +516,16 @@ function AppInner() {
         {tab=="referral" ? <ReferralSystem setTab={setTab} user={user} onBack={function(){goBack("home");}} /> : null}
         {tab=="datahub"  ? <DataHub setTab={setTab} onBack={function(){goBack("home");}} /> : null}
         {tab=="marketclose" ? <MarketCloseSummary setTab={setTab} onBack={function(){goBack("home");}} /> : null}
-        {tab=="search"      ? <SearchScreen onBack={function(){goBack("home");}} onSelect={function(s){setSelectedStock(s);open360(s);}} /> : null}
-        {tab=="stock360"    ? <StockIntel360 stock={stock360} onBack={function(){goBack(stock360Back || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
-        {tab=="smartwatch"  ? <SmartWatchlist isPrem={isPrem || isAdmin} loggedIn={!!user} status={botStatus} setTab={setTab} onStock={open360} onBack={function(){goBack("more");}}/> : null}
-        {tab=="signals"     ? <SignalsPage setTab={setTab} onBack={function(){goBack("home");}} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
+        {tab=="search"      ? <SearchScreen onBack={function(){goBack("home");}} onSelect={function(s){setSelectedStock(s);openRange(s);}} /> : null}
+        {tab=="smartwatch"  ? <SmartWatchlist isPrem={isPrem || isAdmin} loggedIn={!!user} status={botStatus} setTab={setTab} onStock={openRange} onBack={function(){goBack("more");}}/> : null}
+        {tab=="signals"     ? <SignalsPage setTab={setTab} onBack={function(){goBack("home");}} onStock={function(s){setSelectedStock(s);openRange(s);}}/> : null}
         {tab=="optsell"     ? <OptSellAcademy setTab={setTab} onBack={function(){goBack("learn");}}/> : null}
         {tab=="optsellhub"  ? <OptSellHub setTab={setTab} onBack={function(){goBack("home");}}/> : null}
-        {tab=="guardian"    ? <Guardian setTab={setTab} onStock={open360} onBack={function(){goBack("home");}}/> : null}
+        {tab=="guardian"    ? <Guardian setTab={setTab} onStock={openRange} onBack={function(){goBack("home");}}/> : null}
         {tab=="expiryalerts"? <ExpiryAlerts setTab={setTab} onBack={function(){goBack("home");}}/> : null}
         {tab=="alerthistory"? <AlertHistoryScreen onBack={function(){goBack("home");}}/> : null}
         {tab=="ipo"         ? <IPOCenterPro onBack={function(){goBack("home");}} /> : null}
-        {tab=="scanner"  ? <ScanScreen setTab={setTab} onStock={function(s){setSelectedStock(s);open360(s);}}/> : null}
+        {tab=="scanner"  ? <ScanScreen setTab={setTab} onStock={function(s){setSelectedStock(s);openRange(s);}}/> : null}
         {tab=="learn"    ? <LearnScreen setTab={setTab}/> : null}
         {tab=="ai"       ? <AIScreen/> : null}
         {tab=="briefing" ? <AIBriefing/> : null}
@@ -539,8 +540,8 @@ function AppInner() {
         {tab=="marketreplay" ? <MarketReplaySimulator onBack={function(){goBack("more");}}/> : null}
         {tab=="econcalendar" ? <EconomicCalendarPro onBack={function(){goBack("more");}}/> : null}
         {tab=="fiidiipro" || tab=="fiidii" ? <FiiDiiScreen setTab={setTab} onBack={function(){goBack("more");}}/> : null}
-        {tab=="sector" ? <SectorView onStock={open360} onBack={function(){goBack("home");}}/> : null}
-        {tab=="rotation" ? <SectorView initialView="rotation" onStock={open360} onBack={function(){goBack("home");}}/> : null}
+        {tab=="sector" ? <SectorView onStock={openRange} onBack={function(){goBack("home");}}/> : null}
+        {tab=="rotation" ? <SectorView initialView="rotation" onStock={openRange} onBack={function(){goBack("home");}}/> : null}
         {tab=="marketheatmap" ? <MarketHeatmapPro onBack={function(){goBack("more");}}/> : null}
         {tab=="dividendtracker" ? <DividendTrackerPro onBack={function(){goBack("more");}}/> : null}
         {tab=="globalmarketspro" ? <GlobalMarketsPro onBack={function(){goBack("more");}}/> : null}
@@ -548,7 +549,7 @@ function AppInner() {
         {tab=="share"     ? <AdminShare isAdmin={isAdmin} setTab={setTab}/> : null}
         {tab=="banner"    ? <DailyBannerScreen isAdmin={isAdmin} setTab={setTab}/> : null}
         {tab=="swing"     ? <SwingScreen isPrem={isPrem || isAdmin} setTab={setTab} onStock={openScalper}/> : null}
-        {tab=="momentum"  ? <MomentumScreen isPrem={isPrem || isAdmin} setTab={setTab} onStock={open360}/> : null}
+        {tab=="momentum"  ? <MomentumScreen isPrem={isPrem || isAdmin} setTab={setTab} onStock={openRange}/> : null}
         {tab=="morning"   ? <MorningPulse/> : null}
         {tab=="commodity" ? <CommodityScreen setTab={setTab}/> : null}
         {tab=="watchlist" ? <WatchlistScreen setTab={setTab}/> : null}
@@ -563,16 +564,17 @@ function AppInner() {
         {tab=="more"     ? <MoreScreen setTab={setTab}/> : null}
         {tab=="quiz"       ? <QuizScreen setTab={setTab}/> : null}
         {tab=="global"     ? <GlobalMarketsPro onBack={function(){goBack("more");}}/> : null}
-        {tab=="heatmap"    ? <MarketHeatmapLive onStock={open360}/> : null}
+        {tab=="heatmap"    ? <MarketHeatmapLive onStock={openRange}/> : null}
         {tab=="prodesk"    ? <ProTraderDesk onBack={function(){goBack("more");}}/> : null}
         {tab=="journal"    ? <TradingJournalHome onBack={function(){goBack("more");}}/> : null}
         {tab=="challenges" ? <ChallengesScreen/> : null}
         {tab=="sub"        ? <SubScreen isPrem={isPrem} trialDays={trialDays} onUpgrade={upgrade}/> : null}
         {tab=="oi"       ? <OIChain/> : null}
         {tab=="pazones"  ? <PriceActionZones onBack={function(){goBack("more");}} setTab={setTab}/> : null}
-        {tab=="rangeintel" ? <RangeIntelligence setTab={setTab} mm={mm}/> : null}
+        {tab=="rangeintel" ? <StockRange stock={rangeStock} onBack={function(){goBack(rangeBack || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
+        {tab=="mtfcandles" ? <MultiTfStation setTab={setTab} mm={mm}/> : null}
         {tab=="marketmood" ? <MarketMood mm={mm} onClose={function(){goBack("home");}}/> : null}
-        {tab=="breakoutscan" ? <BreakoutScanner onBack={function(){goBack("home");}}/> : null}
+        {tab=="breakoutscan" ? <BreakoutScanner onStock={openRange} onBack={function(){goBack("home");}}/> : null}
         {tab=="tools"    ? <ToolsScreen/> : null}
         {KNOWN_TABS.indexOf(tab)==-1 ? <MoreScreen setTab={setTab}/> : null}
       </Suspense>
@@ -683,7 +685,7 @@ function AppInner() {
   // hard to read at a normal viewing distance - lg/xl/xxl (real laptop and
   // desktop monitors) get zero cap.
   var noShellCap = bp=="lg" || bp=="xl" || bp=="xxl";
-  function onSelectStock(s){ setSelectedStock(s); open360(s); }
+  function onSelectStock(s){ setSelectedStock(s); openRange(s); }
   return (
     <div style={{width:"100%",height:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif",overflow:"hidden"}}>
       <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} isAdmin={isAdmin} onLogout={logout} onLogin={function(){openLogin(null);}}/>
@@ -811,7 +813,7 @@ function DesktopRightSidebar(props){
           return (
             <div key={sym} onClick={function(){props.onSelectStock({sym:sym,name:s?s.name:null});}} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"6px 0",borderBottom:"1px solid "+BD2,cursor:"pointer"}}>
               <span style={{fontSize:11,fontWeight:700,color:T1}}>{sym}</span>
-              <span style={{fontSize:10,color:T3,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{s?s.name:"Open 360"}</span>
+              <span style={{fontSize:10,color:T3,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{s?s.name:"Open Range Intelligence"}</span>
             </div>
           );
         })}

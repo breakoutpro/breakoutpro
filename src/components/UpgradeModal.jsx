@@ -12,7 +12,7 @@ var PERKS = [
   "Unlimited stocks in the Smart Watchlist Bot",
   "Candle + breakout alerts on 1m, 3m, 5m, 10m and 15m",
   "Voice and push alerts for every watched stock",
-  "Full 360 stock view with zones and stock news"
+  "Range Intelligence for every stock: 3-month range and key levels"
 ];
 
 export default function UpgradeModal(props){

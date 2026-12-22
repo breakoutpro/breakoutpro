@@ -4,6 +4,8 @@ import { MARKET_FEEDS, fetchFeed, mergeItems } from "./_lib/rss.js";
 import { filterIndianMarketNews, dropAdviceHeadlines } from "./_lib/newsScope.js";
 import { MOMENTUM_MID, MOMENTUM_SMALL, newsKeysFor, headlineNames } from "./_lib/momentumUniverse.js";
 import { momentumRow, rankMomentum, newsFor, MIN_LISTED } from "./_lib/momentumScore.js";
+import { SECTOR_STOCKS } from "./_lib/sectorMembers.js";
+import { toOhlc, miniCandles, latestCandleTag } from "../src/utils/miniPattern.js";
 
 // Scans all 50 NIFTY 50 stocks (daily Yahoo candles, fetched in parallel).
 // The response is CDN-cached for 60 seconds so every screen and every
@@ -79,19 +81,8 @@ var SECTORS = [
   { sym:"PSU BANK", yahoo:"^CNXPSUBANK" }
 ];
 
-// Main constituents of each NSE sector index (NSE lists as of late 2025;
-// re-check after each semi-annual rebalance). Used only by ?sector=.
-var SECTOR_STOCKS = {
-  "BANK": ["HDFCBANK","ICICIBANK","SBIN","KOTAKBANK","AXISBANK","INDUSINDBK","BANKBARODA","FEDERALBNK","IDFCFIRSTB","PNB","AUBANK","CANBK"],
-  "IT": ["TCS","INFY","HCLTECH","WIPRO","TECHM","LTIM","PERSISTENT","COFORGE","MPHASIS","OFSS"],
-  "AUTO": ["M&M","MARUTI","BAJAJ-AUTO","EICHERMOT","TMPV","TVSMOTOR","HEROMOTOCO","ASHOKLEY","BHARATFORG","BOSCHLTD","MOTHERSON","TIINDIA","BALKRISIND","MRF","EXIDEIND"],
-  "PHARMA": ["SUNPHARMA","CIPLA","DRREDDY","DIVISLAB","LUPIN","AUROPHARMA","ZYDUSLIFE","TORNTPHARM","ALKEM","MANKIND","GLENMARK","BIOCON","LAURUSLABS","IPCALAB"],
-  "FMCG": ["HINDUNILVR","ITC","NESTLEIND","BRITANNIA","TATACONSUM","GODREJCP","DABUR","MARICO","COLPAL","VBL","UNITDSPR","RADICOKHAITAN","PATANJALI","EMAMILTD"],
-  "METAL": ["TATASTEEL","JSWSTEEL","HINDALCO","VEDL","JINDALSTEL","SAIL","NMDC","HINDZINC","NATIONALUM","APLAPOLLO","JSL","ADANIENT","HINDCOPPER","LLOYDSME"],
-  "REALTY": ["DLF","GODREJPROP","LODHA","OBEROIRLTY","PHOENIXLTD","PRESTIGE","BRIGADE","SOBHA","ANANTRAJ"],
-  "ENERGY": ["RELIANCE","NTPC","ONGC","POWERGRID","COALINDIA","TATAPOWER","BPCL","IOC","GAIL","ADANIGREEN","ADANIPOWER","NHPC","JSWENERGY","OIL"],
-  "PSU BANK": ["SBIN","BANKBARODA","PNB","CANBK","UNIONBANK","INDIANB","BANKINDIA","IOB","CENTRALBK","UCOBANK","MAHABANK","PSB"]
-};
+// Main constituents of each NSE sector index: one shared list in _lib/sectorMembers.js
+// (also used by the Range Intelligence sector badge). Used here only by ?sector=.
 
 // Index levels for CPR only (not scanned for breakouts).
 var INDICES = [
@@ -254,6 +245,8 @@ function mover(sym, candles){
   var gapPct = today.open!=null && prev.close ? ((today.open - prev.close) / prev.close) * 100 : null;
   var atr14 = atr(candles, 14);
   var atrMove = atr14 && prev.close ? (today.close - prev.close) / atr14 : null;
+  // Live Scanner mini candles (Dec 22): last 5 real daily candles and the latest candle's pattern tag.
+  var ohlc = toOhlc(candles.slice(-40));
   return {
     sym: sym,
     fno: FNO_STOCKS.indexOf(sym) >= 0,
@@ -273,7 +266,9 @@ function mover(sym, candles){
     atr14: atr14,
     atrMove: atrMove!=null ? r2(atrMove) : null,
     high52: r2(hi52), low52: r2(lo52),
-    days: yr.length
+    days: yr.length,
+    mini: miniCandles(ohlc, 5),
+    candleTag: latestCandleTag(ohlc)
   };
 }
 

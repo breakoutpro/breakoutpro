@@ -110,7 +110,7 @@ export default function LoginScreen(props){
   var features = [
     { id:"oi",    text:<span>Real-Time Options OI &amp; Max Pain</span> },
     { id:"voice", text:<span>24&times;7 Multi-Language Voice Alert Bot</span> },
-    { id:"zones", text:<span>360&deg; Price-Action &amp; Rejection Zones</span> }
+    { id:"zones", text:<span>Range Intelligence: 3-Month Range &amp; Rejection Counts</span> }
   ];
 
   // ---- Left: brand and value ----

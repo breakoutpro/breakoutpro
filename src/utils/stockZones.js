@@ -1,5 +1,5 @@
 // BreakoutPro - src/utils/stockZones.js
-// Pure maths for the 360 Stock Intelligence view. Works only on real candles passed in;
+// Pure maths for stock price zones (stock profile API, Range Intelligence). Works only on real candles passed in;
 // it never invents a price. Shared by the server (api/_lib/stockProfile.js) and the tests.
 // A candle is { t (ms), o, h, l, c, v }. Oldest first.
 // Rules: no backtick, no triple-equals, ASCII only.

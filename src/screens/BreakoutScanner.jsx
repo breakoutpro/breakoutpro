@@ -4,6 +4,7 @@
 // server-side - no Math.random, no fabricated prices/volumes). Separate from
 // the existing Scanner.jsx, which is an explicitly mock/demo system used for
 // scan categories that have no real data source yet.
+// Dec 22: tapping a stock card opens Range Intelligence (props.onStock).
 
 import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
@@ -123,7 +124,7 @@ export default function BreakoutScanner(props){
               var up = r.chgPct!=null ? r.chgPct>=0 : null;
               var si = structuralInfo(r);
               return (
-                <div key={r.sym} style={{background:CARD,border:"1px solid "+BD,borderRadius:12,padding:12,marginBottom:8}}>
+                <div key={r.sym} role="button" tabIndex={0} aria-label={"Open Range Intelligence for " + r.sym} onClick={function(){ if(props.onStock) props.onStock({ sym:r.sym }); }} onKeyDown={function(e){ if(e.key == "Enter" && props.onStock) props.onStock({ sym:r.sym }); }} style={{background:CARD,border:"1px solid "+BD,borderRadius:12,padding:12,marginBottom:8,cursor:props.onStock?"pointer":"default"}}>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
                     <div>
                       <div style={{fontSize:14,fontWeight:900,color:T1}}>{r.sym}</div>

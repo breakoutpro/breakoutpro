@@ -97,7 +97,7 @@ test("Learn modules: English and Telugu have the same lessons and answers", func
 });
 
 test("no Yahoo Finance or delayed wording is left in visible labels", function(){
-  ["src/screens/StockIntel360.jsx", "src/screens/Scanner.jsx", "src/screens/ScalperMode.jsx", "src/components/ProChart.jsx", "src/market/QuoteBadge.jsx", "src/screens/Watchlist.jsx", "src/screens/Markets.jsx"].forEach(function(f){
+  ["src/screens/StockRange.jsx", "src/screens/range/RangeParts.jsx", "src/screens/Scanner.jsx", "src/screens/ScalperMode.jsx", "src/components/ProChart.jsx", "src/market/QuoteBadge.jsx", "src/screens/Watchlist.jsx", "src/screens/Markets.jsx"].forEach(function(f){
     var s = fs.readFileSync(new URL("../" + f, import.meta.url), "utf8").split("\n").filter(function(l){ return !/^\s*(\/\/|\*)/.test(l); }).join("\n");
     assert.ok(!/Yahoo Finance|Yahoo's records|may be delayed|, delayed/.test(s), f);
   });

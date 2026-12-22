@@ -48,13 +48,19 @@ function Workspace(props){
     if(p.onScalp){ p.onScalp(sym); return; }
     if(p.onStock) p.onStock({ sym:sym });
   }, []);
+  // Dec 22: a tap on a Live Breakout Signals row opens Range Intelligence; its Chart button keeps Scalper Mode.
+  var openRange = useCallback(function(sym){
+    var p = pr.current;
+    if(p.onStock){ p.onStock({ sym:sym }); return; }
+    if(p.onScalp) p.onScalp(sym);
+  }, []);
   var goTab = useCallback(function(t){ if(pr.current.setTab) pr.current.setTab(t); }, []);
   return (
     <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",gap:gap,width:"100%",minWidth:0}}>
       <HomeFeatureGrid variant={props.variant} setTab={props.setTab} onOptions={props.onOptions} onScalp={props.onScalp ? function(){ props.onScalp(); } : null}/>
       <HomeMarketPulse mm={props.mm} scan={scan} setTab={props.setTab} compact={mobile}/>
       <div data-testid="home-live-view" style={{display:"grid",gridTemplateColumns:mobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",gap:gap,alignItems:"stretch"}}>
-        <HomeBreakoutRadar scan={scan} onStock={openStock} setTab={goTab} max={2} compact={mobile} fill={true} title="Live Breakout Signals" openLabel="Chart"/>
+        <HomeBreakoutRadar scan={scan} onStock={openRange} onChart={openStock} setTab={goTab} max={2} compact={mobile} fill={true} title="Live Breakout Signals" openLabel="Chart"/>
         <HomeSwingCard scan={scan} onStock={openStock} setTab={goTab} max={2} compact={mobile} isPrem={!!(props.isPrem || props.isAdmin)}/>
       </div>
     </div>

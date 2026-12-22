@@ -48,7 +48,7 @@ export function useTheme(){
 }
 
 // DarkScope: kept only so older imports keep working. It used to force the
-// Pitch Dark palette on Scanner, Options, More and the 360 view, which left
+// Pitch Dark palette on Scanner, Options, More and the stock view, which left
 // those screens dark when the user picked Light. It now simply follows the
 // app-wide theme (Light or Dark) like every other screen.
 export function DarkScope(props){

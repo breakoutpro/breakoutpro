@@ -110,7 +110,7 @@ test("Home: strip + news after login, a feature grid, no price tables (Dec 18)",
   (grid.match(/tab:"([a-z]+)"/g) || []).forEach(function(m){ var id = m.slice(5, -1); if(id != "options") assert.ok(app0.indexOf("tab==\"" + id + "\"") >= 0, id + " renders a screen"); });
   assert.ok(read("src/App.jsx").indexOf("smartwatch:\"Login to use the Smart Watchlist Bot\"") >= 0);
   assert.ok(read("src/screens/MarketHeatmapLive.jsx").indexOf("<HomeNiftyHeatmap") >= 0, "heatmap lives in More");
-  assert.ok(read("src/App.jsx").indexOf("<MarketHeatmapLive onStock={open360}/>") >= 0);
+  assert.ok(read("src/App.jsx").indexOf("<MarketHeatmapLive onStock={openRange}/>") >= 0);
   assert.ok(read("src/screens/Guardian.jsx").indexOf("not SEBI-registered investment advice") < 0);
 });
 

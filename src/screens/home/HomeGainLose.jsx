@@ -5,7 +5,7 @@ import { gainLoseRows, signedNum } from "./homeCleanModel";
 
 // BreakoutPro - home/HomeGainLose.jsx
 // Column 2 of the clean Home: Top Gainers / Top Losers in one card with a
-// toggle. Columns: Symbol, LTP, Points, % Chg. Tap a row = 360 view.
+// toggle. Columns: Symbol, LTP, Points, % Chg. Tap a row = Range Intelligence.
 // DATA: scan.movers from the shared /api/scanner-data store (all NIFTY 50
 // stocks with real daily candles). Points = LTP - previous close.
 // No data -> honest unavailable line.

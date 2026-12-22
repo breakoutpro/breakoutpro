@@ -1,5 +1,5 @@
 // BreakoutPro - api/_lib/proCandles.js
-// Candles for the Pro chart (Stock 360 and Scalper). Server only.
+// Candles for the Pro chart (Range Intelligence chart and Scalper). Server only.
 //
 // Timeframes and how each one is built. Dhan's intraday API gives 1, 5, 15, 25 and 60 minute
 // candles and its historical API gives daily candles; every other timeframe is built here by

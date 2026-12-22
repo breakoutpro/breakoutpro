@@ -15,7 +15,7 @@ import IndexStrip from "../components/IndexStrip";
 //  2. Volatility alerts: INDIA VIX level / change, and NIFTY 50 stocks that
 //     moved 3% or more or traded 2x their average volume.
 //  3. Market breadth summary (scanned NIFTY 50 stocks) + best / worst sector.
-//  4. Instant 360 stock search (opens the 360 view, props.onStock).
+//  4. Instant stock search (opens Range Intelligence, props.onStock).
 // DATA: live index prices from the ONE shared market feed (same values as
 // Home and Scanner) + the shared scanner store (/api/scanner-data, daily
 // Yahoo candles, delayed). Rule-based from that data only: no prediction,
@@ -108,7 +108,7 @@ function GuardianView(props){
 
       <div style={{ position:"relative", marginBottom:10 }}>
         <input value={q} onChange={function(e){ setQ(e.target.value); }} onKeyDown={function(e){ if(e.key == "Enter" && typed) open(hits.length ? hits[0].sym : typed); }}
-          placeholder="Instant 360&deg; search: type a stock symbol, e.g. RELIANCE" aria-label="Search a stock for the 360 view"
+          placeholder="Instant search: type a stock symbol, e.g. RELIANCE" aria-label="Search a stock for Range Intelligence"
           style={{ width:"100%", boxSizing:"border-box", background:c.card, border:"1px solid " + c.blue, borderRadius:8, padding:"10px 12px", fontSize:13, color:c.text1, fontFamily:"inherit", outline:"none" }}/>
         {typed ? (
           <div style={{ background:c.card, border:"1px solid " + c.border, borderRadius:8, marginTop:4, overflow:"hidden" }}>
@@ -119,11 +119,11 @@ function GuardianView(props){
                   <span style={{ fontWeight:800, fontSize:12, flex:1, textAlign:"left" }}>{m.sym}</span>
                   <span style={{ fontSize:12 }}>{fmt(m.ltp, 2)}</span>
                   <span style={{ fontSize:12, fontWeight:800, minWidth:60, textAlign:"right", color:typeof m.chgPct == "number" ? (up ? c.up : c.down) : c.text3 }}>{typeof m.chgPct == "number" ? (up ? "+" : "") + m.chgPct.toFixed(2) + "%" : "--"}</span>
-                  <span style={{ fontSize:11, color:c.blue, fontWeight:800 }}>360&deg; &rarr;</span>
+                  <span style={{ fontSize:11, color:c.blue, fontWeight:800 }}>Range &rarr;</span>
                 </button>
               );
             })}
-            {!hits.length ? <button type="button" onClick={function(){ open(typed); }} style={{ display:"block", width:"100%", textAlign:"left", background:"none", border:"none", padding:"8px 12px", cursor:"pointer", fontFamily:"inherit", fontSize:12, color:c.blue, fontWeight:800 }}>Open the 360&deg; view for {typed} &rarr;</button> : null}
+            {!hits.length ? <button type="button" onClick={function(){ open(typed); }} style={{ display:"block", width:"100%", textAlign:"left", background:"none", border:"none", padding:"8px 12px", cursor:"pointer", fontFamily:"inherit", fontSize:12, color:c.blue, fontWeight:800 }}>Open Range Intelligence for {typed} &rarr;</button> : null}
           </div>
         ) : null}
       </div>

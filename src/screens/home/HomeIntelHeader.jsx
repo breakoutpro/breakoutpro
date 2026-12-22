@@ -16,7 +16,7 @@ import { NUMF, MONO, amber, flatYellow } from "./HomeUi";
 //   NSE Breadth  - advancing vs declining NIFTY 50 stocks (/api/scanner-data)
 //   FII/DII Flow - NSE daily cash report, net Rs crore, tap = FII / DII screen
 //   India VIX    - level and band (Low under 13, Normal to 18, High above)
-// Picking a stock opens its 360 view. Missing data -> "Data unavailable".
+// Picking a stock opens its Range Intelligence view. Missing data -> "Data unavailable".
 // props: mm (shared market feed), scan (useScannerData), onStock(sym),
 //        setTab, compact (mobile)
 // Rules: no backtick, no triple-equals, ASCII only.

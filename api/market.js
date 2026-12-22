@@ -61,7 +61,7 @@ export default async function handler(req, res){
   // candles  : OHLCV for one symbol and frame (1m, 5m, 15m, 1H, 1D) with status and volumeAvailable.
   // yahoo    : legacy /api/yahoo response shape (rewritten from the old route), plus bp* status fields.
   // history  : legacy /api/history response shape (rewritten from the old route), plus status fields.
-  if(action == "snapshot" || action == "candles" || action == "yahoo" || action == "history" || action == "radar"){
+  if(action == "snapshot" || action == "candles" || action == "yahoo" || action == "history" || action == "radar" || action == "tick"){
     try{
       return await unifiedAction(action, q, res);
     }catch(e){
@@ -654,6 +654,20 @@ async function unifiedAction(action, q, res){
         marketState:session == "OPEN" ? "REGULAR" : "CLOSED", bpStatus:x.status, bpAsOf:x.asOf, bpDelayedBySec:x.delayedBySec, bpSource:x.source });
     });
     return res.status(200).json({ quoteResponse:{ result:rows, error:rows.length ? null : "No symbols resolved" } });
+  }
+  // Dec 22: one live price for the chart's last candle. Short cache (2 s on the
+  // CDN, 2 s per server) so the chart can move every few seconds while the
+  // market is open; Angel One first (real time), the backup feed after it.
+  if(action == "tick"){
+    var tsym = String(q.symbol || "").trim().toUpperCase();
+    var tapp = fromYahooSymbol(toYahooSymbol(tsym) || "");
+    if(!tapp){ cacheHeader(res, false); return res.status(200).json({ ok:false, reason:"bad_symbol" }); }
+    var tsess = sessionAt(now);
+    var tr = await feed.getQuotes([tapp], { now:now, ttlMs:tsess == "OPEN" ? 2000 : 0 });
+    var tq = tr.quotes[tapp];
+    if(!tq || tq.price == null){ cacheHeader(res, false); return res.status(200).json({ ok:false, reason:"no_quote" }); }
+    res.setHeader("Cache-Control", "public, s-maxage=" + (tsess == "OPEN" ? 2 : 60) + ", stale-while-revalidate=" + (tsess == "OPEN" ? 4 : 120));
+    return res.status(200).json({ ok:true, symbol:tapp, price:tq.price, asOf:tq.asOf, status:tq.status, source:tq.source, session:tsess });
   }
   if(action == "radar"){
     // Live Intraday Scalping Radar: real 5-minute candles per symbol from the shared feed (cached, circuit-breaker

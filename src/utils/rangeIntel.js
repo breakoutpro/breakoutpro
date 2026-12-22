@@ -54,26 +54,27 @@ export function rangeStatus(m){
 }
 
 // Separate touches of a resistance band: the candle's high reached the band and the candle closed
-// below it. A run of touching candles counts as one touch. Returns { count, lastAt }.
+// below it. After a touch, the next one counts only once a candle has closed clearly away from the
+// band (more than tol below it), so a price that sits at the level for days is one touch, not ten.
+// Returns { count, lastAt }.
 export function countRejections(candles, lo, hi, tol){
-  var n = 0, lastAt = null, prev = false;
+  var n = 0, lastAt = null, armed = true;
   candles.forEach(function(c){
     var hit = c.h >= lo && c.h <= hi + tol && c.c < lo;
-    if(hit && !prev){ n++; lastAt = c.t; }
-    if(hit) lastAt = c.t;
-    prev = hit;
+    if(hit){ if(armed){ n++; armed = false; } lastAt = c.t; }
+    else if(c.c < lo - tol) armed = true;
   });
   return { count:n, lastAt:lastAt };
 }
 
-// Separate touches of a support band: the candle's low reached the band and the candle closed above it.
+// Separate touches of a support band: the candle's low reached the band and the candle closed above
+// it; re-armed once a candle closes more than tol above the band.
 export function countBounces(candles, lo, hi, tol){
-  var n = 0, lastAt = null, prev = false;
+  var n = 0, lastAt = null, armed = true;
   candles.forEach(function(c){
     var hit = c.l <= hi && c.l >= lo - tol && c.c > hi;
-    if(hit && !prev){ n++; lastAt = c.t; }
-    if(hit) lastAt = c.t;
-    prev = hit;
+    if(hit){ if(armed){ n++; armed = false; } lastAt = c.t; }
+    else if(c.c > hi + tol) armed = true;
   });
   return { count:n, lastAt:lastAt };
 }

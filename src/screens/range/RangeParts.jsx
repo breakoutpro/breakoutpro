@@ -142,7 +142,7 @@ export function LevelCounter(props){
         : <div style={{ fontSize:12, color:c.text3, marginBottom:8 }}>No resistance above the price was tested more than once in 3 months.</div>}
       {(r.support || []).length ? r.support.map(function(x, i){ return <LevelRow key={"s" + i} x={x} kind="sup" first={i == 0}/>; })
         : <div style={{ fontSize:12, color:c.text3 }}>No support below the price was tested more than once in 3 months.</div>}
-      <div style={{ fontSize:10, color:c.text3, marginTop:8, lineHeight:1.5 }}>Rejected = the day&#39;s high reached the zone and the candle closed below it. Bounced = the day&#39;s low reached the zone and the candle closed above it. Back-to-back days at the same zone count once.</div>
+      <div style={{ fontSize:10, color:c.text3, marginTop:8, lineHeight:1.5 }}>Rejected = the day&#39;s high reached the zone and the candle closed below it. Bounced = the day&#39;s low reached the zone and the candle closed above it. A new touch counts only after the price has moved clearly away from the zone, so days sitting at the level count once.</div>
     </div>
   );
 }

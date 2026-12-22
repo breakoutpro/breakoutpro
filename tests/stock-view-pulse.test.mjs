@@ -19,8 +19,8 @@ test("AI Market Pulse: short labels and short lines, no ellipsis", function(){
   assert.ok(src.indexOf("PHONE_COLS") > 0);
 });
 
-test("Swing card header reads Swing: Large & Mid Cap", function(){
-  assert.ok(read("src/screens/home/HomeSwingCard.jsx").indexOf('title="Swing: Large & Mid Cap"') > 0);
+test("Swing card header reads Bullish Swing Picks (Dec 22 launch name)", function(){
+  assert.ok(read("src/screens/home/HomeSwingCard.jsx").indexOf('title="Bullish Swing Picks"') > 0);
 });
 
 test("chart has one-tap CPR, PDH/PDL, VWAP, EMA 20, EMA 50 chips", async function(){

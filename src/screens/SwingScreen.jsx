@@ -1,6 +1,7 @@
 import { useTheme } from "../theme/ThemeProvider";
 import { useLiveScanner, useMidcapMovers } from "../state/liveFeeds";
-import { swingTop, swingTags, swingView, swingSession, rsiZone, TOP_N, FREE_N, EMPTY_TEXT } from "./home/swingModel.js";
+import { useMemo } from "react";
+import { swingPicks, swingTags, swingView, swingSession, rsiZone, TOP_N, FREE_N, FALLBACK_MIN, EMPTY_TEXT } from "./home/swingModel.js";
 import { signedNum } from "./home/homeCleanModel";
 import { num } from "./home/HomeUi";
 import { NUM } from "../theme/numeric";
@@ -16,6 +17,9 @@ import SwingAlertRow from "./swing/SwingAlertRow";
 // screen. Pro subscribers and the admin see all 10. Weekend / after hours:
 // the last session's rows, with its date. Filter results only: data, not advice.
 // props: isPrem, setTab, onStock(sym)
+// Dec 22 (his ask, launch): "Bullish Swing Picks", never empty on a red
+// day: when fewer than 3 stocks pass, the rest of the top 10 is the
+// session's highest % gainers, tagged Top Gainer (swingModel.swingPicks).
 // Rules: no backtick, no triple-equals, ASCII only.
 
 var COLS = 11;
@@ -24,7 +28,7 @@ export default function SwingScreen(props){
   var c = useTheme().c;
   var scan = useLiveScanner();
   var mid = useMidcapMovers();
-  var top = swingTop(scan.movers, mid.movers);
+  var top = useMemo(function(){ return swingPicks(scan.movers, mid.movers); }, [scan.movers, mid.movers]);
   var view = swingView(top, !!props.isPrem);
   var rows = view.open;
   var go = props.setTab || function(){};
@@ -40,9 +44,9 @@ export default function SwingScreen(props){
 
   return (
     <div data-testid="swing-screen" style={{padding:"14px 12px 24px",maxWidth:1100,margin:"0 auto",boxSizing:"border-box",width:"100%"}}>
-      <div style={{fontSize:18,fontWeight:800,color:c.text1,marginBottom:4}}>Swing Trading (Large & Mid-Cap)</div>
+      <div style={{fontSize:18,fontWeight:800,color:c.text1,marginBottom:4}}>Bullish Swing Picks (Large & Mid-Cap)</div>
       <div style={{fontSize:12,color:c.text2,marginBottom:4,lineHeight:1.45}}>
-        Daily candles. Gainers only (CHG% above 0) that pass every filter: close above 20 EMA and 20 EMA above 50 EMA, RSI 14 in the 50-70 zone, and an up move of 1x ATR 14 or volume 1.5x the 15-session average. Sorted by CHG%, top {TOP_N}.
+        Daily candles. Large and mid caps up today (CHG% above 0) with close above 20 EMA, 20 EMA above 50 EMA and RSI 14 in the 50-70 zone, sorted by CHG%, top {TOP_N}. When fewer than {FALLBACK_MIN} pass, the rest are the session's top % gainers, marked Top Gainer.
       </div>
       <div style={{fontSize:11.5,color:c.text3,marginBottom:10}}>
         Large caps: {largeN} stocks. Mid caps: {midN ? midN + " stocks" : "Data unavailable"}.{sess ? " Session: " + sess + "." : ""}
@@ -62,7 +66,7 @@ export default function SwingScreen(props){
                 return (
                   <tr key={r.sym} onClick={function(){ if(props.onStock) props.onStock(r.sym); }} style={{cursor:props.onStock ? "pointer" : "default"}}>
                     <td style={{...td,textAlign:"left",color:c.text3,fontWeight:800}}>{r.rank}</td>
-                    <td style={{...td,textAlign:"left",fontWeight:800}}>{r.sym}</td>
+                    <td style={{...td,textAlign:"left",fontWeight:800}}>{r.sym}{r.fallback ? <span style={{marginLeft:6,fontSize:10,fontWeight:700,color:c.text2,border:"1px solid "+c.border,borderRadius:3,padding:"0 4px"}}>Top Gainer</span> : null}</td>
                     <td style={{...td,color:c.text2}}>{r.cap == "mid" ? "Mid" : "Large"}</td>
                     <td style={td}>{num(r.ltp, 2)}</td>
                     <td style={{...td,color:c.up,fontWeight:800}}>{p ? p + "%" : "--"}</td>
@@ -71,7 +75,7 @@ export default function SwingScreen(props){
                     <td style={td}>{r.rsi14 != null ? num(r.rsi14, 1) + " (" + rsiZone(r.rsi14) + ")" : "--"}</td>
                     <td style={td}>{r.atrMove != null ? num(r.atrMove, 2) + "x" : "--"}</td>
                     <td style={td}>{r.volRatio != null ? num(r.volRatio, 2) + "x" : "--"}</td>
-                    <td style={{...td,textAlign:"left",fontWeight:600,whiteSpace:"normal"}}>{swingTags(r).map(function(t){ return t.t; }).join(", ") || "--"}</td>
+                    <td style={{...td,textAlign:"left",fontWeight:600,whiteSpace:"normal"}}>{swingTags(r).filter(function(t){ return t.k != "gainer"; }).map(function(t){ return t.t; }).join(", ") || "--"}</td>
                   </tr>
                 );
               })}

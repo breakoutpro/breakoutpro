@@ -1,4 +1,6 @@
+import { useState, useEffect } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
+import { getMarketStatus } from "../../utils/marketStatus";
 
 // BreakoutPro - home/HomeUi.jsx
 // Small shared pieces for Home (Mobile and the Tablet/Laptop/Desktop Pro
@@ -71,6 +73,7 @@ export function HubCard(p){
         <div style={{display:"flex",alignItems:"center",gap:7,minWidth:0}}>
           {p.code ? <FnTag code={p.code}/> : null}
           <span style={{fontSize:12,fontWeight:800,color:c.text1,letterSpacing:0.3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0}}>{p.title}</span>
+          {p.badge || null}
         </div>
         {p.right ? <div style={{flexShrink:0,display:"flex",alignItems:"center"}}>{p.right}</div> : null}
       </div>
@@ -80,4 +83,30 @@ export function HubCard(p){
       </div>
     </div>
   );
+}
+
+// Dec 22 (his ask, launch): clean header badges in place of the code tags.
+// LiveBadge: a pulsing green "LIVE" while the NSE session is open (normal or
+// Muhurat); outside it a red "CLOSED", so the card never says live on last
+// session data. Re-checks every 30 s.
+export function LiveBadge(){
+  var [st, setSt] = useState(function(){ return getMarketStatus().status; });
+  useEffect(function(){
+    var id = setInterval(function(){ setSt(getMarketStatus().status); }, 30000);
+    return function(){ clearInterval(id); };
+  }, []);
+  var open = st == "open" || st == "muhurat";
+  var col = open ? "#16A34A" : "#DC2626";
+  return (
+    <span data-testid="live-badge" data-state={open ? "open" : "closed"} style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:10,fontWeight:900,letterSpacing:0.8,color:col,border:"1px solid "+col,borderRadius:10,padding:"0 6px",lineHeight:"15px",flexShrink:0,background:open ? "rgba(22,163,74,0.12)" : "rgba(220,38,38,0.10)"}}>
+      <span style={{width:6,height:6,borderRadius:"50%",background:col,boxShadow:open ? "0 0 6px rgba(22,163,74,0.9)" : "none",animation:open ? "bp-pulse 1.6s infinite" : "none"}}></span>
+      {open ? "LIVE" : "CLOSED"}
+    </span>
+  );
+}
+
+// Small solid badge, e.g. "TOP 10".
+export function CountBadge(p){
+  var c = useTheme().c;
+  return <span style={{fontSize:10,fontWeight:900,letterSpacing:0.8,color:c.blue,border:"1px solid "+c.blue,borderRadius:10,padding:"0 6px",lineHeight:"15px",flexShrink:0,background:c.scheme == "light" ? "rgba(59,130,246,0.08)" : "rgba(59,130,246,0.14)"}}>{p.text}</span>;
 }

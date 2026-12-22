@@ -1,3 +1,4 @@
+import { useRef, useCallback } from "react";
 import { useScannerData } from "./hooks/useScannerData";
 import HomeLanding from "./HomeLanding";
 import HomeFeatureGrid from "./HomeFeatureGrid";
@@ -15,8 +16,8 @@ import HomeSwingCard from "./HomeSwingCard";
 //       the movers card below shows the same data and opens it)
 //     2 AI Market Pulse as a one-row strip (NIFTY vs CPR, FII / DII net,
 //       PCR; data only)
-//     3 two equal cards, top 2 stocks each: Top Live Breakouts / Movers |
-//       Swing Trading (Large & Mid-Cap). A stock opens Scalper Mode; the card
+//     3 two equal cards, top 2 stocks each: Live Breakout Signals |
+//       Bullish Swing Picks (Dec 22 launch names). A stock opens Scalper Mode; the card
 //       or "View All" opens the full scanner / swing table.
 //   The Daily Market Banner (Download / Share) is NOT on Home: it has its
 //   own admin-only menu entry (DailyBannerScreen).
@@ -38,17 +39,23 @@ function Workspace(props){
   var mobile = props.mobile;
   var scan = useScannerData();
   var gap = mobile ? 8 : 12;
-  function openStock(sym){
-    if(props.onScalp){ props.onScalp(sym); return; }
-    if(props.onStock) props.onStock({ sym:sym });
-  }
+  // Dec 22 (speed): stable callbacks, so the memoized cards below do not
+  // re-render every time the app re-renders (index ticks every 10 s).
+  var pr = useRef(props);
+  pr.current = props;
+  var openStock = useCallback(function(sym){
+    var p = pr.current;
+    if(p.onScalp){ p.onScalp(sym); return; }
+    if(p.onStock) p.onStock({ sym:sym });
+  }, []);
+  var goTab = useCallback(function(t){ if(pr.current.setTab) pr.current.setTab(t); }, []);
   return (
     <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",gap:gap,width:"100%",minWidth:0}}>
       <HomeFeatureGrid variant={props.variant} setTab={props.setTab} onOptions={props.onOptions} onScalp={props.onScalp ? function(){ props.onScalp(); } : null}/>
       <HomeMarketPulse mm={props.mm} scan={scan} setTab={props.setTab} compact={mobile}/>
       <div data-testid="home-live-view" style={{display:"grid",gridTemplateColumns:mobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))",gap:gap,alignItems:"stretch"}}>
-        <HomeBreakoutRadar scan={scan} onStock={openStock} setTab={props.setTab} max={2} compact={mobile} fill={true} title="Top Live Breakouts / Movers" openLabel="Chart"/>
-        <HomeSwingCard scan={scan} onStock={openStock} setTab={props.setTab} max={2} compact={mobile} isPrem={!!(props.isPrem || props.isAdmin)}/>
+        <HomeBreakoutRadar scan={scan} onStock={openStock} setTab={goTab} max={2} compact={mobile} fill={true} title="Live Breakout Signals" openLabel="Chart"/>
+        <HomeSwingCard scan={scan} onStock={openStock} setTab={goTab} max={2} compact={mobile} isPrem={!!(props.isPrem || props.isAdmin)}/>
       </div>
     </div>
   );

@@ -1,9 +1,10 @@
 import { NUM } from "../../theme/numeric";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useMidcapMovers } from "../../state/liveFeeds";
-import { swingTop, swingTags, swingView, swingSession, EMPTY_TEXT } from "./swingModel.js";
+import { memo, useMemo } from "react";
+import { swingPicks, swingTags, swingView, EMPTY_TEXT } from "./swingModel.js";
 import { signedNum } from "./homeCleanModel";
-import { HubCard, num, NUMF } from "./HomeUi";
+import { HubCard, CountBadge, num, NUMF } from "./HomeUi";
 
 // BreakoutPro - home/HomeSwingCard.jsx
 // "Swing: Large & Mid Cap" preview on the logged-in Home (Dec 18, his ask;
@@ -17,18 +18,22 @@ import { HubCard, num, NUMF } from "./HomeUi";
 // A tap on a stock opens Scalper Mode; the card or "View All" opens the full
 // Swing Trading screen (tab "swing").
 // props: scan (useScannerData), setTab, onStock(sym), max (default 2), compact, isPrem
+// Dec 22 (his ask, launch): title "Bullish Swing Picks" with a TOP 10 badge
+// (no SWG code tag), no grey footnote, and never empty on a red day: the
+// list is swingPicks() - Tier 1 filter passes, topped up with the session's
+// top % gainers (tag "Top Gainer") when fewer than 3 pass. Free plan still
+// sees ranks 1-2, Pro all 10. Memoized.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-export default function HomeSwingCard(props){
+function HomeSwingCard(props){
   var c = useTheme().c;
   var mid = useMidcapMovers();
   var scan = props.scan || { state:"loading", movers:[] };
   var go = props.setTab || function(){};
   var onStock = props.onStock || function(){};
-  var top = swingTop(scan.movers, mid.movers);
+  var top = useMemo(function(){ return swingPicks(scan.movers, mid.movers); }, [scan.movers, mid.movers]);
   var view = swingView(top, !!props.isPrem);
   var rows = view.open.slice(0, props.max || 2);
-  var sess = swingSession(scan.movers, mid.movers);
   var loading = scan.state == "loading" && mid.state == "loading";
   var failed = scan.state != "ok" && mid.state != "ok";
   var GRID = props.compact ? "minmax(0, 1fr) 70px 58px" : "minmax(0, 1fr) 76px 60px";
@@ -59,7 +64,8 @@ export default function HomeSwingCard(props){
             <span style={{...NUM,color:col,textAlign:"right",whiteSpace:"nowrap"}}>{p ? p + "%" : "--"}</span>
             <span style={{display:"flex",flexWrap:"wrap",gap:3,gridColumn:"1 / -1",minWidth:0}}>
               {swingTags(r).map(function(t){
-                return <span key={t.k} style={{fontSize:11,fontWeight:800,color:c.blue,border:"1px solid "+c.blue,borderRadius:3,padding:"0 5px",lineHeight:"15px",whiteSpace:"nowrap"}}>{t.t}</span>;
+                var tc = t.k == "gainer" ? c.text2 : c.blue;
+                return <span key={t.k} style={{fontSize:11,fontWeight:t.k == "gainer" ? 700 : 800,color:tc,border:"1px solid "+(t.k == "gainer" ? c.border : c.blue),borderRadius:3,padding:"0 5px",lineHeight:"15px",whiteSpace:"nowrap"}}>{t.t}</span>;
               })}
             </span>
           </div>
@@ -76,9 +82,10 @@ export default function HomeSwingCard(props){
   );
 
   return (
-    <HubCard testid="home-swing-card" code="SWG" title="Swing: Large & Mid Cap" accent={c.blue} right={right} onClick={openAll}>
+    <HubCard testid="home-swing-card" badge={<CountBadge text="TOP 10"/>} title="Bullish Swing Picks" accent={c.blue} right={right} onClick={openAll}>
       {body}
-      <div style={{fontSize:11,color:c.text3,marginTop:"auto"}}>Gainers only, top 10 by CHG%{sess ? ". Session " + sess : ""}. Data only, not advice.</div>
     </HubCard>
   );
 }
+
+export default memo(HomeSwingCard);

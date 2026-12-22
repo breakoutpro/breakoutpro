@@ -667,7 +667,7 @@ async function unifiedAction(action, q, res){
     var tq = tr.quotes[tapp];
     if(!tq || tq.price == null){ cacheHeader(res, false); return res.status(200).json({ ok:false, reason:"no_quote" }); }
     res.setHeader("Cache-Control", "public, s-maxage=" + (tsess == "OPEN" ? 2 : 60) + ", stale-while-revalidate=" + (tsess == "OPEN" ? 4 : 120));
-    return res.status(200).json({ ok:true, symbol:tapp, price:tq.price, asOf:tq.asOf, status:tq.status, source:tq.source, session:tsess });
+    return res.status(200).json({ ok:true, symbol:tapp, price:tq.price, asOf:tq.asOf, volume:tq.volume != null ? tq.volume : null, status:tq.status, source:tq.source, session:tsess });
   }
   if(action == "radar"){
     // Live Intraday Scalping Radar: real 5-minute candles per symbol from the shared feed (cached, circuit-breaker

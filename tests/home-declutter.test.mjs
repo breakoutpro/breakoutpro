@@ -217,7 +217,7 @@ test("Dec 18 round 5: swing filters are data only (no buy / sell / target)", asy
   var rows = m.swingTop(large, mid);
   assert.deepEqual(rows.map(function(r){ return r.sym; }), ["AAA"]);
   var all = read("src/screens/home/swingModel.js") + read("src/screens/home/HomeSwingCard.jsx") + read("src/screens/SwingScreen.jsx");
-  assert.ok(!/Bullish|Bearish|\bbuy\b|\bsell\b|target|stop ?loss|signal|profit/i.test(all.replace(/No buy \/ sell \/ target/g, "")), "data-only wording");
+  assert.ok(!/Bullish|Bearish|\bbuy\b|\bsell\b|target|stop ?loss|signal|profit/i.test(all.replace(/No buy \/ sell \/ target/g, "").replace(/Bullish Swing Picks/g, "")), "data-only wording");
   ["src/screens/home/swingModel.js", "src/screens/home/HomeSwingCard.jsx", "src/screens/SwingScreen.jsx", "src/components/MarketStatusDot.jsx", "src/components/MarketNewsTicker.jsx", "api/scanner-data.js"].forEach(function(f){
     var s = read(f);
     assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii");

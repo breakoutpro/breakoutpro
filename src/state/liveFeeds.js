@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { saveLast, loadLast } from "./lastSession.js";
 
 // BreakoutPro - src/state/liveFeeds.js
@@ -46,11 +46,22 @@ function createStore(url, parse, openMs, closedMs, saveKey){
     inflight = true;
     fetch(url).then(function(r){ return r.json(); }).then(function(j){
       var d = parse(j);
-      if(d){ st = { state:"ok", data:d, fetchedAt:Date.now(), failed:false }; if(saveKey) saveLast(saveKey, d, st.fetchedAt); }
+      if(d){
+        var at = Date.now();
+        if(saveKey) saveLast(saveKey, d, at);
+        // Dec 22 (speed): same answer as the copy on screen -> keep the same
+        // data object and do not wake the screens, so nothing re-renders.
+        if(st.state == "ok" && !st.failed && !st.lastSession && st.data && sameData(st.data, d)){
+          st = Object.assign({}, st, { fetchedAt:at });
+          inflight = false; schedule();
+          return "same";
+        }
+        st = { state:"ok", data:d, fetchedAt:at, failed:false };
+      }
       else st = st.data ? Object.assign({}, st, { failed:true }) : { state:"error", data:null, fetchedAt:null, failed:true };
     }).catch(function(){
       st = st.data ? Object.assign({}, st, { failed:true }) : { state:"error", data:null, fetchedAt:null, failed:true };
-    }).then(function(){ inflight = false; emit(); schedule(); });
+    }).then(function(r){ if(r == "same") return; inflight = false; emit(); schedule(); });
   }
   function subscribe(fn){
     subs.push(fn);
@@ -64,6 +75,12 @@ function createStore(url, parse, openMs, closedMs, saveKey){
     };
   }
   return { get:function(){ return st; }, subscribe:subscribe, refresh:load };
+}
+
+// Two parsed answers carry the same data (cheap JSON compare; answers are
+// at most a few hundred rows and arrive once a minute).
+function sameData(a, b){
+  try{ return JSON.stringify(a) == JSON.stringify(b); }catch(e){ return false; }
 }
 
 function useStore(store){
@@ -87,17 +104,23 @@ function parseScanner(j){
 }
 var scannerStore = createStore("/api/scanner-data", parseScanner, 60000, 600000, "scanner");
 
+var EMPTY = [];
+
 // Same shape the Home hook always returned, plus scanned / generatedAt / refresh.
 export function useLiveScanner(){
   var s = useStore(scannerStore);
-  var d = s.data;
-  return {
-    state:s.state, failed:s.failed, fetchedAt:s.fetchedAt,
-    rows:d ? d.rows : [], levels:d ? d.levels : [], movers:d ? d.movers : [],
-    breadth:d ? d.breadth : null, sectors:d ? d.sectors : [], benchmark:d ? d.benchmark : null,
-    scanned:d ? d.scanned : null, universe:d ? d.universe : null,
-    generatedAt:d ? d.generatedAt : null, refresh:scannerStore.refresh
-  };
+  // Dec 22: one object per store answer (memoized), so memoized cards that
+  // take it as a prop skip re-rendering until the data really changes.
+  return useMemo(function(){
+    var d = s.data;
+    return {
+      state:s.state, failed:s.failed, fetchedAt:s.fetchedAt,
+      rows:d ? d.rows : EMPTY, levels:d ? d.levels : EMPTY, movers:d ? d.movers : EMPTY,
+      breadth:d ? d.breadth : null, sectors:d ? d.sectors : EMPTY, benchmark:d ? d.benchmark : null,
+      scanned:d ? d.scanned : null, universe:d ? d.universe : null,
+      generatedAt:d ? d.generatedAt : null, refresh:scannerStore.refresh
+    };
+  }, [s]);
 }
 
 // ---- Mid-cap swing feed (Dec 18) ------------------------------------------
@@ -112,8 +135,10 @@ var midcapStore = createStore("/api/scanner-data?universe=midcap", parseMidcap, 
 
 export function useMidcapMovers(){
   var s = useStore(midcapStore);
-  var d = s.data;
-  return { state:s.state, movers:d ? d.movers : [], scanned:d ? d.scanned : null, universe:d ? d.universe : null, generatedAt:d ? d.generatedAt : null };
+  return useMemo(function(){
+    var d = s.data;
+    return { state:s.state, movers:d ? d.movers : EMPTY, scanned:d ? d.scanned : null, universe:d ? d.universe : null, generatedAt:d ? d.generatedAt : null };
+  }, [s]);
 }
 
 // ---- Today's Momentum Stocks (Dec 21) ---------------------------------------

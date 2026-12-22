@@ -57,7 +57,7 @@ export function loadTick(symbol){
     .then(function(r){ return r.json(); })
     .then(function(d){
       if(!d || !d.ok || typeof d.price != "number" || typeof d.asOf != "number") return { ok:false };
-      return { ok:true, price:d.price, asOf:d.asOf, source:d.source || null };
+      return { ok:true, price:d.price, asOf:d.asOf, source:d.source || null, volume:typeof d.volume == "number" ? d.volume : null };
     });
 }
 

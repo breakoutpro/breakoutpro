@@ -5,7 +5,8 @@ import { hubText } from "./homeHubLang";
 import { radarRows } from "./homeHubModel";
 import { homeMovers } from "./homePulseModel";
 import { signedNum } from "./homeCleanModel";
-import { HubCard, num, NUMF, flatYellow } from "./HomeUi";
+import { memo, useMemo } from "react";
+import { HubCard, LiveBadge, num, NUMF, flatYellow } from "./HomeUi";
 
 // BreakoutPro - home/HomeBreakoutRadar.jsx
 // Card 1 of the Market Intelligence Home: "Live Breakout Radar - Why it's
@@ -23,19 +24,24 @@ import { HubCard, num, NUMF, flatYellow } from "./HomeUi";
 // card (outside a stock row) opens the full Live Scanner.
 // props: scan, onStock(sym), setTab, max (default 5), compact (phone),
 //        fill, title, openLabel
+// Dec 22 (his ask, launch): Home title "Live Breakout Signals" with a pulsing
+// LIVE badge (no RDR code tag) and no small grey footnote; the one SEBI
+// footer stays at the foot of the page. Memoized: it only re-renders when the
+// scanner rows it reads change.
 // Rules: no backtick, no triple-equals, ASCII only.
 
 function Reason(p){
   return <span style={{fontSize:11,fontWeight:800,color:p.color,background:p.bg,border:"1px solid "+p.color,borderRadius:3,padding:"0 5px",lineHeight:"15px",whiteSpace:"nowrap",maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis",boxSizing:"border-box"}}>{p.text}</span>;
 }
 
-export default function HomeBreakoutRadar(props){
+function HomeBreakoutRadar(props){
   var c = useTheme().c;
   var tx = hubText(useLang());
   var scan = props.scan || { state:"loading" };
   var onStock = props.onStock || function(){};
   var go = props.setTab || function(){};
-  var rows = props.fill ? homeMovers(scan, props.max || 5) : radarRows(scan, props.max || 5);
+  var fill = !!props.fill, max = props.max || 5;
+  var rows = useMemo(function(){ return fill ? homeMovers(scan, max) : radarRows(scan, max); }, [scan.rows, scan.movers, scan.levels, scan.state, fill, max]);
   // Every width: symbol, LTP, CHG% and the 360 button on the first line,
   // the filter tags on their own line under them. The 360 button has its own
   // auto-width column, so it never sits on the tag text, and a long symbol
@@ -86,9 +92,10 @@ export default function HomeBreakoutRadar(props){
   );
 
   return (
-    <HubCard testid="home-breakout-radar" code="RDR" title={props.title || tx.radarTitle} sub={props.title ? null : tx.radarSub} accent={c.up} right={right} onClick={props.fill ? function(){ go("scan"); } : undefined}>
+    <HubCard testid="home-breakout-radar" badge={<LiveBadge/>} title={props.title || tx.radarTitle} sub={props.title ? null : tx.radarSub} accent={c.up} right={right} onClick={props.fill ? function(){ go("scan"); } : undefined}>
       {body}
-      <div style={{fontSize:11,color:c.text3,marginTop:"auto"}}>{tx.radarNote}</div>
     </HubCard>
   );
 }
+
+export default memo(HomeBreakoutRadar);

@@ -86,6 +86,7 @@ test("Pro banner, gate and empty note are wired in Home card and full screen", f
     assert.ok(!/[^\x00-\x7F]/.test(s), "ascii");
     assert.ok(s.indexOf("\u0060") < 0, "backtick");
     assert.ok(!/[!=]==/.test(s), "triple equals");
-    assert.ok(!/Bullish|Bearish|\bbuy\b|\bsell\b|target|stop ?loss|signal/i.test(s), "data-only wording");
+    // Dec 22: "Bullish Swing Picks" is his own launch title; nothing else.
+    assert.ok(!/Bullish|Bearish|\bbuy\b|\bsell\b|target|stop ?loss|signal/i.test(s.replace(/Bullish Swing Picks/g, "")), "data-only wording");
   });
 });

@@ -125,3 +125,10 @@ the same schedule. Its candles come from Dhan through this app's own
 `DHAN_ACCESS_TOKEN` is needed. Alerts read "NIFTY 25600 CE 5m Bullish Engulfing near support zone ...".
 Options use the same slots as stocks: 2 free, up to 25 on Pro. Optional `ALERTS_APP_URL` sets the site
 address the server reads from (default: Vercel's production URL, then https://www.breakoutpro.in).
+
+### Swing list alerts
+
+The Swing Trading screen has a switch "Phone alert when a stock joins this list". When it is on (and
+background alerts are on for the phone), the scheduled check reads `/api/scanner-data` and
+`/api/scanner-data?universe=midcap`, ranks them with the same `swingTop()` the screen uses, and sends one
+notification per stock per session from 9:45 AM IST: free plan for ranks 1-2, Pro for all 10.

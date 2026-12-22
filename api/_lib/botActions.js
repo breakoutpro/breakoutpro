@@ -55,6 +55,7 @@ export async function handleBot(action, ctx){
     if(body.indices != undefined) bot.indices = body.indices == true;
     if(body.onlyNearZones != undefined) bot.onlyNearZones = body.onlyNearZones != false;
     if(body.on != undefined) bot.on = body.on != false;
+    if(body.swing != undefined) bot.swing = body.swing == true;
     bot.updatedAt = now;
     doc.bot = bot; doc.updatedAt = now;
     await S.putDoc(store, me, doc);

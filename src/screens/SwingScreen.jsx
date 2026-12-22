@@ -4,6 +4,7 @@ import { swingTop, swingTags, swingView, swingSession, rsiZone, TOP_N, FREE_N, E
 import { signedNum } from "./home/homeCleanModel";
 import { num } from "./home/HomeUi";
 import { NUM } from "../theme/numeric";
+import SwingAlertRow from "./swing/SwingAlertRow";
 
 // BreakoutPro - screens/SwingScreen.jsx
 // Full "Swing Trading (Large & Mid-Cap)" table, opened from the Home card or
@@ -46,6 +47,7 @@ export default function SwingScreen(props){
       <div style={{fontSize:11.5,color:c.text3,marginBottom:10}}>
         Large caps: {largeN} NIFTY 50 stocks. Mid caps: {midN ? midN + " stocks" : "Data unavailable"}.{sess ? " Session: " + sess + "." : ""}
       </div>
+      <SwingAlertRow isPrem={!!props.isPrem} go={go}/>
       {loading && !rows.length ? <div style={{fontSize:13,color:c.text2}}>Loading...</div> : null}
       {!loading && !rows.length ? <div data-testid="swing-empty" style={{fontSize:13,color:c.text2}}>{failed ? "Data unavailable" : EMPTY_TEXT}</div> : null}
       {rows.length ? (

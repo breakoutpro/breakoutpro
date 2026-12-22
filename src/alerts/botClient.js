@@ -97,6 +97,10 @@ export function useBotServer(){
     return callAlerts("saveBot", { onlyNearZones:v }).then(function(res){ if(res.ok) merge(res.json); return res; });
   }, []);
 
+  var setSwing = useCallback(function(v){
+    return callAlerts("saveBot", { swing:v == true }).then(function(res){ if(res.ok) merge(res.json); return res; });
+  }, []);
+
   var sendTest = useCallback(function(){
     setBusy("test");
     return currentSubscription().then(function(sub){
@@ -132,5 +136,5 @@ export function useBotServer(){
   }, []);
 
   return { phase:st.phase, srv:st.srv, data:st.data, busy:busy, msg:msg, perm:perm, active:serverMode() && st.phase == "ready",
-    refresh:refresh, enable:enable, disable:disable, setOnlyZones:setOnlyZones, sendTest:sendTest, waStart:waStart, waVerify:waVerify, waSet:waSet };
+    refresh:refresh, enable:enable, disable:disable, setOnlyZones:setOnlyZones, setSwing:setSwing, sendTest:sendTest, waStart:waStart, waVerify:waVerify, waSet:waSet };
 }

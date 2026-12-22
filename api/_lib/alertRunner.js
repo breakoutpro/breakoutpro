@@ -15,6 +15,8 @@ import { framesNeeded } from "./alertData.js";
 import { getSnapshotsWithOptions as defaultFetch } from "./optionFeed.js";
 import { sendPush as defaultSend } from "./webpush.js";
 import * as S from "./alertStore.js";
+import { fetchSwingTop as defaultSwing } from "./swingFeed.js";
+import { swingEvents, swingWindowOpen } from "../../src/alerts/swingAlerts.js";
 
 export var RUN_LIMITS = { MAX_PUSH_PER_RUN: 10, MAX_RETRIES: 3, RETRY_WINDOW_MS: 20 * 60 * 1000, MAX_OWNERS: 500 };
 
@@ -91,6 +93,14 @@ export async function runAll(store, opts){
     if(Object.keys(union).length) snaps = await fetchSnaps(union, { now: now, fetchImpl: opts.fetchImpl, env: opts.env });
   } else summary.skipped = "market_" + summary.session;
 
+  // Swing list alerts: fetched once per run, only when someone switched them on.
+  var swingOn = owners.some(function(o){ var b = docs[o] && docs[o].bot; return b && b.on != false && b.swing == true; });
+  if(summary.session == "OPEN" && swingOn && swingWindowOpen(now)){
+    var sw = await (opts.fetchSwing || defaultSwing)({ now:now, fetchImpl:opts.fetchImpl, env:opts.env }).catch(function(){ return { ok:false }; });
+    opts = Object.assign({}, opts, { swingTop: sw && sw.ok ? sw.top : null });
+    summary.swing = sw && sw.ok ? sw.top.length : "unavailable";
+  }
+
   for(var j = 0; j < owners.length; j++){
     var o = owners[j];
     try{
@@ -155,6 +165,13 @@ export async function runOwner(store, owner, doc, snaps, open, now, send, opts){
     rules.forEach(function(r){ st.status[r.id] = { status:"market_closed", reason:summary_reason(now), at:now }; });
   }
 
+  // Swing list: one alert per stock per session, for the ranks this plan sees.
+  if(opts.swingTop && bot.on != false && bot.swing == true){
+    var seenS = {};
+    st.history.forEach(function(h){ if(h.key) seenS[h.key] = 1; });
+    swingEvents(opts.swingTop, planActive(doc.plan, now), now).forEach(function(se){ if(!seenS[se.key]) fresh.push(se); });
+  }
+
   var subs = await S.getSubs(store, owner);
   var dead = await S.getDead(store, owner);
   var live = subs.filter(function(s){ return dead.indexOf(s.id) < 0; });
@@ -181,10 +198,10 @@ export async function runOwner(store, owner, doc, snaps, open, now, send, opts){
   for(var k = 0; k < fresh.length; k++){
     var e2 = fresh[k];
     var id = eventId(e2.key);
-    var msg = buildMessage(e2, lang);
+    var msg = e2.msg || buildMessage(e2, lang);
     var entry = { id:id, key:e2.key, at:now, ruleId:e2.ruleId, symbol:e2.symbol, event:e2.event, direction:e2.direction, basis:e2.basis,
       price:e2.price, timeframe:e2.timeframe, eventTime:e2.eventTime, freshness:e2.freshness, reason:e2.reason, pattern:(e2.reason && e2.reason.pattern) || null,
-      zone:(e2.reason && e2.reason.zone) || null, bot:isBotRuleId(e2.ruleId), title:msg.title, voice:msg.voice,
+      zone:(e2.reason && e2.reason.zone) || null, bot:isBotRuleId(e2.ruleId) || e2.event == "swing", title:msg.title, voice:msg.voice,
       delivery:{ sent:0, failed:0, subs:live.length } };
     out.events++;
     if(live.length && pushed < RUN_LIMITS.MAX_PUSH_PER_RUN){

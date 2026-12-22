@@ -50,6 +50,17 @@ export function loadCandles(symbol, tf, signal){
     });
 }
 
+// Dec 22: live price for the chart's last candle (Angel One first, real time).
+// -> Promise<{ ok, price, asOf (ms), source }>
+export function loadTick(symbol){
+  return fetch("/api/market?action=tick&symbol=" + encodeURIComponent(symbol))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(!d || !d.ok || typeof d.price != "number" || typeof d.asOf != "number") return { ok:false };
+      return { ok:true, price:d.price, asOf:d.asOf, source:d.source || null };
+    });
+}
+
 // TradingView Datafeed API adapter (used only if Advanced Charts is ever added).
 // search(query) -> [{ sym, name, index }] comes from market/instruments.js.
 export function tvDatafeed(search, isOpen){

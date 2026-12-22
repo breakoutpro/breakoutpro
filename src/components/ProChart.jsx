@@ -5,7 +5,8 @@ import { getMarketStatus } from "../utils/marketStatus";
 import { INTRADAY_TF, previousDayLevels, swingLevels, volumeProfile } from "../market/proChartModel";
 import { heikinAshi, STUDIES } from "../market/chartStudies";
 import { barStep } from "../market/chartDrawings";
-import { CHART_TIMEFRAMES, loadCandles, symbolLabel } from "../market/chartDatafeed";
+import { CHART_TIMEFRAMES, loadCandles, loadTick, isOptionKey, symbolLabel } from "../market/chartDatafeed";
+import { applyTick } from "../market/liveTick";
 import { buildStudies, fillStudies } from "./chart/studySeries";
 import { createDrawingsPrimitive } from "./chart/drawingsPrimitive";
 import { useDrawings } from "./chart/useDrawings";
@@ -40,6 +41,8 @@ import CompactChartBar, { IndicatorSheet } from "./chart/CompactChartBar";
 
 var IST = 19800;
 var POLL_MS = 20000;
+// Dec 22 (his ask): between candle reads the live price moves the last candle.
+var TICK_MS = 3000;
 var TF_KEY = "bp_prochart_tf";
 var IND_KEY = "bp_prochart_ind";
 var TYPE_KEY = "bp_prochart_type";
@@ -323,6 +326,40 @@ export default function ProChart(props){
       }, POLL_MS);
     }
     return function(){ live = false; if(timer) clearInterval(timer); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol, tf]);
+
+  // Dec 22: live price tick every 3 s while the market is open (intraday only).
+  var [, setTickAt] = useState(0);
+  useEffect(function(){
+    if(!symbol || !INTRADAY_TF[tf] || isOptionKey(symbol)) return;
+    var live = true, busy = false;
+    var id = setInterval(function(){
+      if(busy) return;
+      if(typeof document != "undefined" && document.hidden) return;
+      if(getMarketStatus().status != "open") return;
+      var r = ref.current;
+      if(!r.main || !r.data.length || r.type == "ha") return;
+      busy = true;
+      loadTick(symbol).then(function(q){
+        if(!live || !q.ok) return;
+        var r2 = ref.current;
+        if(!r2.main || !r2.data.length || r2.tf != tf) return;
+        var res = applyTick(r2.data, tf, q.price, q.asOf);
+        if(!res) return;
+        var bar = res.data[res.data.length - 1];
+        r2.main.update(mainData([bar], r2.type)[0]);
+        if(res.kind == "new" && r2.vol) r2.vol.update({ time:bar.t + IST, value:0, color:"rgba(34,197,94,0.45)" });
+        r2.data = res.data;
+        if(res.kind == "new"){
+          r2.times = res.data.map(function(d){ return d.t; });
+          r2.step = barStep(r2.times);
+          primRef.current.set({ times:r2.times, step:r2.step });
+        }
+        setTickAt(Date.now());
+      }).catch(function(){}).then(function(){ busy = false; });
+    }, TICK_MS);
+    return function(){ live = false; clearInterval(id); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, tf]);
 

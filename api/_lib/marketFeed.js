@@ -204,6 +204,7 @@ export function getQuotes(symbols, opts){
   var list = (Array.isArray(symbols) ? symbols : []).slice(0, LIMITS.MAX_SYMBOLS);
   var map = {}, rejected = [], need = [];
   var ttl = ttlFor(now, LIMITS.TTL_OPEN_MS, LIMITS.TTL_CLOSED_MS);
+  if(opts.ttlMs > 0) ttl = opts.ttlMs;   // Dec 22: the chart's live tick asks for a fresher copy
   var seen = {};
   list.forEach(function(sym){
     if(seen[sym]) return; seen[sym] = true;

@@ -15,7 +15,7 @@ function classifyCache(entry){
   return age <= STALE_MS ? "DELAYED" : "STALE";
 }
 
-// resilientFetch(url, { cacheKey, method, body, onUpdate })
+// resilientFetch(url, { cacheKey, method, body, onUpdate, timeoutMs, shouldCache, seedFromCache })
 // Returns a controller with .stop(). Calls onUpdate({data,status,lastUpdated,fromCache}).
 export function resilientFetch(url, opts){
   var o = opts || {};
@@ -25,7 +25,7 @@ export function resilientFetch(url, opts){
   var timer = null;
   var activeCtrl = null;
   var activeTimeoutId = null;
-  var REQUEST_TIMEOUT_MS = 10000; // bounded per-request deadline, prevents a hung fetch() from freezing polling forever
+  var REQUEST_TIMEOUT_MS = o.timeoutMs > 0 ? o.timeoutMs : 10000; // bounded per-request deadline, prevents a hung fetch() from freezing polling forever
 
   function emit(data, status, at, fromCache, seed){
     if(o.onUpdate) o.onUpdate({ data:data, status:status, lastUpdated:at||Date.now(), fromCache:!!fromCache, seed:!!seed });
@@ -75,7 +75,10 @@ export function resilientFetch(url, opts){
         var ok = json && (json.ok==true || json.ok==undefined) && json.reason==undefined;
         if(!ok){ serveCache(); schedule(); return; }
         attempt = 0; // reset backoff on success
-        cacheSet(cacheKey, json);
+        // Dec 22: opts.shouldCache(json) false = an answer with nothing worth
+        // keeping (e.g. no index price at all). It is still shown, but it does
+        // not replace this device's last good copy.
+        if(!o.shouldCache || o.shouldCache(json)) cacheSet(cacheKey, json);
         emit(json, "LIVE", Date.now(), false);
       })
       .catch(function(){

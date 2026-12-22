@@ -41,6 +41,17 @@ function hasLtp(q){ return !!(q && typeof q.ltp == "number" && isFinite(q.ltp));
 // price in next but had a real one in prev keeps prev's quote (with prev's
 // own timestamp, so the ticker labels it CLOSED / LAST CONFIRMED, never
 // LIVE). Returns next unchanged when nothing was missing.
+// Pure. True when a /api/market-mood-data payload has a real price for at
+// least one index. Dec 22: an answer without any (every index Unavailable)
+// must not overwrite this device's last good copy.
+export function hasIndexPrices(payload){
+  if(!payload || !payload.indices) return false;
+  for(var k in payload.indices){
+    if(payload.indices.hasOwnProperty(k) && hasLtp(payload.indices[k])) return true;
+  }
+  return false;
+}
+
 export function fillMissingIndices(next, prev){
   if(!next || !next.indices || !prev || !prev.indices) return next;
   var out = null;

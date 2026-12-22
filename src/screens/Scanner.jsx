@@ -4,6 +4,7 @@ import { t, useLang } from "../i18n/translations";
 import { useResponsive } from "../hooks/useResponsive";
 import { useLiveScanner } from "../state/liveFeeds";
 import { MATRIX_CHIPS, matrixRows, filterMatrix, chipCounts } from "./scannerModel";
+import MiniCandles from "../components/MiniCandles";
 
 // BreakoutPro - Scanner.jsx
 // ONE-SCREEN "Live Scanner Results": every scanned NIFTY 50 stock in one
@@ -17,7 +18,9 @@ import { MATRIX_CHIPS, matrixRows, filterMatrix, chipCounts } from "./scannerMod
 // candles, delayed) - the same fetch Home uses, so prices and % change
 // match Home exactly. No demo stocks, no simulated indicators.
 // Free plan shows the first 5 results; subscribers see every stock (Dec 18).
-// Tapping a stock opens the 360 view (props.onStock). Full width on
+// Dec 22: each row shows a mini chart of the last 5 daily candles and the latest
+// candle's pattern tag (src/utils/miniPattern.js, computed on the server).
+// Tapping a stock opens Range Intelligence (props.onStock). Full width on
 // laptop/desktop, cards on phones. Analysis only, no order buttons.
 // Rules: no backtick, no triple-equals, ASCII only.
 
@@ -64,7 +67,7 @@ export default function ScannerScreen(props){
   var has = scan.state == "ok";
   function toggle(id){ setSel(sel.indexOf(id) >= 0 ? sel.filter(function(x){ return x != id; }) : sel.concat([id])); }
   function open(sym){ if(props.onStock) props.onStock({ sym:sym }); }
-  var cols = "minmax(96px,1fr) 92px 78px 64px 56px minmax(0,3.2fr)";
+  var cols = "minmax(96px,1fr) 92px 78px 64px 56px 170px minmax(0,3fr)";
   var pill = function(on){ return { background:on ? c.blue : "none", border:"1px solid " + (on ? c.blue : c.border), borderRadius:16, padding:"5px 11px", color:on ? "#FFFFFF" : c.text2, fontSize:12, fontWeight:on ? 800 : 600, cursor:"pointer", fontFamily:"inherit", flexShrink:0, whiteSpace:"nowrap" }; };
 
   return (
@@ -109,7 +112,7 @@ export default function ScannerScreen(props){
         {rows.length && !mobile ? (
           <div style={{ background:c.card, border:"1px solid " + c.border, borderRadius:8, overflow:"hidden" }}>
             <div style={{ display:"grid", gridTemplateColumns:cols, gap:10, padding:"7px 12px", fontSize:10, fontWeight:800, color:c.text3, borderBottom:"1px solid " + c.border, position:"sticky", top:0, background:c.card }}>
-              <span>SYMBOL</span><span style={{ textAlign:"right" }}>LTP</span><span style={{ textAlign:"right" }}>% CHG</span><span style={{ textAlign:"right" }}>VOL x</span><span style={{ textAlign:"right" }}>RSI</span><span>FILTERS</span>
+              <span>SYMBOL</span><span style={{ textAlign:"right" }}>LTP</span><span style={{ textAlign:"right" }}>% CHG</span><span style={{ textAlign:"right" }}>VOL x</span><span style={{ textAlign:"right" }}>RSI</span><span>CANDLE</span><span>FILTERS</span>
             </div>
             {rows.map(function(r){
               var up = typeof r.chgPct == "number" && r.chgPct >= 0;
@@ -121,6 +124,7 @@ export default function ScannerScreen(props){
                   <span style={{ textAlign:"right", fontWeight:800, color:typeof r.chgPct == "number" ? (up ? c.up : c.down) : c.text3 }}>{typeof r.chgPct == "number" ? (up ? "+" : "") + r.chgPct.toFixed(2) + "%" : "--"}</span>
                   <span style={{ textAlign:"right", color:r.volRatio >= 1.5 ? c.warn : c.text2 }}>{fmt(r.volRatio, 1)}</span>
                   <span style={{ textAlign:"right", color:c.text2 }}>{fmt(r.rsi14, 0)}</span>
+                  <MiniCandles mini={r.mini} tag={r.candleTag}/>
                   <span style={{ display:"flex", gap:4, flexWrap:"wrap", minWidth:0 }}>{tags(r)}</span>
                 </div>
               );
@@ -139,7 +143,10 @@ export default function ScannerScreen(props){
                     <span style={{ fontSize:12, fontWeight:700 }}>{fmt(r.ltp, 2)}</span>
                     <span style={{ fontSize:12, fontWeight:800, color:typeof r.chgPct == "number" ? (up ? c.up : c.down) : c.text3, minWidth:58, textAlign:"right" }}>{typeof r.chgPct == "number" ? (up ? "+" : "") + r.chgPct.toFixed(2) + "%" : "--"}</span>
                   </div>
-                  <div style={{ fontSize:10, color:c.text3, margin:"2px 0 4px" }}>Vol {fmt(r.volRatio, 1)}x &bull; RSI {fmt(r.rsi14, 0)}</div>
+                  <div style={{ display:"flex", alignItems:"center", gap:8, margin:"3px 0 5px", flexWrap:"wrap" }}>
+                    <MiniCandles mini={r.mini} tag={r.candleTag}/>
+                    <span style={{ fontSize:10, color:c.text3 }}>Vol {fmt(r.volRatio, 1)}x &bull; RSI {fmt(r.rsi14, 0)}</span>
+                  </div>
                   <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>{tags(r)}</div>
                 </div>
               );
@@ -154,7 +161,7 @@ export default function ScannerScreen(props){
           </div>
         ) : null}
 
-        <div style={{ fontSize:10, color:c.text3, textAlign:"center", marginTop:14 }}>Tap any stock for the 360&deg; view. Filter results only. The decision is yours.</div>
+        <div style={{ fontSize:10, color:c.text3, textAlign:"center", marginTop:14 }}>Tap any stock for Range Intelligence. Candle tag = pattern on the latest daily candle (today&#39;s candle so far while the market is open). Filter results only. The decision is yours.</div>
       </div>
     </div>
   );

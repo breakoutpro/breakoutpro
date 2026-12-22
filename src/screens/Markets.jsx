@@ -14,7 +14,7 @@ import { useScannerData } from "./home/hooks/useScannerData";
 //  - Stocks: the NIFTY 50 constituents the scanner returns (/api/scanner-data, real daily candles),
 //    priced from the shared quote store (src/market/useQuotes.js); the scanner's last daily close is
 //    shown only when no quote has arrived, and is labelled as a close.
-//  - Search: the full NSE instrument list (src/market/instruments.js); a tap opens the 360 page.
+//  - Search: the full NSE instrument list (src/market/instruments.js); a tap opens Range Intelligence.
 //  - Indices: live quotes for the index keys the server supports.
 //  - Sectors, 52-week and volume: computed by /api/scanner-data from real daily candles.
 // Circuit limits and delivery % have no data source in this app, so those tabs were removed.
@@ -50,7 +50,7 @@ export default function MarketsScreen(props) {
 
   var srch = useStockSearch(search, 25);
 
-  // Every stock tap opens the 360 stock page (real data).
+  // Every stock tap opens Range Intelligence (real data).
   function openStock(st){ if(st && props.onStock) props.onStock({ sym:st.sym, name:st.name || null }); }
 
   useEffect(function(){ if(props.openIndex && props.onIndexOpened) props.onIndexOpened(); },[]);

@@ -4,7 +4,7 @@ import { setupRows, signedNum } from "./homeCleanModel";
 
 // BreakoutPro - home/HomeSetupsTable.jsx
 // Column 1 of the clean Home: "Today's Breakout Setups" as one clean table
-// (Symbol, Setup tag, LTP, % Chg, Vol). Tap a row = 360 view of the stock.
+// (Symbol, Setup tag, LTP, % Chg, Vol). Tap a row = Range Intelligence of the stock.
 // DATA: scan.rows from the shared /api/scanner-data store (daily candles:
 // close above / below the 15-session range, or volume 1.5x+ the average).
 // No data -> honest unavailable line.

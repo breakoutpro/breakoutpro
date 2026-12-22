@@ -6,7 +6,7 @@ import { num } from "./HomeUi";
 // BreakoutPro - home/HomeNiftyHeatmap.jsx
 // Nifty 50 Stock Heatmap: one colour tile per NIFTY 50 stock, bright green
 // to deep red by latest-session % change. Tap / click a tile to open that
-// stock's 360 view (props.onStock(sym)).
+// stock's Range Intelligence view (props.onStock(sym)).
 // DATA: the ONE shared live scanner store (/api/scanner-data movers = every
 // NIFTY 50 stock that returned real daily candles). Tiles keep the server's
 // constituent order. A stock Yahoo did not answer is simply not shown, and
@@ -35,7 +35,7 @@ export default function HomeNiftyHeatmap(props){
           var h = heatColor(r.chgPct, c.scheme);
           var tip = r.sym + "  " + (r.ltp != null ? num(r.ltp, 2) : "--") + "  " + pctLabel(r.chgPct);
           return (
-            <button key={r.sym} title={tip} aria-label={"Open 360 view of " + tip} onClick={function(){ onStock(r.sym); }}
+            <button key={r.sym} title={tip} aria-label={"Open Range Intelligence of " + tip} onClick={function(){ onStock(r.sym); }}
               style={{height:tileH,minWidth:0,background:h.bg,color:h.fg,border:"1px solid " + h.border,borderRadius:5,padding:"2px 3px",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:1,fontFamily:"inherit",overflow:"hidden"}}>
               <span style={{fontSize:tileH < 44 ? 9 : 10.5,fontWeight:800,maxWidth:"100%",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",letterSpacing:-0.2}}>{r.sym}</span>
               <span style={{fontSize:tileH < 44 ? 9 : 10.5,fontWeight:700,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{pctLabel(r.chgPct)}</span>
@@ -55,7 +55,7 @@ export default function HomeNiftyHeatmap(props){
     </div>
   );
   var foot = list.length
-    ? (list.length + " of " + (scan.universe || 50) + " stocks with live daily data" + (asOf ? " - as of " + asOf : "") + (scan.failed ? " - last refresh failed, showing the previous snapshot" : "") + ". Tap a tile for the 360 view.")
+    ? (list.length + " of " + (scan.universe || 50) + " stocks with live daily data" + (asOf ? " - as of " + asOf : "") + (scan.failed ? " - last refresh failed, showing the previous snapshot" : "") + ". Tap a tile for Range Intelligence.")
     : null;
 
   return <HeatCard title="Nifty 50 Heatmap" right={right} foot={foot}>{body}</HeatCard>;

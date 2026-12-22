@@ -16,7 +16,7 @@ import QuickToggles from "./chart/QuickToggles";
 import CompactChartBar, { IndicatorSheet } from "./chart/CompactChartBar";
 
 // BreakoutPro - components/ProChart.jsx
-// The one Pro chart of the app (Chart tab, Stock 360, Scalper), TradingView style, built on
+// The one Pro chart of the app (Chart tab, Range Intelligence, Scalper), TradingView style, built on
 // TradingView's free Lightweight Charts library (Apache 2.0).
 //   Timeframes 1m 2m 3m 4m 5m 10m 15m 30m 1h 75m 125m 1D 1W; chart types candles, Heikin Ashi,
 //   OHLC bars, line, area; full screen.

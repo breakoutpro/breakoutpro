@@ -99,7 +99,7 @@ export default function SmartWatchlist(props){
           return <div key={s} style={{ display:"flex", alignItems:"center", gap:8, padding:"10px 0", borderBottom:"1px solid " + c.border }}>
             <div onClick={function(){ if(props.onStock) props.onStock(s); }} style={{ flex:1, cursor:"pointer" }}>
               <div style={{ fontSize:14, fontWeight:900 }}>{s}</div>
-              <div style={{ fontSize:11, color:on ? c.up : c.text3 }}>{on ? "Monitored by the bot \u2022 tap for 360 view" : "Paused: free plan watches " + FREE_LIMIT}</div>
+              <div style={{ fontSize:11, color:on ? c.up : c.text3 }}>{on ? "Monitored by the bot \u2022 tap for Range Intelligence" : "Paused: free plan watches " + FREE_LIMIT}</div>
               {on ? <div style={{ display:"flex", gap:4, marginTop:6 }}>
                 {BOT_TFS.map(function(tf){
                   var sel = tfOf(s, tfMap) == tf;

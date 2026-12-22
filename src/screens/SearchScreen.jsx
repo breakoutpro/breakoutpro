@@ -4,7 +4,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { useStockSearch, findInstrument } from "../market/instruments";
 // BreakoutPro - SearchScreen.jsx
 // Search every NSE-listed stock (2,000+, from Dhan's instrument list) and the main indices.
-// Tapping a result opens the 360 stock page. Recent searches are saved on the phone.
+// Tapping a result opens Range Intelligence for the stock. Recent searches are saved on the phone.
 // No prices are shown here, so nothing on this screen can be stale or made up.
 // Rules: no backtick, no triple-equals, ASCII only.
 

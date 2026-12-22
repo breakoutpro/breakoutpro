@@ -141,7 +141,7 @@ export default async function handler(req, res){
     }
   }
 
-  // 360 Stock Intelligence: market cap, cap badge, first trade date, ATH/ATL, 52W, support /
+  // Range Intelligence stock profile: market cap, cap badge, first trade date, ATH/ATL, 52W, support /
   // rejection zones for ONE NSE stock (api/_lib/stockProfile.js). Missing fields come back null.
   // 30-Second Fundamental Health (Dec 21): ROE, debt / equity, promoter and FII holding change.
   if(action == "fundamentals"){

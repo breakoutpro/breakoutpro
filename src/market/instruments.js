@@ -1,5 +1,5 @@
 // BreakoutPro - src/market/instruments.js
-// Full NSE stock search for every screen (Search, desktop header, Stock 360 picker, Smart Watchlist).
+// Full NSE stock search for every screen (Search, desktop header, Range Intelligence picker, Smart Watchlist).
 // The list comes from /api/market?action=instruments (Dhan's NSE equity master, 2,000+ stocks)
 // and is kept on the phone for 24 hours, so search is instant after the first load.
 // Result shape: { sym, name, fno, id, series, index }

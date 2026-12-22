@@ -7,7 +7,7 @@ import SectorRotation from "./SectorRotation";
 // BreakoutPro - screens/sector/SectorView.jsx
 // Opens when a sector pill (BANK, IT, AUTO ...) is tapped on Home.
 // "Stocks": the sector's main constituent stocks with LTP, % change and breakout status
-// (15-session high / low rule, same as the scanner). Tap a stock = Stock 360.
+// (15-session high / low rule, same as the scanner). Tap a stock = Range Intelligence.
 // "Rotation": which sectors lead or lag NIFTY (SectorRotation).
 // Data: /api/scanner-data?sector=KEY (daily candles, cached 60 s). A stock with no data is left
 // out and the header says how many of the list answered. Never a made-up number.

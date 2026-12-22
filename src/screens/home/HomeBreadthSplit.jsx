@@ -8,7 +8,7 @@ import { TNUM, num } from "./HomeUi";
 // are listed in one line underneath.
 // Data: the SAME movers list the breadth bar counts (shared live scanner
 // store), so the counts and the lists always agree.
-// props: movers, onStock(sym) (opens the 360 view), compact (phone)
+// props: movers, onStock(sym) (opens Range Intelligence), compact (phone)
 // Rules: no backtick, no triple-equals, ASCII only.
 
 export function splitBreadth(movers){
@@ -51,7 +51,7 @@ export default function HomeBreadthSplit(props){
         <Col title="DECLINING" list={s.dec} col={c.down} tint="rgba(239,68,68,0.05)" compact={props.compact} onStock={props.onStock}/>
       </div>
       {s.unch.length ? <div style={{fontSize:10,color:c.text2,marginTop:4}}>Unchanged: {s.unch.map(function(m){ return m.sym; }).join(", ")}</div> : null}
-      <div style={{fontSize:9,color:c.text3,marginTop:3}}>Tap a stock for its 360&deg; view. Latest session vs previous close, daily candles.</div>
+      <div style={{fontSize:9,color:c.text3,marginTop:3}}>Tap a stock for Range Intelligence. Latest session vs previous close, daily candles.</div>
     </div>
   );
 }

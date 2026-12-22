@@ -13,7 +13,7 @@ import { HubCard, LiveBadge, num, NUMF, flatYellow } from "./HomeUi";
 // moving". Top 5 actionable alerts from the daily NIFTY 50 scan as dense
 // terminal rows (symbol, LTP, % change, filter tags such as Resistance
 // Breakout, Below Support Level, 3.2x Volume Surge, Narrow CPR) and a
-// 1-tap "360" button. Filter results only (data, not a call), no full price table.
+// 1-tap open button (Range Intelligence, or props.onChart when given). Filter results only (data, not a call), no full price table.
 // DATA: scan.rows + scan.levels from the shared /api/scanner-data store
 // (see homeHubModel.radarRows). Nothing found -> an honest empty line.
 // Dec 18: with props.fill the list is topped up to max with the biggest
@@ -42,8 +42,8 @@ function HomeBreakoutRadar(props){
   var go = props.setTab || function(){};
   var fill = !!props.fill, max = props.max || 5;
   var rows = useMemo(function(){ return fill ? homeMovers(scan, max) : radarRows(scan, max); }, [scan.rows, scan.movers, scan.levels, scan.state, fill, max]);
-  // Every width: symbol, LTP, CHG% and the 360 button on the first line,
-  // the filter tags on their own line under them. The 360 button has its own
+  // Every width: symbol, LTP, CHG% and the open button on the first line,
+  // the filter tags on their own line under them. The open button has its own
   // auto-width column, so it never sits on the tag text, and a long symbol
   // (SHRIRAMFIN) wraps to two lines instead of being cut (Dec 18 fix).
   var compact = !!props.compact;
@@ -82,8 +82,8 @@ function HomeBreakoutRadar(props){
             <span style={{fontSize:12,fontWeight:800,color:c.text1,whiteSpace:"normal",overflowWrap:"anywhere",wordBreak:"break-word",lineHeight:1.25,minWidth:0,...NUMF}}>{r.sym}</span>
             <span style={{...NUM,color:c.text1,textAlign:"right",whiteSpace:"nowrap"}}>{num(r.ltp, 2)}</span>
             <span style={{...NUM,color:col,textAlign:"right",whiteSpace:"nowrap"}}>{p ? p + "%" : "--"}</span>
-            <button type="button" onClick={function(e){ e.stopPropagation(); onStock(r.sym); }} title={props.openLabel || tx.analyze}
-              style={{justifySelf:"end",marginLeft:4,background:"none",border:"1px solid "+c.blue,borderRadius:3,color:c.blue,fontSize:11,fontWeight:800,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{props.openLabel || "360\u00b0"}</button>
+            <button type="button" onClick={function(e){ e.stopPropagation(); (props.onChart || onStock)(r.sym); }} title={props.openLabel || tx.analyze}
+              style={{justifySelf:"end",marginLeft:4,background:"none",border:"1px solid "+c.blue,borderRadius:3,color:c.blue,fontSize:11,fontWeight:800,padding:"2px 6px",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{props.openLabel || "Range"}</button>
             {tags}
           </div>
         );

@@ -11,7 +11,7 @@ function read(rel){ return fs.readFileSync(new URL("../" + rel, import.meta.url)
 test("signed out, only Home is open; every Pro tab needs a login", function(){
   assert.deepEqual(Object.keys(PUBLIC_TABS), ["home"]);
   assert.equal(needsLogin("home", null), false);
-  ["scalper", "scan", "optionsintelpro", "more", "guardian", "stock360", "settings", "alerts"].forEach(function(t){
+  ["scalper", "scan", "optionsintelpro", "more", "guardian", "rangeintel", "settings", "alerts"].forEach(function(t){
     assert.equal(needsLogin(t, null), true, t);
     assert.equal(needsLogin(t, { id:"u1" }), false, t + " signed in");
   });

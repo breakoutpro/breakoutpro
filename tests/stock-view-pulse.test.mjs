@@ -29,7 +29,7 @@ test("chart has one-tap CPR, PDH/PDL, VWAP, EMA 20, EMA 50 chips", async functio
   var pc = read("src/components/ProChart.jsx");
   assert.ok(pc.indexOf("props.quick && !compact ? <QuickToggles") > 0);
   assert.ok(pc.indexOf('l.group == "pdhl" && !r.ind.pdhl') > 0);
-  assert.ok(read("src/screens/StockIntel360.jsx").indexOf("quick={true}") > 0);
+  assert.ok(read("src/screens/StockRange.jsx").indexOf("quick={true}") > 0);
   assert.ok(read("src/screens/ScalperMode.jsx").indexOf("quick={true}") > 0);
 });
 

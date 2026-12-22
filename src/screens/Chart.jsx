@@ -11,7 +11,7 @@ import GannPanel from "./GannPanel";
 // BreakoutPro - Chart.jsx (Chart tab)
 // Full-screen TradingView-style chart: any NSE stock or index, drawing tools, indicators,
 // timeframes 1m to 1W, chart types, full screen. The chart itself is components/ProChart.jsx,
-// the same chart Stock 360 and Scalper use, so there is one chart in the app, not two.
+// the same chart Range Intelligence and Scalper use, so there is one chart in the app, not two.
 // The Gann 1x1 tool (GannPanel) works on the same candles; its line is drawn on the chart in blue
 // (a tool line, not a market direction). Gann works on 5m, 15m, 1h and 1D.
 // Candles: /api/market?action=procandles (Dhan, then Angel One, then the backup feed).

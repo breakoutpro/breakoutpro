@@ -63,7 +63,7 @@ function useDataHubCategories(){
     {id:"market",title:"Market Overview",icon:"&#127968;",items:idx.map(function(r){ return pctItem(r.label, r.ltp, r.pct); })},
     {id:"sentiment",title:"Market Sentiment",icon:"&#128522;",items:[
       mood ? {label:"Market Mood", value:mood.label, sub:"Score "+mood.score, up:null} : na("Market Mood"),
-      br ? {label:"Advance/Decline", value:br.adv+" / "+br.dec, sub:"NIFTY 50 stocks", up:br.adv>=br.dec} : na("Advance/Decline"),
+      br ? {label:"Advance/Decline", value:br.adv+" / "+br.dec, sub:"Large caps", up:br.adv>=br.dec} : na("Advance/Decline"),
     ]},
     {id:"fiidii",title:"FII / DII Data",icon:"&#127974;",items:[
       flow("FII Cash", fii),

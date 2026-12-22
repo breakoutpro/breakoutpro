@@ -17,7 +17,7 @@ import { accentParts } from "./homeLandingLang";
 
 // Feature names and descriptions stay English in every language.
 export var LANDING_FEATURES = [
-  { id:"scanners", title:"Smart Scanners", text:"Breakout, RSI, volume and gap scans on NIFTY 50" },
+  { id:"scanners", title:"Smart Scanners", text:"Breakout, RSI, volume and gap scans" },
   { id:"options", title:"Options Intelligence", text:"Max pain, PCR, OI walls and IV in one view" },
   { id:"ai", title:"AI Features", text:"AI briefing, AI Mentor and AI Market Guardian" },
   { id:"alerts", title:"Smart Alerts", text:"Price and candle alerts with voice in 3 languages" },

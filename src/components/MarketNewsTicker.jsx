@@ -21,6 +21,9 @@ import MarketNewsReader, { newsAgo, shortSource } from "./MarketNewsReader";
 // Dec 19 (his ask): the big red BREAKING block is gone. A small red
 // BREAKING tag sits on the source line, and the headline itself gets the
 // whole width in a bigger, bolder font (14 px phone, 15 px laptop).
+// Dec 22 (his ask): the countdown timer moves up next to the news time
+// (source . age line), and the headline gets the full width with the whole
+// text shown - no 2-line cut.
 // Rules: no backtick, no triple-equals, ASCII only.
 
 export var ROTATE_MS = 10000;
@@ -96,34 +99,34 @@ export default function MarketNewsTicker(props){
                   <span style={{width:5,height:5,borderRadius:"50%",background:"#FFFFFF",animation:"bp-pulse 1.2s infinite"}}></span>BREAKING
                 </span>
                 <span style={{fontSize:10,fontWeight:700,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0}}>{shortSource(cur.source)}{cur.pubDate ? " \u00b7 " + newsAgo(cur.pubDate, now) : ""}</span>
+                {count > 1 ? <CountdownRing left={left} paused={paused} c={c}/> : null}
               </span>
-              <span style={{fontSize:props.compact ? 14 : 15,fontWeight:700,lineHeight:1.3,overflow:"hidden",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflowWrap:"anywhere"}}>{cur.title}</span>
+              <span data-testid="news-full-title" style={{fontSize:props.compact ? 14 : 15,fontWeight:700,lineHeight:1.3,overflowWrap:"anywhere",whiteSpace:"normal"}}>{cur.title}</span>
             </span>
           </button>
         ) : (
           <span style={{padding:"10px 12px",fontSize:12,color:c.text2,whiteSpace:"nowrap"}}><span style={{color:c.down,fontWeight:900,fontSize:9,letterSpacing:0.6,marginRight:6}}>BREAKING</span>{news.state == "loading" ? "Loading market headlines..." : "Market news unavailable right now."}</span>
         )}
       </div>
-      {count > 1 ? <CountdownRing left={left} paused={paused} c={c}/> : null}
       <MarketNewsReader open={reader.open} startIndex={reader.index} onClose={closeReader}/>
     </div>
   );
 }
 
-// Small ring on the right of the bar: seconds until the next headline.
+// Small ring next to the news time: seconds until the next headline.
 function CountdownRing(p){
   var c = p.c;
-  var R = 11, L = 2 * Math.PI * R;
+  var R = 8, L = 2 * Math.PI * R;
   var part = ringPart(p.left);
   return (
-    <div data-testid="news-countdown" aria-label={"Next headline in " + p.left + " seconds"} title={p.paused ? "Paused" : "Next headline in " + p.left + "s"}
-      style={{display:"flex",alignItems:"center",justifyContent:"center",padding:"0 8px",flexShrink:0,borderLeft:"1px solid "+c.border}}>
-      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-        <circle cx="14" cy="14" r={R} fill="none" stroke={c.border} strokeWidth="2.5"/>
-        <circle cx="14" cy="14" r={R} fill="none" stroke={c.down} strokeWidth="2.5" strokeLinecap="round"
-          strokeDasharray={L} strokeDashoffset={L * (1 - part)} transform="rotate(-90 14 14)" style={{transition:"stroke-dashoffset 1s linear"}}/>
-        <text x="14" y="17.5" textAnchor="middle" fontSize="9.5" fontWeight="800" fill={c.text1} style={{fontVariantNumeric:"tabular-nums"}}>{Math.max(1, p.left)}</text>
+    <span data-testid="news-countdown" aria-label={"Next headline in " + p.left + " seconds"} title={p.paused ? "Paused" : "Next headline in " + p.left + "s"}
+      style={{display:"inline-flex",alignItems:"center",flexShrink:0}}>
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r={R} fill="none" stroke={c.border} strokeWidth="2"/>
+        <circle cx="10" cy="10" r={R} fill="none" stroke={c.down} strokeWidth="2" strokeLinecap="round"
+          strokeDasharray={L} strokeDashoffset={L * (1 - part)} transform="rotate(-90 10 10)" style={{transition:"stroke-dashoffset 1s linear"}}/>
+        <text x="10" y="13" textAnchor="middle" fontSize="8" fontWeight="800" fill={c.text1} style={{fontVariantNumeric:"tabular-nums"}}>{Math.max(1, p.left)}</text>
       </svg>
-    </div>
+    </span>
   );
 }

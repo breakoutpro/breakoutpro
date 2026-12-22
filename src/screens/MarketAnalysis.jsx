@@ -128,7 +128,7 @@ export default function MarketAnalysis() {
         <div style={{fontSize:18,fontWeight:900,color:T1}}>Market <span style={{color:G}}>Analysis</span></div>
         <div style={{fontSize:12,color:theme.c.warn,fontWeight:700,letterSpacing:1,marginBottom:8}}>EDUCATIONAL - NOT INVESTMENT ADVICE</div>
         <div style={{display:"flex",gap:8}}>
-          {[["indices","Indices (" + INDEX_KEYS.length + ")"],["stocks","NIFTY 50 Stocks" + (stockItems.length ? " (" + stockItems.length + ")" : "")]].map(function(t){
+          {[["indices","Indices (" + INDEX_KEYS.length + ")"],["stocks","Stocks" + (stockItems.length ? " (" + stockItems.length + ")" : "")]].map(function(t){
             var act = activeTab == t[0];
             return <button key={t[0]} onClick={function(){ setActiveTab(t[0]); }} style={{background:act?theme.c.accent:theme.c.card2,border:"1px solid "+(act?theme.c.accent:BD),borderRadius:20,padding:"6px 14px",color:act?"#fff":T2,fontSize:12,fontWeight:act?700:500,cursor:"pointer",fontFamily:"inherit"}}>{t[1]}</button>;
           })}

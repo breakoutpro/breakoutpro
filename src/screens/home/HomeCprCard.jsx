@@ -36,7 +36,7 @@ export default function HomeCprCard(props){
   else if(wl.mode=="none") body = <div style={{fontSize:11,color:c.text2}}>Data unavailable right now.</div>;
   else body = (
     <div>
-      {wl.mode=="fallback" ? <div style={{fontSize:10,color:c.text2,marginBottom:4,lineHeight:1.4}}>Nothing is under {CPR_NARROW_PCT.toFixed(2)}% today. Showing the 4 narrowest NIFTY 50 stocks.</div> : null}
+      {wl.mode=="fallback" ? <div style={{fontSize:10,color:c.text2,marginBottom:4,lineHeight:1.4}}>Nothing is under {CPR_NARROW_PCT.toFixed(2)}% today. Showing the 4 narrowest stocks.</div> : null}
       {table ? (
         <div style={{display:"grid",gridTemplateColumns:cols,gap:6,fontSize:9,fontWeight:800,color:c.text3,paddingBottom:3}}>
           <span>SYMBOL</span><span style={{textAlign:"right"}}>PIVOT</span><span style={{textAlign:"right"}}>R1</span><span style={{textAlign:"right"}}>S1</span><span style={{textAlign:"right"}}>WIDTH</span>

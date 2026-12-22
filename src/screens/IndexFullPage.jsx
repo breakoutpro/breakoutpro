@@ -136,7 +136,7 @@ export default function IndexFullPage(props){
         ) : <NA loading={oc.state == "loading"}/>}
 
         {/* MARKET BREADTH - NIFTY 50 constituents only */}
-        <H>MARKET BREADTH{breadth ? " (NIFTY 50 STOCKS)" : ""}</H>
+        <H>MARKET BREADTH{breadth ? " (LARGE CAPS)" : ""}</H>
         {breadth ? (
           <Box>
             <div style={{display:"flex",gap:8}}>

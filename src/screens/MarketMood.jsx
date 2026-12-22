@@ -281,7 +281,7 @@ export default function MarketMood(props){
                   <div><div style={{fontSize:10,color:MT.T3}}>Declines</div><div style={{fontSize:13,fontWeight:800,color:MT.SENT_RED}}>{breadth.dec}</div></div>
                   <div><div style={{fontSize:10,color:MT.T3}}>Unchanged</div><div style={{fontSize:13,fontWeight:800,color:MT.T1}}>{breadth.unch}</div></div>
                 </div>
-                <div style={{fontSize:9,color:MT.T3,marginTop:4}}>NIFTY 50 stocks scanned: {breadth.total}{scan.generatedAt ? " \u2022 " : ""}{scan.generatedAt ? formatIstTime(scan.generatedAt) : ""}</div>
+                <div style={{fontSize:9,color:MT.T3,marginTop:4}}>Stocks scanned: {breadth.total}{scan.generatedAt ? " \u2022 " : ""}{scan.generatedAt ? formatIstTime(scan.generatedAt) : ""}</div>
               </div>
             ) : <UnavailableCard title="Market Breadth" hideTitle={true} note="Data unavailable"/>}
           </div>

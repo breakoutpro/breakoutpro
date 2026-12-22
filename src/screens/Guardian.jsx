@@ -108,7 +108,7 @@ function GuardianView(props){
 
       <div style={{ position:"relative", marginBottom:10 }}>
         <input value={q} onChange={function(e){ setQ(e.target.value); }} onKeyDown={function(e){ if(e.key == "Enter" && typed) open(hits.length ? hits[0].sym : typed); }}
-          placeholder="Instant 360&deg; search: type a NIFTY 50 symbol, e.g. RELIANCE" aria-label="Search a stock for the 360 view"
+          placeholder="Instant 360&deg; search: type a stock symbol, e.g. RELIANCE" aria-label="Search a stock for the 360 view"
           style={{ width:"100%", boxSizing:"border-box", background:c.card, border:"1px solid " + c.blue, borderRadius:8, padding:"10px 12px", fontSize:13, color:c.text1, fontFamily:"inherit", outline:"none" }}/>
         {typed ? (
           <div style={{ background:c.card, border:"1px solid " + c.border, borderRadius:8, marginTop:4, overflow:"hidden" }}>
@@ -133,7 +133,7 @@ function GuardianView(props){
         <ZoneCard name="BANK NIFTY" zone={bz} loading={loading}/>
 
         <Card title="Volatility alerts" right={vix ? "VIX live" : "VIX unavailable"}>
-          {!alerts.length ? <div style={{ fontSize:12, color:c.text2 }}>{loading ? "Checking..." : (vix || scan.movers.length ? "No big moves or volume spikes in the scanned NIFTY 50 stocks." : "Data unavailable right now.")}</div> : null}
+          {!alerts.length ? <div style={{ fontSize:12, color:c.text2 }}>{loading ? "Checking..." : (vix || scan.movers.length ? "No big moves or volume spikes in the scanned stocks." : "Data unavailable right now.")}</div> : null}
           {alerts.map(function(a, i){
             return (
               <div key={i} onClick={a.sym ? function(){ open(a.sym); } : undefined} style={{ display:"flex", gap:8, alignItems:"flex-start", padding:"4px 0", borderTop:i ? "1px solid " + c.border : "none", cursor:a.sym ? "pointer" : "default" }}>
@@ -144,7 +144,7 @@ function GuardianView(props){
           })}
         </Card>
 
-        <Card title="Market breadth" right={br ? br.total + " NIFTY 50 stocks" : null}>
+        <Card title="Market breadth" right={br ? br.total + " stocks" : null}>
           {!br ? <div style={{ fontSize:12, color:c.text2 }}>{loading ? "Loading breadth..." : "Data unavailable right now."}</div> : (
             <div>
               <div style={{ fontSize:13, fontWeight:900, color:toneCol(c, br.tone), marginBottom:4 }}>{br.verdict}</div>

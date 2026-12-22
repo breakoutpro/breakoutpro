@@ -34,7 +34,7 @@ export default function HomeGainLose(props){
 
   var body;
   if(!have) body = <div style={{fontSize:11,color:c.text2,padding:"6px 0"}}>{scan.state == "loading" ? "Loading movers..." : "Data unavailable right now."}</div>;
-  else if(!list.length) body = <div style={{fontSize:11,color:c.text2,padding:"6px 0"}}>{side == "gain" ? "No NIFTY 50 stock is up today." : "No NIFTY 50 stock is down today."}</div>;
+  else if(!list.length) body = <div style={{fontSize:11,color:c.text2,padding:"6px 0"}}>{side == "gain" ? "No stock is up today." : "No stock is down today."}</div>;
   else body = (
     <div>
       <div style={{display:"grid",gridTemplateColumns:COLS,gap:6,fontSize:9,fontWeight:800,color:c.text3,paddingBottom:3}}>

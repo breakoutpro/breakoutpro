@@ -185,9 +185,11 @@ test("Dec 18 round 5: minimal status dot, green open / red closed, with a toolti
   assert.ok(read("src/App.jsx").indexOf("<BrandLogo size={30} fontSize={17} onClick={function(){props.setTab(\"home\");}}/>\n      <MarketStatusDot/>") > 0, "laptop: dot right after the logo");
 });
 
-test("Dec 18 round 5: breaking news wraps to 2 lines with a 10s countdown ring", function(){
+test("Dec 18 round 5 + Dec 22: breaking news shows the full headline with a 10s countdown ring next to the time", function(){
   var s = read("src/components/MarketNewsTicker.jsx");
-  assert.ok(s.indexOf("WebkitLineClamp:2") > 0, "2-line headline");
+  assert.ok(s.indexOf("WebkitLineClamp") < 0, "full headline, no 2-line cut (Dec 22)");
+  var ring = s.indexOf("<CountdownRing"), age = s.indexOf("newsAgo(cur.pubDate, now)"), title = s.indexOf('data-testid="news-full-title"');
+  assert.ok(age > 0 && ring > age && title > ring, "ring sits next to the news time, above the headline (Dec 22)");
   assert.ok(s.indexOf("<CountdownRing") > 0 && s.indexOf("strokeDashoffset") > 0, "countdown ring");
   assert.ok(s.indexOf("height:32,") < 0, "bar is no longer fixed to one line");
 });

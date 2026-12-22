@@ -27,13 +27,25 @@ export function underlyingOf(key){
   return m ? m[1] : s;
 }
 
+// Dec 22: Support is the highest Put OI strike at or below the price, Resistance the highest
+// Call OI strike at or above it (s.putSupport / s.callResistance from the backend). An older
+// saved summary without them uses the whole-chain wall only when it is on the right side of
+// s.spot; otherwise the cell says Data unavailable rather than a strike on the wrong side.
+function sideOf(own, wall, spot, below){
+  if(own && isNum(own.strike)) return own;
+  if(!wall || !isNum(wall.strike) || !isNum(spot)) return null;
+  return (below ? wall.strike <= spot : wall.strike >= spot) ? wall : null;
+}
+
 export function optionsPulseCells(s){
   s = s || {};
+  var sup = sideOf(s.putSupport, s.putWall, s.spot, true);
+  var res = sideOf(s.callResistance, s.callWall, s.spot, false);
   return [
     { id:"maxpain", label:"MAX PAIN", value:n0(s.maxPain), sub:"Expiry strike" },
     { id:"pcr", label:"PCR", value:isNum(s.pcr) ? s.pcr.toFixed(2) : null, sub:"Put / Call OI" },
-    { id:"support", label:"SUPPORT", value:s.putWall ? n0(s.putWall.strike) : null, sub:s.putWall ? "Highest Put " + oi(s.putWall.oi) : "Highest Put OI", tone:"up" },
-    { id:"resistance", label:"RESISTANCE", value:s.callWall ? n0(s.callWall.strike) : null, sub:s.callWall ? "Highest Call " + oi(s.callWall.oi) : "Highest Call OI", tone:"down" }
+    { id:"support", label:"SUPPORT", value:sup ? n0(sup.strike) : null, sub:sup ? "Highest Put " + oi(sup.oi) + " below price" : "Highest Put OI below price", tone:"up" },
+    { id:"resistance", label:"RESISTANCE", value:res ? n0(res.strike) : null, sub:res ? "Highest Call " + oi(res.oi) + " above price" : "Highest Call OI above price", tone:"down" }
   ];
 }
 

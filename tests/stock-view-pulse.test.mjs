@@ -42,10 +42,10 @@ test("prior-day lines carry chip groups", function(){
 });
 
 test("options pulse cells from a chain summary", function(){
-  var cells = optionsPulseCells({ maxPain:1400, pcr:0.876, putWall:{ strike:1380, oi:2500000 }, callWall:{ strike:1450, oi:31000000 } });
+  var cells = optionsPulseCells({ spot:1400, maxPain:1400, pcr:0.876, putWall:{ strike:1380, oi:2500000 }, callWall:{ strike:1450, oi:31000000 } });
   assert.deepEqual(cells.map(function(x){ return x.value; }), ["1,400", "0.88", "1,380", "1,450"]);
-  assert.equal(cells[2].sub, "Highest Put 25.0 L OI");
-  assert.equal(cells[3].sub, "Highest Call 3.10 Cr OI");
+  assert.equal(cells[2].sub, "Highest Put 25.0 L OI below price");
+  assert.equal(cells[3].sub, "Highest Call 3.10 Cr OI above price");
   optionsPulseCells(null).forEach(function(x){ assert.equal(x.value, null); });
   assert.equal(underlyingOf("NIFTY-25600-CE"), "NIFTY");
   assert.equal(underlyingOf("RELIANCE"), "RELIANCE");
@@ -89,4 +89,21 @@ test("new files keep the house rules", function(){
     assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ASCII");
     assert.ok(s.length < 14000, f + " size");
   });
+});
+
+test("Dec 22: support never above the price, resistance never below it", function(){
+  // Live RELIANCE Dec 21: price 1235.5, whole-chain Put OI wall at 1400 (above the price).
+  var s = { spot:1235.5, putWall:{ strike:1400, oi:4021500 }, callWall:{ strike:1350, oi:15873000 },
+    putSupport:{ strike:1200, oi:3100000 }, callResistance:{ strike:1350, oi:15873000 } };
+  var cells = optionsPulseCells(s);
+  assert.equal(cells[2].value, "1,200");
+  assert.equal(cells[3].value, "1,350");
+  // An older saved summary without the side fields: a wall on the wrong side is not shown.
+  var old = optionsPulseCells({ spot:1235.5, putWall:{ strike:1400, oi:4021500 }, callWall:{ strike:1350, oi:15873000 } });
+  assert.equal(old[2].value, null);
+  assert.equal(old[3].value, "1,350");
+  var m = fs.readFileSync("api/market.js", "utf8");
+  assert.ok(m.indexOf('supportPutOi: sideWall(strikesFull, "pe", underlyingLtp)') > 0);
+  assert.ok(m.indexOf('if(side == "pe" ? s.strike > ltp : s.strike < ltp) return;') > 0);
+  assert.ok(fs.readFileSync("src/state/optionsModel.js", "utf8").indexOf("putSupport:") > 0);
 });

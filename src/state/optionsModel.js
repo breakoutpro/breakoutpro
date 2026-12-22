@@ -55,6 +55,9 @@ export function summarizeChain(oc){
     pcr: fin(oc.pcrOi) ? oc.pcrOi : null,
     callWall: oc.highestCallOi && fin(oc.highestCallOi.strike) ? oc.highestCallOi : null,
     putWall: oc.highestPutOi && fin(oc.highestPutOi.strike) ? oc.highestPutOi : null,
+    // Dec 22: highest Put OI at / below the price and highest Call OI at / above it.
+    putSupport: oc.supportPutOi && fin(oc.supportPutOi.strike) ? oc.supportPutOi : null,
+    callResistance: oc.resistanceCallOi && fin(oc.resistanceCallOi.strike) ? oc.resistanceCallOi : null,
     builders: oiBuilders(oc.strikes, 3),
     atmIv: atmIv(oc)
   };

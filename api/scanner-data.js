@@ -6,6 +6,7 @@ import { MOMENTUM_MID, MOMENTUM_SMALL, newsKeysFor, headlineNames } from "./_lib
 import { momentumRow, rankMomentum, newsFor, MIN_LISTED } from "./_lib/momentumScore.js";
 import { SECTOR_STOCKS } from "./_lib/sectorMembers.js";
 import { toOhlc, miniCandles, latestCandleTag } from "../src/utils/miniPattern.js";
+import { parseSymbols } from "../src/utils/scanSymbols.js";
 
 // Scans all 50 NIFTY 50 stocks (daily Yahoo candles, fetched in parallel).
 // The response is CDN-cached for 60 seconds so every screen and every
@@ -340,6 +341,28 @@ async function midcapResponse(){
   });
 }
 
+// ?symbols=AAA,BBB (Dec 23) - "My Custom Scan" on the Live Scanner: the same
+// "movers" rows (candle pattern, volume vs average, RSI 14, % change) and the
+// breakout / volume tags for any NSE stocks the user added (large, mid or
+// small cap). At most CUSTOM_MAX (src/utils/scanSymbols.js) symbols per call. A symbol Yahoo does not
+// answer is listed in "missing", never filled in.
+async function customResponse(list){
+  var data = await Promise.all(list.map(function(s){ return fetchCandles(s + ".NS"); }));
+  var movers = [], results = [], missing = [];
+  for(var i=0;i<list.length;i++){
+    var mv = mover(list[i], data[i]);
+    if(!mv){ missing.push(list[i]); continue; }
+    mv.custom = true;
+    movers.push(mv);
+    var c = classify(list[i], data[i]);
+    if(c) results.push(c);
+  }
+  return new Response(JSON.stringify({ ok:true, generatedAt:Date.now(), universe:list.length, scanned:movers.length, results:results, movers:movers, missing:missing }), {
+    status:200,
+    headers:{ "Content-Type":"application/json", "Access-Control-Allow-Origin":"*", "Cache-Control":"public, max-age=30, s-maxage=60, stale-while-revalidate=120" }
+  });
+}
+
 // Market headlines (Indian share-market only, no tip / call headlines) for the
 // news part of the momentum score. A feed that does not answer is skipped.
 async function momentumNews(){
@@ -410,6 +433,13 @@ export default async function handler(req){
     try{ uni = new URL(req.url).searchParams.get("universe"); }catch(e){}
     if(uni == "midcap") return await midcapResponse();
     if(uni == "momentum") return await momentumResponse();
+    var symRaw = null;
+    try{ symRaw = new URL(req.url).searchParams.get("symbols"); }catch(e){}
+    if(symRaw != null){
+      var syms = parseSymbols(symRaw);
+      if(!syms.length) return new Response(JSON.stringify({ ok:false, reason:"no_symbols", results:[], movers:[], missing:[] }), { status:200, headers:{ "Content-Type":"application/json", "Access-Control-Allow-Origin":"*" } });
+      return await customResponse(syms);
+    }
     var stockJobs = WATCHLIST.map(function(s){ return fetchCandles(s + ".NS"); });
     var indexJobs = INDICES.map(function(x){ return fetchCandles(x.yahoo); });
     var sectorJobs = SECTORS.map(function(x){ return fetchCandles(x.yahoo); });

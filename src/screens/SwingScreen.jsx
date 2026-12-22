@@ -45,7 +45,7 @@ export default function SwingScreen(props){
         Daily candles. Gainers only (CHG% above 0) that pass every filter: close above 20 EMA and 20 EMA above 50 EMA, RSI 14 in the 50-70 zone, and an up move of 1x ATR 14 or volume 1.5x the 15-session average. Sorted by CHG%, top {TOP_N}.
       </div>
       <div style={{fontSize:11.5,color:c.text3,marginBottom:10}}>
-        Large caps: {largeN} NIFTY 50 stocks. Mid caps: {midN ? midN + " stocks" : "Data unavailable"}.{sess ? " Session: " + sess + "." : ""}
+        Large caps: {largeN} stocks. Mid caps: {midN ? midN + " stocks" : "Data unavailable"}.{sess ? " Session: " + sess + "." : ""}
       </div>
       <SwingAlertRow isPrem={!!props.isPrem} go={go}/>
       {loading && !rows.length ? <div style={{fontSize:13,color:c.text2}}>Loading...</div> : null}

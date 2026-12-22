@@ -40,7 +40,7 @@ export default function ScannerDetailPro(props){
   var mktRvol=allVol.length ? allVol.reduce(function(a,m){ return a+m.volRatio; },0)/allVol.length : null;
   var vix=mm&&mm.data&&mm.data.indices&&mm.data.indices.VIX&&typeof mm.data.indices.VIX.ltp=="number" ? mm.data.indices.VIX.ltp : null;
   var bm=scan.benchmark&&typeof scan.benchmark.chgPct=="number" ? scan.benchmark.chgPct : null;
-  var noneText=!live ? "Data unavailable - no live source is connected for this scanner yet." : (scan.state=="loading" ? "Loading..." : (scan.state=="ok" ? "No NIFTY 50 stock matches right now." : "Data unavailable"));
+  var noneText=!live ? "Data unavailable - no live source is connected for this scanner yet." : (scan.state=="loading" ? "Loading..." : (scan.state=="ok" ? "No stock matches right now." : "Data unavailable"));
   var [copilot,setCopilot]=useState(false);
 
   function speak(txt){
@@ -77,7 +77,7 @@ export default function ScannerDetailPro(props){
 
         {/* 2. LIVE DETECTION LIST - rich cards */}
         <Sec t={"LIVE DETECTION"+(results?" ("+results.length+")":"")}>
-          <div style={{fontSize:12,color:T3,marginBottom:8,marginTop:-4}}>NIFTY 50 stocks, daily candles. Tap a stock for full detail. Not a buy or sell list.</div>
+          <div style={{fontSize:12,color:T3,marginBottom:8,marginTop:-4}}>Daily candles. Tap a stock for full detail. Not a buy or sell list.</div>
           {results&&results.length?results.map(function(s){
             var up=s.chgPct!=null?s.chgPct>=0:null;
             return (

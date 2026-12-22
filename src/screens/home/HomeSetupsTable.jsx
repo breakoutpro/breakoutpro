@@ -23,7 +23,7 @@ export default function HomeSetupsTable(props){
   var right = <button type="button" onClick={function(){ go("scan"); }} style={{background:"none",border:"none",color:c.blue,fontSize:11,fontWeight:800,cursor:"pointer",padding:0,fontFamily:"inherit"}}>Scanner &#8250;</button>;
 
   var body;
-  if(scan.state == "loading" && !list.length) body = <div style={{fontSize:11,color:c.text2,padding:"6px 0"}}>Scanning NIFTY 50...</div>;
+  if(scan.state == "loading" && !list.length) body = <div style={{fontSize:11,color:c.text2,padding:"6px 0"}}>Scanning...</div>;
   else if(scan.state != "ok" && !list.length) body = <div style={{fontSize:11,color:c.text2,padding:"6px 0"}}>Data unavailable right now.</div>;
   else if(!list.length) body = <div style={{fontSize:11,color:c.text2,padding:"6px 0"}}>No breakout setups in today's scan.</div>;
   else body = (
@@ -52,7 +52,7 @@ export default function HomeSetupsTable(props){
   return (
     <Section title="Today's Breakout Setups" right={right} radius={6} mb={0}>
       {body}
-      <div style={{fontSize:9,color:c.text3,marginTop:4}}>Daily scan of NIFTY 50. Vol = today vs 15-session average.</div>
+      <div style={{fontSize:9,color:c.text3,marginTop:4}}>Daily scan. Vol = today vs 15-session average.</div>
     </Section>
   );
 }

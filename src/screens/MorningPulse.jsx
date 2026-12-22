@@ -208,7 +208,7 @@ export default function MorningPulse(props){
                   <div style={{fontSize:12,color:T2,lineHeight:1.6}}>LTP {fmtNum(s.ltp)} <span style={{color:up==null?T2:(up?G2:R),fontWeight:700}}>{fmtPct(s.chgPct)}</span>{s.date?" - session "+s.date:""}</div>
                 </div>
               );
-            }):<div style={{fontSize:12,color:T2,padding:"16px 0",textAlign:"center"}}>{scan.state=="loading"?"Loading...":(scan.state=="ok"?"No NIFTY 50 stock at 1.5x volume right now.":"Data unavailable")}</div>}
+            }):<div style={{fontSize:12,color:T2,padding:"16px 0",textAlign:"center"}}>{scan.state=="loading"?"Loading...":(scan.state=="ok"?"No stock at 1.5x volume right now.":"Data unavailable")}</div>}
             <div style={{background:"rgba(249,115,22,0.06)",border:"1px solid rgba(249,115,22,0.15)",borderRadius:10,padding:12,marginTop:4}}>
               <div style={{fontSize:12,color:theme.c.warn}}>These are educational observations only. Not SEBI registered advice.</div>
             </div>

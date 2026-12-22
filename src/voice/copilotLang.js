@@ -37,7 +37,7 @@ var EN = {
     "India VIX",
     "Sectors: highest and lowest change today",
     "FII and DII cash market flows",
-    "A NIFTY 50 stock, for example Reliance, TCS or HDFC Bank: price, EMA 20 / 50, RSI 14"
+    "A stock, for example Reliance, TCS or HDFC Bank: price, EMA 20 / 50, RSI 14"
   ],
   idxHead:"{sym} {p} ({c}% today)",
   pivotLine:"Pivot {pv}. CPR {lo} - {hi}. Yesterday high {h}, low {l}.",
@@ -64,8 +64,8 @@ var EN = {
   rsiMid:"between 30 and 70",
   stVol:"Volume is {v} times its 15-day average.",
   st52:"52-week range {lo} - {hi}.",
-  stNa:"No live data for {s} right now. I cover NIFTY 50 stocks.",
-  srcStock:"NIFTY 50 daily candles",
+  stNa:"No live data for {s} right now.",
+  srcStock:"Daily candles",
   quick:[
     "How is NIFTY right now?",
     "How is Bank Nifty?",
@@ -107,7 +107,7 @@ var TE = {
     "India VIX",
     "\u0c38\u0c46\u0c15\u0c4d\u0c1f\u0c3e\u0c30\u0c4d\u0c32\u0c41: \u0c08 \u0c30\u0c4b\u0c1c\u0c41 \u0c0e\u0c15\u0c4d\u0c15\u0c41\u0c35, \u0c24\u0c15\u0c4d\u0c15\u0c41\u0c35 \u0c2e\u0c3e\u0c30\u0c4d\u0c2a\u0c41",
     "FII, DII \u0c15\u0c4d\u0c2f\u0c3e\u0c37\u0c4d \u0c2e\u0c3e\u0c30\u0c4d\u0c15\u0c46\u0c1f\u0c4d \u0c2b\u0c4d\u0c32\u0c4b\u0c38\u0c4d",
-    "NIFTY 50 \u0c38\u0c4d\u0c1f\u0c3e\u0c15\u0c4d, \u0c09\u0c26\u0c3e. Reliance, TCS, HDFC Bank: \u0c27\u0c30, EMA 20 / 50, RSI 14"
+    "\u0c38\u0c4d\u0c1f\u0c3e\u0c15\u0c4d, \u0c09\u0c26\u0c3e. Reliance, TCS, HDFC Bank: \u0c27\u0c30, EMA 20 / 50, RSI 14"
   ],
   idxHead:"{sym} {p} (\u0c08 \u0c30\u0c4b\u0c1c\u0c41 {c}%)",
   pivotLine:"Pivot {pv}. CPR {lo} - {hi}. \u0c28\u0c3f\u0c28\u0c4d\u0c28\u0c1f\u0c3f high {h}, low {l}.",
@@ -134,8 +134,8 @@ var TE = {
   rsiMid:"30 \u0c28\u0c41\u0c02\u0c21\u0c3f 70 \u0c2e\u0c27\u0c4d\u0c2f",
   stVol:"\u0c35\u0c3e\u0c32\u0c4d\u0c2f\u0c42\u0c2e\u0c4d 15 \u0c30\u0c4b\u0c1c\u0c41\u0c32 \u0c38\u0c17\u0c1f\u0c41\u0c15\u0c3f {v} \u0c30\u0c46\u0c1f\u0c4d\u0c32\u0c41 \u0c09\u0c02\u0c26\u0c3f.",
   st52:"52 \u0c35\u0c3e\u0c30\u0c3e\u0c32 \u0c30\u0c47\u0c02\u0c1c\u0c4d {lo} - {hi}.",
-  stNa:"{s} \u0c15\u0c3f \u0c07\u0c2a\u0c4d\u0c2a\u0c41\u0c21\u0c41 \u0c32\u0c48\u0c35\u0c4d \u0c21\u0c47\u0c1f\u0c3e \u0c32\u0c47\u0c26\u0c41. NIFTY 50 \u0c38\u0c4d\u0c1f\u0c3e\u0c15\u0c4d\u0c38\u0c4d \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c17\u0c32\u0c28\u0c41.",
-  srcStock:"NIFTY 50 \u0c21\u0c48\u0c32\u0c40 \u0c15\u0c4d\u0c2f\u0c3e\u0c02\u0c21\u0c3f\u0c32\u0c4d\u0c38\u0c4d",
+  stNa:"{s} \u0c15\u0c3f \u0c07\u0c2a\u0c4d\u0c2a\u0c41\u0c21\u0c41 \u0c32\u0c48\u0c35\u0c4d \u0c21\u0c47\u0c1f\u0c3e \u0c32\u0c47\u0c26\u0c41.",
+  srcStock:"\u0c21\u0c48\u0c32\u0c40 \u0c15\u0c4d\u0c2f\u0c3e\u0c02\u0c21\u0c3f\u0c32\u0c4d\u0c38\u0c4d",
   quick:[
     "NIFTY \u0c07\u0c2a\u0c4d\u0c2a\u0c41\u0c21\u0c41 \u0c0e\u0c32\u0c3e \u0c09\u0c02\u0c26\u0c3f?",
     "Bank Nifty \u0c0e\u0c32\u0c3e \u0c09\u0c02\u0c26\u0c3f?",
@@ -177,7 +177,7 @@ var HI = {
     "India VIX",
     "\u0938\u0947\u0915\u094d\u091f\u0930: \u0906\u091c \u0938\u092c\u0938\u0947 \u091c\u093c\u094d\u092f\u093e\u0926\u093e \u0914\u0930 \u0938\u092c\u0938\u0947 \u0915\u092e \u092c\u0926\u0932\u093e\u0935",
     "FII \u0914\u0930 DII \u0915\u0948\u0936 \u092e\u093e\u0930\u094d\u0915\u0947\u091f \u092b\u093c\u094d\u0932\u094b",
-    "NIFTY 50 \u0938\u094d\u091f\u0949\u0915, \u091c\u0948\u0938\u0947 Reliance, TCS \u092f\u093e HDFC Bank: \u092d\u093e\u0935, EMA 20 / 50, RSI 14"
+    "\u0938\u094d\u091f\u0949\u0915, \u091c\u0948\u0938\u0947 Reliance, TCS \u092f\u093e HDFC Bank: \u092d\u093e\u0935, EMA 20 / 50, RSI 14"
   ],
   idxHead:"{sym} {p} (\u0906\u091c {c}%)",
   pivotLine:"Pivot {pv}. CPR {lo} - {hi}. \u0915\u0932 \u0915\u093e high {h}, low {l}.",
@@ -204,8 +204,8 @@ var HI = {
   rsiMid:"30 \u0914\u0930 70 \u0915\u0947 \u092c\u0940\u091a",
   stVol:"\u0935\u0949\u0932\u094d\u092f\u0942\u092e 15 \u0926\u093f\u0928 \u0915\u0947 \u0914\u0938\u0924 \u0915\u093e {v} \u0917\u0941\u0928\u093e \u0939\u0948\u0964",
   st52:"52 \u0939\u092b\u093c\u094d\u0924\u0947 \u0915\u0940 \u0930\u0947\u0902\u091c {lo} - {hi}\u0964",
-  stNa:"{s} \u0915\u093e \u0905\u092d\u0940 \u0932\u093e\u0907\u0935 \u0921\u0947\u091f\u093e \u0928\u0939\u0940\u0902 \u0939\u0948\u0964 \u092e\u0948\u0902 NIFTY 50 \u0938\u094d\u091f\u0949\u0915\u094d\u0938 \u092c\u0924\u093e \u0938\u0915\u0924\u093e \u0939\u0942\u0901\u0964",
-  srcStock:"NIFTY 50 \u0921\u0947\u0932\u0940 \u0915\u0948\u0902\u0921\u0932\u094d\u0938",
+  stNa:"{s} \u0915\u093e \u0905\u092d\u0940 \u0932\u093e\u0907\u0935 \u0921\u0947\u091f\u093e \u0928\u0939\u0940\u0902 \u0939\u0948\u0964",
+  srcStock:"\u0921\u0947\u0932\u0940 \u0915\u0948\u0902\u0921\u0932\u094d\u0938",
   quick:[
     "NIFTY \u0905\u092d\u0940 \u0915\u0948\u0938\u093e \u0939\u0948?",
     "Bank Nifty \u0915\u0948\u0938\u093e \u0939\u0948?",

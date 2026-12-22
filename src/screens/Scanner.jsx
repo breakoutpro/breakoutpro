@@ -70,7 +70,7 @@ export default function ScannerScreen(props){
       <div style={{ padding:mobile ? "10px 12px 6px" : "12px 16px 8px", display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
         <span style={{ fontSize:mobile ? 16 : 18, fontWeight:900 }}>Live Scanner Results</span>
         <span style={{ fontSize:10, fontWeight:900, color:c.up, border:"1px solid " + c.up, padding:"2px 7px", borderRadius:5, letterSpacing:0.5 }}>REAL DATA</span>
-        <span style={{ fontSize:11, color:c.text3 }}>{has ? (scan.scanned || all.length) + " NIFTY 50 stocks" : "NIFTY 50"} &bull; daily candles &bull; Market data{asOf ? " \u2022 session " + asOf : ""}{scan.fetchedAt ? " \u2022 updated " + clock(scan.fetchedAt) : ""}{scan.failed && has ? " \u2022 last good data" : ""}</span>
+        <span style={{ fontSize:11, color:c.text3 }}>{has ? (scan.scanned || all.length) + " stocks" : "Stocks"} &bull; daily candles &bull; Market data{asOf ? " \u2022 session " + asOf : ""}{scan.fetchedAt ? " \u2022 updated " + clock(scan.fetchedAt) : ""}{scan.failed && has ? " \u2022 last good data" : ""}</span>
         <button onClick={scan.refresh} style={{ marginLeft:"auto", background:"none", border:"1px solid " + c.border, borderRadius:8, padding:"4px 10px", color:c.text2, fontSize:11, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>{scan.state == "loading" ? "Loading..." : "Refresh"}</button>
       </div>
 

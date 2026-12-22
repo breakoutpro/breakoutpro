@@ -27,7 +27,7 @@ export default function HomeNiftyHeatmap(props){
 
   var body;
   if(!list.length){
-    body = <HeatState h={tileH * 3} text={scan.state == "loading" ? "Loading NIFTY 50 stocks..." : "NIFTY 50 data unavailable right now. It will refresh automatically."}/>;
+    body = <HeatState h={tileH * 3} text={scan.state == "loading" ? "Loading stocks..." : "NIFTY 50 data unavailable right now. It will refresh automatically."}/>;
   } else {
     body = (
       <div data-testid="nifty-heatmap" style={{display:"grid",gridTemplateColumns:"repeat(" + cols + ", minmax(0, 1fr))",gap:3}}>
@@ -55,7 +55,7 @@ export default function HomeNiftyHeatmap(props){
     </div>
   );
   var foot = list.length
-    ? (list.length + " of " + (scan.universe || 50) + " NIFTY 50 stocks with live daily data" + (asOf ? " - as of " + asOf : "") + (scan.failed ? " - last refresh failed, showing the previous snapshot" : "") + ". Tap a tile for the 360 view.")
+    ? (list.length + " of " + (scan.universe || 50) + " stocks with live daily data" + (asOf ? " - as of " + asOf : "") + (scan.failed ? " - last refresh failed, showing the previous snapshot" : "") + ". Tap a tile for the 360 view.")
     : null;
 
   return <HeatCard title="Nifty 50 Heatmap" right={right} foot={foot}>{body}</HeatCard>;

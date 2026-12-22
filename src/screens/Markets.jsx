@@ -158,7 +158,7 @@ export default function MarketsScreen(props) {
       {/* STOCKS: NIFTY 50 constituents */}
       {!search&&activeTab=="stocks"?(
         <div style={{margin:D.on?"8px 16px 0":"12px 16px 0"}}>
-          <div style={{fontSize:12,color:T3,marginBottom:8}}>{t("mk.nifty50_note","NIFTY 50 stocks. Search above for any NSE stock.")} {t("md.delay_note","Each price shows the time it was last updated.")}</div>
+          <div style={{fontSize:12,color:T3,marginBottom:8}}>{t("mk.search_note","Search above for any NSE stock.")} {t("md.delay_note","Each price shows the time it was last updated.")}</div>
           <div style={Object.assign({background:CB,borderRadius:D.on?12:16,border:"1px solid "+BD,overflow:"hidden"}, D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(min(100%, 440px), 1fr))"} : {})}>
             {stockRows.length==0?(
               <Unavailable loading={scanLoading}/>
@@ -222,7 +222,7 @@ export default function MarketsScreen(props) {
           <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,overflow:"hidden",marginBottom:16}}>{W52List({rows:nearHigh,high:true})}</div>
           <div style={{fontSize:12,fontWeight:700,color:TH.down,letterSpacing:0.8,marginBottom:8}}>{t("mk.52w_low")}</div>
           <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,overflow:"hidden",marginBottom:8}}>{W52List({rows:nearLow,high:false})}</div>
-          {dataDate?<div style={{fontSize:11,color:T3}}>{t("mk.52w_note","NIFTY 50 stocks, from daily candles. Close of")} {dataDate}</div>:null}
+          {dataDate?<div style={{fontSize:11,color:T3}}>{t("mk.52w_close","From daily candles. Close of")} {dataDate}</div>:null}
         </div>
       ):null}
 

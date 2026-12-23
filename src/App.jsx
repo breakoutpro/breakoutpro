@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { G, DISCLAIMER } from "./utils/helpers";
 import { useLiveNews } from "./hooks/useLiveNews";
-import { useMarketMood } from "./hooks/useMarketMood";
-import { MoodProvider } from "./state/sharedMood";
+import { MarketDataProvider, useMarketData } from "./state/MarketDataContext.jsx";
 import { useResponsive } from "./hooks/useResponsive";
 import { useWatchlist } from "./hooks/useWatchlist";
 import { useMarketBackgroundRun } from "./hooks/useMarketBackgroundRun";
@@ -29,6 +28,21 @@ import SplashScreen from "./screens/SplashScreen";
 import LoginScreen from "./screens/LoginScreen";
 import AuthButton from "./components/AuthButton";
 import { needsLogin, loginReasonFor, showMainNav } from "./state/authGate";
+import FullScreenBar from "./components/FullScreenBar";
+
+// Dec 23 (his ask): full-screen sub-views. On phone AND laptop these hide the logo bar, the
+// ticker bar and the main tabs; only a slim 44px sticky bar (Back + title) stays on top.
+// Screens marked "own" draw that bar themselves (they add their own controls to it).
+export var FULL_SCREEN = {
+  rangeintel:{ own:true },
+  scalper:{ own:true },
+  // Options: the hub is a main tab (keeps the tabs); each Options tool opened from it is full screen.
+  optionsintelpro:{ own:true, onlyWhen:"optsTool" },
+  optsellhub:{ own:true },
+  share:{ own:true },
+  oi:{ title:"Option Chain (OI)" },
+  mtfcandles:{ title:"Multi-TF Candle Station" }
+};
 
 // Strict login guard (state/authGate.js): before login only the public
 // landing page (Home) opens; every other screen asks the visitor to log in.
@@ -254,7 +268,8 @@ function AppInner() {
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
 
   var liveNewsData = useLiveNews();
-  var mm = useMarketMood();
+  // Dec 23: the ONE global market data store (state/MarketDataContext.jsx), started at the app root.
+  var mm = useMarketData() || {};
   // SAFETY PATCH: watchlistAlerts engine unmounted - see notes above.
   var LIVE_NEWS = liveNewsData.news;
   function getSess(){
@@ -318,7 +333,9 @@ function AppInner() {
   function openScalper(sym){ setScalpSym(sym || null); setTab("scalper"); }
   // Section to open in Options Intelligence Pro when a Home tile is tapped.
   var [optsSection,setOptsSection] = useState(null);
-  function openOptionsPro(section){ setOptsSection(section || null); setTab("optionsintelpro"); }
+  function openOptionsPro(section){ setOptsSection(section || null); setOptsTool(!!section); setTab("optionsintelpro"); }
+  // True while an Options tool (not the hub list) is open: that view is full screen.
+  var [optsTool,setOptsTool] = useState(false);
   var [selectedStock,setSelectedStock] = useState(null);
   var [academyDeepLink,setAcademyDeepLink] = useState(null);
   var [learnTopicDeepLink,setLearnTopicDeepLink] = useState(null);
@@ -348,6 +365,16 @@ function AppInner() {
     setRangeStock({ sym:String(sym).toUpperCase(), name:(s && typeof s != "string" && s.name) || null });
     setRangeBack(tab == "rangeintel" ? rangeBack : tab);
     setTab("rangeintel");
+  }
+  // Live tools opened from a hub (Options Live Tools, Markets tool row). Range Intelligence opens its stock picker.
+  function openTool(t){
+    if(t == "rangeintel"){ setRangeStock(null); setRangeBack(tab); }
+    setTab(t);
+  }
+  function openMarketTool(id){
+    if(id == "oibuild") openOptionsPro("live");
+    else if(id == "payoff") openOptionsPro("payoff");
+    else openTool(id);
   }
   var trialStart = saved&&saved.trialStart?saved.trialStart:Date.now();
   var trialDays  = Math.max(0,7-Math.floor((Date.now()-trialStart)/(1000*60*60*24)));
@@ -497,16 +524,15 @@ function AppInner() {
   var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","mtfcandles","marketmood","breakoutscan","smartwatch","pazones","sector","rotation","banner","swing","momentum"];
 
   function renderScreen(){
-    // One shared market feed (mm) for every screen via MoodProvider, so
-    // Home, Scanner, Options and AI show the same prices and timestamps.
+    // One shared market feed (mm) for every screen, header and ticker via
+    // MarketDataProvider at the app root, so every tab shows the same prices.
     return (
-      <MoodProvider value={mm}>
       <ErrorBoundary key={tab}>
       <Suspense fallback={<Loader/>}>
         <AlertBanner/>
         {tab=="home"     ? <HomeScreen mm={mm} news={hp.news} briefing={hp.briefing} briefingLoading={hp.briefingLoading} onBriefing={hp.onBriefing} user={hp.user} setTab={hp.setTab} onScalp={openScalper} onOptions={openOptionsPro} onStock={openRange} glTab={hp.glTab} setGlTab={hp.setGlTab} isPrem={isPrem || isAdmin} isAdmin={isAdmin} onMenu={function(){setSidebar(true);}} onOpenAcademy={function(moduleId){ setAcademyDeepLink(moduleId); setTab("academy"); }} initialLearnTopic={learnTopicDeepLink} onLearnTopicConsumed={function(){setLearnTopicDeepLink(null);}} onLogin={function(){openLogin(null);}}/> : null}
-        {tab=="markets"  ? <MarketsScreen setTab={setTab} onStock={openRange}/> : null}
-        {tab=="indices"  ? <MarketsScreen key="indices" initialTab="indices" setTab={setTab} onStock={openRange}/> : null}
+        {tab=="markets"  ? <MarketsScreen setTab={setTab} onStock={openRange} onTool={openMarketTool}/> : null}
+        {tab=="indices"  ? <MarketsScreen key="indices" initialTab="indices" setTab={setTab} onStock={openRange} onTool={openMarketTool}/> : null}
         {tab=="scan"     ? <ScannerScreen onStock={openRange} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
         {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){goBack("home");}} /> : null}
         {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){goBack("home");}} /> : null}
@@ -535,7 +561,7 @@ function AppInner() {
         {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){goBack("more");}}/> : null}
         {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);goBack("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
         {tab=="aimentor"  ? <AIMentor onBack={function(){goBack("more");}} onOpenModule={function(){setTab("academy");}} onOpenLibrary={function(){setTab("academy");}} onOpenPractice={function(){setTab("academy");}}/> : null}
-        {tab=="optionsintelpro" ? <OptionsIntelPro key={optsSection || "hub"} initialSection={optsSection || undefined} onBack={function(){setOptsSection(null);goBack("more");}}/> : null}
+        {tab=="optionsintelpro" ? <OptionsIntelPro key={optsSection || "hub"} initialSection={optsSection || undefined} onBack={function(){setOptsSection(null);goBack("more");}} onOpenLiveChain={function(){setTab("oi");}} onOpenTool={openTool} onSectionChange={function(sec){setOptsTool(!!sec);}}/> : null}
         {tab=="stockresearchpro" ? <StockResearchPro onBack={function(){goBack("more");}}/> : null}
         {tab=="marketreplay" ? <MarketReplaySimulator onBack={function(){goBack("more");}}/> : null}
         {tab=="econcalendar" ? <EconomicCalendarPro onBack={function(){goBack("more");}}/> : null}
@@ -546,7 +572,7 @@ function AppInner() {
         {tab=="dividendtracker" ? <DividendTrackerPro onBack={function(){goBack("more");}}/> : null}
         {tab=="globalmarketspro" ? <GlobalMarketsPro onBack={function(){goBack("more");}}/> : null}
         {tab=="alertcenterpro" ? <AlertCenterPro onBack={function(){goBack("more");}}/> : null}
-        {tab=="share"     ? <AdminShare isAdmin={isAdmin} setTab={setTab}/> : null}
+        {tab=="share"     ? <AdminShare isAdmin={isAdmin} setTab={setTab} onBack={function(){goBack("more");}}/> : null}
         {tab=="banner"    ? <DailyBannerScreen isAdmin={isAdmin} setTab={setTab}/> : null}
         {tab=="swing"     ? <SwingScreen isPrem={isPrem || isAdmin} setTab={setTab} onStock={openScalper}/> : null}
         {tab=="momentum"  ? <MomentumScreen isPrem={isPrem || isAdmin} setTab={setTab} onStock={openRange}/> : null}
@@ -579,7 +605,6 @@ function AppInner() {
         {KNOWN_TABS.indexOf(tab)==-1 ? <MoreScreen setTab={setTab}/> : null}
       </Suspense>
       </ErrorBoundary>
-      </MoodProvider>
     );
   }
 
@@ -609,10 +634,12 @@ function AppInner() {
   // removing zoom for lg/xl/xxl must not silently change tv/tv4k too.
   // Pro terminal screens (Home, Scanner, Options Intelligence Pro, AI
   // Guardian) use the full width, so the right panel is hidden on them.
-  var showRightPanel = (bp=="xl" || isXxl || isTvClass) && tab!="home" && tab!="scan" && tab!="optionsintelpro" && tab!="guardian";
+  var full = FULL_SCREEN[tab] || null;
+  if(full && full.onlyWhen == "optsTool" && !optsTool) full = null;
+  var showRightPanel = !full && (bp=="xl" || isXxl || isTvClass) && tab!="home" && tab!="scan" && tab!="optionsintelpro" && tab!="guardian";
   var rightW = 280;
   var shellMax = isXxl?2200:(isTvClass?2200:1800);
-  var shellPad = tab=="home" ? 8 : (isXxl?32:(isTvClass?32:24));
+  var shellPad = tab=="home" ? 8 : (full ? 0 : (isXxl?32:(isTvClass?32:24)));
   var shellGap = isXxl?28:(isTvClass?28:24);
   var zoomLevel = isTvClass?1.5:1; // lg/xl/xxl: no zoom (locked contract). tv/tv4k: unchanged current value.
   var centerMaxW = isDesktop ? "none" : (isTablet ? 1000 : 430);
@@ -622,9 +649,11 @@ function AppInner() {
     <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
       <div ref={colScrollRef} style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
         {/* Dec 21: Scalper Mode on phone / tablet hides the logo bar, ticker and tabs; it draws its own 44px bar (Back, stock tabs, + Add). */}
-        {!isDesktop && tab!="scalper"&&tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} user={user} onLogin={function(){openLogin(null);}} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
+        {!isDesktop && !full && tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} user={user} onLogin={function(){openLogin(null);}} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
         {/* Dec 18: ONE top navigation row on phone / tablet after login (no bottom bar). Home draws its own under its header. */}
-        {!isDesktop && showMainNav(user) && tab!="home" && tab!="scalper" ? <MainNav variant="row" tab={tab} setTab={setTab} isAdmin={isAdmin} onMore={function(){setSidebar(true);}}/> : null}
+        {!isDesktop && showMainNav(user) && tab!="home" && !full ? <MainNav variant="row" tab={tab} setTab={setTab} isAdmin={isAdmin} onMore={function(){setSidebar(true);}}/> : null}
+        {/* Dec 23: full-screen views without their own bar get the shared 44px Back bar. */}
+        {full && !full.own ? <FullScreenBar title={full.title} onBack={function(){goBack("home");}}/> : null}
         {/* SAFETY PATCH: PatternAlertBanner removed with its fake data source. */}
         <OfflineBanner/>
         {renderScreen()}
@@ -688,7 +717,7 @@ function AppInner() {
   function onSelectStock(s){ setSelectedStock(s); openRange(s); }
   return (
     <div style={{width:"100%",height:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif",overflow:"hidden"}}>
-      <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} isAdmin={isAdmin} onLogout={logout} onLogin={function(){openLogin(null);}}/>
+      {full ? null : <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} isAdmin={isAdmin} onLogout={logout} onLogin={function(){openLogin(null);}}/>}
       <div style={{flex:1,width:"100%",maxWidth:noShellCap?"none":shellMax,margin:noShellCap?0:"0 auto",display:"grid",gridTemplateColumns:showRightPanel?"minmax(0, 1fr) "+rightW+"px":"minmax(0, 1fr)",gap:shellGap,padding:(shellPad/2)+"px "+shellPad+"px",boxSizing:"border-box",minHeight:0}}>
         <div ref={shellScrollRef} style={{minWidth:0,height:"100%",overflowY:"auto",overflowX:"hidden",background:theme.c.bg}}>
           <div style={{zoom:isTvClass?zoomLevel:undefined,width:"100%"}}>
@@ -711,7 +740,7 @@ function GlobalHeader(props){
   var [query,setQuery] = useState("");
   var [open,setOpen] = useState(false);
   var [profileOpen,setProfileOpen] = useState(false);
-  var isDarkTheme = theme.c.text1=="#FFFFFF";
+  var isDarkTheme = theme.c.scheme=="dark";
   var results = useStockSearch(query, 8).hits;
   function selectStock(s){
     props.onSelectStock(s);
@@ -830,7 +859,9 @@ function DesktopRightSidebar(props){
 export default function App(){
   return (
     <ThemeProvider>
-      <AppInner/>
+      <MarketDataProvider>
+        <AppInner/>
+      </MarketDataProvider>
     </ThemeProvider>
   );
 }

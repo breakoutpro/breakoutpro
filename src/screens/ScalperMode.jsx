@@ -1,14 +1,15 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { useResponsive } from "../hooks/useResponsive";
-import { normalizeSymbol, loadScalperData, levelsFromCandles } from "../state/scalperLevels";
+import { normalizeSymbol } from "../state/scalperLevels";
 import { loadScalpList, saveScalpList, addTo, removeFrom } from "../state/scalpList";
-import ProChart from "../components/ProChart";
+import ScalperChart from "../components/ScalperChart";
+import FullScreenBar from "../components/FullScreenBar";
 import ScalperPicker from "./scalper/ScalperPicker";
 import ScalperSide from "./scalper/ScalperSide";
 import StockOptionsPulse from "./stock/StockOptionsPulse";
 import StockHealth from "./stock/StockHealth";
-import { priorDayLines, underlyingOf } from "./stock/stockPulseModel.js";
+import { underlyingOf } from "./stock/stockPulseModel.js";
 
 // BreakoutPro - ScalperMode.jsx
 // Scalper Mode: a big chart for fast intraday reading, with the trader's own list.
@@ -44,8 +45,9 @@ export default function ScalperMode(props){
   var compact = !wide && (r.isMobile || r.isTablet);
   var [list, setList] = useState(loadScalpList);
   var [sel, setSel] = useState(function(){ return normalizeSymbol(props.symbol || loadScalpList()[0] || "NIFTY"); });
-  var [daily, setDaily] = useState({ state:"loading", d:null });
-  var [optLevels, setOptLevels] = useState(null);
+  // Dec 23: levels come from the one shared chart (components/ScalperChart.jsx), the same
+  // component every other screen draws, so CPR / PDH / PDL never differ between screens.
+  var [lv, setLv] = useState({ d:null, loading:true });
   var [picker, setPicker] = useState(false);
   // Phone: the top bar + chart take exactly the visible height of the app's scroll area
   // (what is left above the disclaimer line); alerts and levels are a scroll below.
@@ -83,16 +85,6 @@ export default function ScalperMode(props){
     setList(function(l){ return l.indexOf(n.key) >= 0 ? l : saveScalpList(addTo(l, n.key)); });
   }, [props.symbol]);
 
-  useEffect(function(){
-    var cancelled = false;
-    setOptLevels(null);
-    if(sel.option){ setDaily({ state:"ok", d:null }); return; }
-    setDaily({ state:"loading", d:null });
-    loadScalperData(sel).then(function(res){ if(!cancelled) setDaily({ state:res.daily ? "ok" : "error", d:res.daily }); })
-      .catch(function(){ if(!cancelled) setDaily({ state:"error", d:null }); });
-    return function(){ cancelled = true; };
-  }, [sel.key]);
-
   function choose(sym){
     var n = normalizeSymbol(sym);
     setSel(n);
@@ -109,7 +101,7 @@ export default function ScalperMode(props){
     if(sym == sel.key) choose(next[0] || "NIFTY");
   }
 
-  var levels = sel.option ? optLevels : daily.d;
+  var levels = lv.d;
   var ch = levels ? levels.chgPct : null;
   var chips = list.indexOf(sel.key) >= 0 ? list : [sel.key].concat(list);
 
@@ -122,9 +114,8 @@ export default function ScalperMode(props){
     <span style={{ fontWeight:800, color:ch >= 0 ? c.up : c.down }}>{(ch >= 0 ? "+" : "") + ch.toFixed(2) + "%"}</span>
   );
   var chart = (
-    <ProChart key={sel.key} symbol={sel.key} fill={true} quick={true} compact={compact} legendExtra={dayChg}
-      onData={sel.option ? function(k){ setOptLevels(levelsFromCandles(k)); } : null}
-      levels={priorDayLines(levels, c)}/>
+    <ScalperChart key={sel.key} symbol={sel.key} fill={true} compact={compact} legendExtra={dayChg}
+      onLevels={function(d, loading){ setLv({ d:d, loading:loading }); }}/>
   );
   // Dec 21 (his ask): options pulse (underlying of an option premium) and, for a stock, the
   // 30-second fundamentals, above the alerts and levels.
@@ -133,7 +124,7 @@ export default function ScalperMode(props){
     <div>
       <StockOptionsPulse sym={under}/>
       {!sel.index && !sel.option ? <StockHealth sym={sel.key}/> : null}
-      <ScalperSide c={c} sym={sel} levels={levels} loading={!sel.option && daily.state == "loading"} isPrem={props.isPrem}/>
+      <ScalperSide c={c} sym={sel} levels={levels} loading={lv.loading} isPrem={props.isPrem}/>
     </div>
   );
 
@@ -185,8 +176,9 @@ export default function ScalperMode(props){
 
   return (
     <div data-testid="scalper-mode" style={{ background:c.bg, minHeight:"100vh", fontFamily:"Inter,Arial,sans-serif", paddingBottom:24, color:c.text1 }}>
-      <div style={{ padding:wide ? "10px 16px 6px" : "8px 10px 6px", display:"flex", alignItems:"center", gap:8, flexWrap:wide ? "nowrap" : "wrap" }}>
-        <div style={{ fontSize:wide ? 18 : 16, fontWeight:900, flexShrink:0 }}>Scalper <span style={{ color:c.blue }}>Mode</span></div>
+      {/* Dec 23 (his ask): full screen on laptop too - one 44px Back bar, no app header or tabs. */}
+      <FullScreenBar title="Scalper Mode" sub={sel.label} onBack={back}/>
+      <div style={{ padding:wide ? "6px 16px 6px" : "6px 10px 6px", display:"flex", alignItems:"center", gap:8, flexWrap:wide ? "nowrap" : "wrap" }}>
         <div style={{ display:"flex", gap:6, overflowX:"auto", flex:1, minWidth:0, order:wide ? 0 : 3, width:wide ? "auto" : "100%", WebkitOverflowScrolling:"touch" }} data-testid="scalp-list">
           {chips.map(function(k){
             var n = normalizeSymbol(k), act = n.key == sel.key;
@@ -212,8 +204,8 @@ export default function ScalperMode(props){
         {picker ? <ScalperPicker c={c} onPick={add} onClose={function(){ setPicker(false); }}/> : null}
         {wide ? (
           <div style={{ display:"grid", gridTemplateColumns:"minmax(0, 1fr) 340px", gap:12, alignItems:"start" }}>
-            <div style={{ height:"calc(100vh - 210px)", minHeight:480, display:"flex", flexDirection:"column" }}>{chart}</div>
-            <div style={{ maxHeight:"calc(100vh - 210px)", overflowY:"auto" }}>{side}</div>
+            <div style={{ height:"calc(100vh - 150px)", minHeight:480, display:"flex", flexDirection:"column" }}>{chart}</div>
+            <div style={{ maxHeight:"calc(100vh - 150px)", overflowY:"auto" }}>{side}</div>
           </div>
         ) : (
           <div>

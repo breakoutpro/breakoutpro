@@ -56,7 +56,7 @@ export default function IndexStrip(props){
         if(it.key == "VIX"){ var tmp = up; up = down; down = tmp; }
         var col = up ? c.up : (down ? c.down : c.text2);
         var val = has ? (it.currency ? it.currency + " " : "") + formatTickerValue(it.value) : "--";
-        var sub = has ? stateLabel(it.state) + (it.asOf ? " " + it.asOf : "") : (it.key == "GIFT" ? "No feed" : (it.state == "loading" ? "Loading" : "Unavailable"));
+        var sub = has ? stateLabel(it.state) + (it.asOf ? " " + it.asOf : "") : (it.key == "GIFT" ? "No feed" : (it.state == "loading" ? "Loading" : "Waiting for feed"));
         var cell = wide
           ? {background:c.card,border:"1px solid "+c.border,borderRadius:6,padding:"5px 9px",minWidth:0,cursor:it.route ? "pointer" : "default",textAlign:"left",fontFamily:"inherit",color:c.text1}
           : {flex:"1 0 104px",padding:"6px 10px",boxSizing:"border-box",background:"none",border:"none",borderRight:"1px solid "+c.border,cursor:it.route ? "pointer" : "default",textAlign:"left",fontFamily:"inherit",color:c.text1};
@@ -77,7 +77,8 @@ export default function IndexStrip(props){
 
 // One slim line that scrolls by itself: NIFTY 50  25,921.80  -41.50 (-0.16%) | ...
 // Smooth endless marquee (pauses on touch so a tap opens the right index).
-// GIFT NIFTY says "No feed" when it has no live source.
+// GIFT NIFTY says "No feed" when it has no live source. Dec 23: an index with no value yet
+// shows "--" (never the word Unavailable); the shared store keeps the last real value.
 function SlimStrip(props){
   var c = useTheme().c;
   var go = props.go;
@@ -86,12 +87,12 @@ function SlimStrip(props){
     var up = it.dir == "up", down = it.dir == "down";
     if(it.key == "VIX"){ var tmp = up; up = down; down = tmp; }
     var col = up ? c.up : (down ? c.down : c.text2);
-    var val = has ? (it.currency ? it.currency + " " : "") + formatTickerValue(it.value) : (it.key == "GIFT" ? "No feed" : (it.state == "loading" ? "--" : "Unavailable"));
+    var val = has ? (it.currency ? it.currency + " " : "") + formatTickerValue(it.value) : (it.key == "GIFT" ? "No feed" : "--");
     var p = has ? formatTickerPct(it.chgPct) : null;
     var pts = has ? signedNum(it.chgAbs, 2) : null;
     var chg = p ? (pts ? pts + " (" + p + ")" : p) : null;
     return (
-      <button key={it.key} type="button" onClick={function(){ if(it.route) go(it.route); }} title={it.label + (has ? "" : " - data unavailable")}
+      <button key={it.key} type="button" onClick={function(){ if(it.route) go(it.route); }} title={it.label + (has ? "" : " - waiting for the feed")}
         style={{display:"flex",alignItems:"center",gap:7,padding:"0 14px",background:"none",border:"none",borderRight:"1px solid "+c.border,cursor:it.route ? "pointer" : "default",fontFamily:"inherit",whiteSpace:"nowrap",color:c.text1,fontVariantNumeric:"tabular-nums"}}>
         <span style={{fontSize:11,fontWeight:800,color:c.text2}}>{it.label}</span>
         <span style={{...NUM,color:has ? c.text1 : c.text3}}>{val}</span>

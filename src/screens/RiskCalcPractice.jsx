@@ -7,7 +7,7 @@ import { useTheme } from "../theme/ThemeProvider";
 // any live/fake ticker data. Pure client-side math, no fetch, no polling.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-var CARD="#101318",BD="#20242D";
+var CARD="#1B2230",BD="#2A3447";
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472",BLUE="#3B82F6",UP="#22C55E",R="#EF4444";
 
 function inputStyle(){

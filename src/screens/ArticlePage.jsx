@@ -3,7 +3,7 @@ import { JUSTIN } from "./JustInData";
 
 import { useTheme } from "../theme/ThemeProvider";
 import { speak as engineSpeak } from "../alerts/voiceEngine.js";
-var BG="#050505",CARD="#101318",BD="#1B2330";
+var BG="#12161F",CARD="#1B2230",BD="#2A3447";
 var BLUE="#3B82F6";
 var UP="#22C55E",DOWN="#EF4444";
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472";

@@ -7,7 +7,7 @@ import { useTheme } from "../theme/ThemeProvider";
 // Pure black, subtle green/red. Rules: no backtick, no triple-equals, ASCII only.
 
 var UP="#22C55E",DOWN="#EF4444",WICK="#5B6472";
-var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472",GRID="#141821";
+var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472",GRID="#232C3D";
 
 // Chart geometry.
 var W=340, H=220, PADL=8, PADR=8, PADT=12, VOLH=34, GAP=4;

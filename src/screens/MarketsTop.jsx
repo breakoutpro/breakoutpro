@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TAGLINE, INDEX_STRIP } from "./MarketsTopData";
+import { INDEX_STRIP } from "./MarketsTopData";
 import { IndexDetailPage, VIXDetailPage } from "./MarketsTopDetail";
 import FiiDiiCard from "../components/FiiDiiCard";
 import IndexFullPage from "./IndexFullPage";
@@ -14,8 +14,16 @@ import { useTheme } from "../theme/ThemeProvider";
 // Premium intelligence header. Compact horizontal indices, clickable detail pages.
 // Pure black, green/red only for direction. Rules: no backtick, no triple-equals, ASCII.
 
-var BG="#050505",CARD="#101318",CARD2="#0B0E13",BD="#1B2330";
+var BG="#12161F",CARD="#1B2230",CARD2="#202838",BD="#2A3447";
 var UP="#22C55E",DOWN="#EF4444",BLUE="#3B82F6";
+
+// Dec 23 (his ask): live actionable tools front and center on Markets.
+var LIVE_TOOLS = [
+  { id:"oibuild", label:"OI Buildup" },
+  { id:"payoff", label:"Payoff Analyzer" },
+  { id:"rangeintel", label:"Range Intelligence" },
+  { id:"breakoutscan", label:"Breakouts" }
+];
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472";
 
 // Sources: index strip - shared quote store (useQuotes) + GIFT NIFTY feed (useGiftNifty);
@@ -75,16 +83,20 @@ export default function MarketsTop(props){
   }
 
   return (
-    <div style={{padding:D.on?"0 16px 0":"4px 16px 0"}}>
+    <div style={{padding:D.on?"0 16px 0":"0 10px 0"}}>
 
-      {/* TAGLINE */}
-      <div style={{marginBottom:D.on?8:12}}>
-        <div style={{fontSize:16,fontWeight:900,color:T1}} dangerouslySetInnerHTML={{__html:TAGLINE.main}}/>
-        <div style={{fontSize:12,color:T3,fontWeight:600,marginTop:4}} dangerouslySetInnerHTML={{__html:TAGLINE.sub}}/>
-      </div>
+      {/* Dec 23 (his ask, declutter): no tagline box. On phones the header ticker already shows
+          the indices, so this strip only shows on laptop and desktop. */}
+      {LIVE_TOOLS.length && props.onTool ? (
+        <div style={{display:"flex",gap:6,overflowX:"auto",padding:"8px 0 6px",marginBottom:D.on?4:6}}>
+          {LIVE_TOOLS.map(function(x){
+            return <button key={x.id} onClick={function(){ props.onTool(x.id); }} style={{flexShrink:0,background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"7px 12px",color:T1,fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{x.label}</button>;
+          })}
+        </div>
+      ) : null}
 
-      {/* INDEX STRIP - compact horizontal scroll */}
-      <div style={{display:"flex",gap:8,overflowX:"auto",paddingBottom:D.on?4:8,marginBottom:D.on?10:16}}>
+      {/* INDEX STRIP - compact horizontal scroll (laptop and desktop) */}
+      {D.on ? <div style={{display:"flex",gap:8,overflowX:"auto",paddingBottom:4,marginBottom:10}}>
         {strip.map(function(x){
           return (
             <div key={x.key} onClick={function(){openIdx(x.key);}} style={{background:CARD,border:"1px solid "+BD,borderRadius:D.on?12:16,padding:"8px 12px",minWidth:108,flexShrink:0,cursor:"pointer"}}>
@@ -95,23 +107,21 @@ export default function MarketsTop(props){
             </div>
           );
         })}
-      </div>
+      </div> : null}
 
       <div style={D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 380px), 1fr))",gap:D.gap,marginBottom:D.on?10:16,alignItems:"start"} : null}>
       <div style={{minWidth:0}}>
       {/* MARKET SENTIMENT */}
       <Head>MARKET SENTIMENT</Head>
-      <div style={{display:"flex",gap:8,marginBottom:D.on?0:16}}>
-        <div style={{flex:1,background:CARD,border:"1px solid "+BD,borderRadius:D.on?12:16,padding:D.on?"8px 12px":12,textAlign:"center"}}>
-          <div style={{fontSize:12,color:T2,marginBottom:4}}>Market Mood</div>
-          {mood ? <div style={{fontSize:16,fontWeight:900,color:moodCol}}>{mood.label}</div> : <div style={{fontSize:12,color:T2}}>{moodLoading?"Loading...":"Data unavailable"}</div>}
-          {mood ? <div style={{fontSize:12,color:T3,marginTop:4}}>Score {mood.score}/100</div> : null}
-        </div>
-        <div style={{flex:1,background:CARD,border:"1px solid "+BD,borderRadius:D.on?12:16,padding:D.on?"8px 12px":12,textAlign:"center"}}>
-          <div style={{fontSize:12,color:T2,marginBottom:4}}>Stage</div>
-          {mood ? <div style={{fontSize:13,fontWeight:800,color:BLUE}}>{mood.stage}</div> : <div style={{fontSize:12,color:T2}}>{moodLoading?"Loading...":"Data unavailable"}</div>}
-          {mood ? <div style={{fontSize:12,color:T3,marginTop:4}}>Confidence {mood.confidence}</div> : null}
-        </div>
+      <div style={{background:CARD,border:"1px solid "+BD,borderRadius:10,padding:"8px 12px",marginBottom:D.on?0:10,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+        {mood ? (
+          <>
+            <span style={{fontSize:14,fontWeight:900,color:moodCol}}>{mood.label}</span>
+            <span style={{fontSize:12,color:T2}}>Score {mood.score}/100</span>
+            <span style={{fontSize:12,fontWeight:800,color:BLUE}}>{mood.stage}</span>
+            <span style={{fontSize:12,color:T3}}>Confidence {mood.confidence}</span>
+          </>
+        ) : <span style={{fontSize:12,color:T2}}>{moodLoading?"Loading...":"Waiting for the market feed"}</span>}
       </div>
 
       </div>

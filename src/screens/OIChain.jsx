@@ -3,7 +3,7 @@ import { nowT } from "../utils/helpers";
 import dataService from "../services/dataService";
 
 import { useTheme } from "../theme/ThemeProvider";
-var DB="#050505",CB="#101318",BD="#20242D",G="#00C853",G2="#00E676",R="#EF4444",BLUE="#3B82F6",T1="#FFFFFF",T2="#8899BB";
+var DB="#12161F",CB="#1B2230",BD="#2A3447",G="#00C853",G2="#00E676",R="#EF4444",BLUE="#3B82F6",T1="#FFFFFF",T2="#8899BB";
 
 // lot/step are exchange contract specs (lot size, strike spacing) - static
 // reference data published by NSE/BSE, not live market data, so they stay

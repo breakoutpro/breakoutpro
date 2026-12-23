@@ -29,8 +29,10 @@ test("chart has one-tap CPR, PDH/PDL, VWAP, EMA 20, EMA 50 chips", async functio
   var pc = read("src/components/ProChart.jsx");
   assert.ok(pc.indexOf("props.quick && !compact ? <QuickToggles") > 0);
   assert.ok(pc.indexOf('l.group == "pdhl" && !r.ind.pdhl') > 0);
-  assert.ok(read("src/screens/StockRange.jsx").indexOf("quick={true}") > 0);
-  assert.ok(read("src/screens/ScalperMode.jsx").indexOf("quick={true}") > 0);
+  // Dec 23: one shared chart (ScalperChart = ProChart quick + prior-day lines) on both screens.
+  assert.ok(read("src/components/ScalperChart.jsx").indexOf("quick={true}") > 0);
+  assert.ok(read("src/screens/StockRange.jsx").indexOf("<ScalperChart") > 0);
+  assert.ok(read("src/screens/ScalperMode.jsx").indexOf("<ScalperChart") > 0);
 });
 
 test("prior-day lines carry chip groups", function(){

@@ -8,7 +8,7 @@ import { useTheme } from "../theme/ThemeProvider";
 // Options Selling Academy (PRO) dashboard. Educational only. SEBI-safe.
 // Pure black, green positive / red risk. Rules: no backtick, no triple-equals, ASCII.
 
-var BG="#050505",CARD="#101318",CARD2="#0B0E13",BD="#1B2330",BD2="#141821";
+var BG="#12161F",CARD="#1B2230",CARD2="#202838",BD="#2A3447",BD2="#232C3D";
 var UP="#22C55E",DOWN="#EF4444",BLUE="#3B82F6";
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472";
 

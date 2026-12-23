@@ -35,6 +35,7 @@ import { useQuotes } from "../../market/useQuotes";
 import { badgeText } from "../../market/QuoteBadge";
 import { getMarketStatus } from "../../utils/marketStatus";
 import PatternInfoModal from "../../components/PatternInfoModal";
+import ScalperChart from "../../components/ScalperChart";
 import { t as tx, useLang, termHelp } from "../../i18n/translations";
 import { detectCandlePatterns, summarizePatterns, ALL_PATTERN_NAMES } from "../../utils/candlePatterns";
 
@@ -1608,11 +1609,9 @@ function SingleModeView(props){
             this 220-300px band regardless of phone height. Desktop keeps
             its original sizing unchanged. */}
         <div style={{height: isMobileWidth ? "clamp(250px, calc(34vh + 30px), 330px)" : "clamp(360px, 60vh, 640px)",background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"6px 8px",boxSizing:"border-box",display:"flex",flexDirection:"column"}}>
-          {candleStatus=="ok" && singleCandles.length>0 ? (
-            <CandleChart theme={theme} candles={singleCandles} mode={chartMode} dayHigh={idx.high} dayLow={idx.low} cpr={cpr} ltp={idx.ltp} compact={isMobileWidth} fill={true} readout="strip"/>
-          ) : (
-            <CandleStatusNote theme={theme} status={candleStatus}/>
-          )}
+          {/* Dec 23 (his ask): the same Scalper chart as Scalper Mode and the stock view
+              (components/ScalperChart.jsx) - identical candles, CPR, PDH / PDL, VWAP, timeframes. */}
+          <ScalperChart key={props.chartSym + "|" + props.chartTf} symbol={props.chartSym} tf={props.chartTf} fill={true} compact={isMobileWidth}/>
         </div>
         {range && cpr ? (
           /* flexWrap:"wrap" (was nowrap+overflowX:"auto") - on a narrow
@@ -1825,7 +1824,7 @@ export default function RangeIntelligence(props){
           chart-mode, market status, home - one TradingView-style row
           instead of the old 3 stacked bars. ---- */}
       <div style={{flexShrink:0,background:CARD,borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:6,padding:"4px 8px",overflowX:"auto",whiteSpace:"nowrap"}}>
-        <button onClick={function(){ props.setTab && props.setTab("home"); }} style={{flexShrink:0,background:"rgba(120,120,120,0.12)",border:"none",borderRadius:6,width:26,height:26,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:13,color:T1}}>&#8592;</button>
+        {/* Dec 23: Back lives in the app's 44px full-screen bar above this ribbon. */}
 
         <div ref={searchRef} style={{position:"relative",flexShrink:0,width:150}}>
           <input
@@ -1889,16 +1888,7 @@ export default function RangeIntelligence(props){
           <div style={{fontSize:9,color:T3,flexShrink:0}}>5m&middot;10m&middot;15m&middot;75m</div>
         ) : null}
 
-        {hasSession && layoutMode=="single" ? (
-          <div style={{display:"flex",gap:3,flexShrink:0}}>
-            {CHART_MODES.map(function(m){
-              var active = m==chartMode;
-              return (
-                <button key={m} onClick={function(){ setChartMode(m); }} style={{background:active?theme.c.card2:"transparent",border:"1px solid "+(active?BLUE:BD),color:active?BLUE:T3,fontSize:9,fontWeight:700,borderRadius:5,padding:"4px 6px",cursor:"pointer"}}>{m.slice(0,4)}</button>
-              );
-            })}
-          </div>
-        ) : null}
+        {/* Dec 23: chart type (candles, line, area, Heikin Ashi, bars) now lives in the shared chart's own toolbar. */}
 
         <div style={{flex:1}}/>
 
@@ -1916,7 +1906,6 @@ export default function RangeIntelligence(props){
           ) : null}
         </div>
 
-        <button onClick={function(){ props.setTab && props.setTab("home"); }} style={{flexShrink:0,background:"rgba(120,120,120,0.12)",border:"none",borderRadius:6,width:26,height:26,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",fontSize:12,color:T1}} title={tx("nav.home")}>&#8962;</button>
       </div>
       </div>
 
@@ -1929,7 +1918,7 @@ export default function RangeIntelligence(props){
             {!isIndex && (statusFor("1D")=="loading" || !equityQuote) ? ("Loading " + instLabel + "...") : tx("ri.no_verified",{inst:instLabel})}
           </div>
         ) : layoutMode=="single" ? (
-          <SingleModeView theme={theme} idx={idx} range={range} cpr={cpr} singleCandles={singleCandles} candleStatus={singleStatus} dataNote={dataNote} chartMode={chartMode} patternSummary={patternSummary} singlePattern={singlePattern} singleTfLabel={singleTf.label} isMobileWidth={isMobileWidth} helpOpen={helpOpen} setHelpOpen={setHelpOpen}/>
+          <SingleModeView chartSym={selected.key} chartTf={tfKey} theme={theme} idx={idx} range={range} cpr={cpr} singleCandles={singleCandles} candleStatus={singleStatus} dataNote={dataNote} chartMode={chartMode} patternSummary={patternSummary} singlePattern={singlePattern} singleTfLabel={singleTf.label} isMobileWidth={isMobileWidth} helpOpen={helpOpen} setHelpOpen={setHelpOpen}/>
         ) : (
           <div style={{flex:"1 1 0",minHeight:0,overflow:"hidden",display:"flex",flexDirection:"column"}}>
 

@@ -10,7 +10,7 @@
 // Theme tokens (style constants only - not market data).
 import { dataWord } from "../utils/dataWords";
 export var MT = {
-  BG:"#000000", CARD:"#101318", CARD2:"#0B0E13", BD:"#1B2330",
+  BG:"#12161F", CARD:"#1B2230", CARD2:"#202838", BD:"#2A3447",
   T1:"#FFFFFF", T2:"#A0A7B4", T3:"#5B6472", BLUE:"#3B82F6",
   GREEN:"#22C55E", DGREEN:"#15803D", RED:"#EF4444", DRED:"#7F1D1D",
   WARN:"#F97316", DIV:"#1B2330"

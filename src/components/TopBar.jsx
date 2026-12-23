@@ -12,7 +12,7 @@ export default function TopBar(props){
   // Theme-sourced overrides - shadow the module-level hardcoded fallbacks
   // above so this bar actually switches with the selected theme.
   var BG = theme.c.bg, BD = theme.c.border, BLUE=theme.c.blue, T1 = theme.c.text1, T3 = theme.c.text3;
-  var isDark = theme.c.text1=="#FFFFFF";
+  var isDark = theme.c.scheme=="dark";
   var onMenu=props.onMenu||function(){};
   var setTab=props.setTab||function(){};
   // Signed out: the profile icon becomes a Login / Sign Up button that opens the login modal.

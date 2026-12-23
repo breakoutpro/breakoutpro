@@ -5,7 +5,7 @@ import { useTheme } from "../theme/ThemeProvider";
 // Dedicated full-page wrapper for Options Intelligence (opened from Home card).
 // Pure black premium. Rules: no backtick, no triple-equals, ASCII only.
 
-var BG="#050505",BD="#1B2330",T1="#FFFFFF",T2="#A0A7B4";
+var BG="#12161F",BD="#2A3447",T1="#FFFFFF",T2="#A0A7B4";
 
 export default function OptionsIntelPage(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system

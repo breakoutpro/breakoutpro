@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useOptionChainSnapshot } from "../hooks/useOptionChainSnapshot";
 import { useSharedMood } from "../state/sharedMood";
+import FullScreenBar from "../components/FullScreenBar";
 import OptSellHubDetail from "./OptSellHubDetail";
 
 import { useTheme } from "../theme/ThemeProvider";
@@ -11,7 +12,7 @@ import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 // anything without a source reads "Data unavailable". Plus study prompts,
 // expiry education, risk reminders. SEBI-safe. Rules: no backtick, no triple-equals, ASCII.
 
-var BG="#050505",CARD="#101318",CARD2="#0B0E13",BD="#1B2330",BD2="#141821";
+var BG="#12161F",CARD="#1B2230",CARD2="#202838",BD="#2A3447",BD2="#232C3D";
 var UP="#22C55E",DOWN="#EF4444",BLUE="#3B82F6";
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472";
 
@@ -96,18 +97,11 @@ export default function OptSellHub(props){
 
   return (
     <div style={{background:BG,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:90}}>
-      <div style={{background:BG,padding:"16px 16px 12px",borderBottom:"1px solid "+BD,position:"sticky",top:0,zIndex:10}}>
-        <div style={{display:"flex",alignItems:"center",gap:12}}>
-          {props.onBack?<button onClick={props.onBack} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>:null}
-          <div style={{flex:1}}>
-            <div style={{display:"flex",alignItems:"center",gap:8}}>
-              <span style={{fontSize:18,fontWeight:900,color:T1}}>Option Sellers Daily Hub</span>
-              <span style={{fontSize:12,fontWeight:800,color:BLUE,background:"rgba(37,99,235,0.12)",border:"1px solid rgba(37,99,235,0.3)",padding:"4px 8px",borderRadius:4}}>PRO</span>
-            </div>
-            <div style={{fontSize:12,color:T2,marginTop:4}}>Daily educational market intelligence</div>
-          </div>
-        </div>
-        <div style={{display:"flex",gap:8,marginTop:12,overflowX:"auto"}}>
+      {/* Dec 23 (his ask): full screen - the one 44px Back bar, then the hub's own tabs. */}
+      <FullScreenBar title="Option Sellers Daily Hub" onBack={props.onBack}
+        right={<span style={{fontSize:11,fontWeight:800,color:BLUE,background:"rgba(37,99,235,0.12)",border:"1px solid rgba(37,99,235,0.3)",padding:"3px 8px",borderRadius:4}}>PRO</span>}/>
+      <div style={{background:BG,padding:"8px 10px",borderBottom:"1px solid "+BD,position:"sticky",top:44,zIndex:10}}>
+        <div style={{display:"flex",gap:8,overflowX:"auto"}}>
           {[["dash","Dashboard"],["ai","AI Commentary"],["expiry","Expiry"],["risk","Risk"]].map(function(t){
             var act=tab==t[0];
             return <button key={t[0]} onClick={function(){setTab(t[0]);}} style={{background:act?BLUE:"rgba(255,255,255,0.05)",border:"1px solid "+(act?BLUE:BD),borderRadius:9,padding:"8px 12px",color:act?"#04060D":T2,fontSize:12,fontWeight:act?800:600,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>{t[1]}</button>;
@@ -115,7 +109,7 @@ export default function OptSellHub(props){
         </div>
       </div>
 
-      <div style={{padding:16}}>
+      <div style={{padding:"10px 10px"}}>
         {tab=="dash"?(
           <div>
             {/* expiry countdown */}

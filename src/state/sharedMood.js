@@ -1,20 +1,18 @@
-import { createContext, useContext, createElement } from "react";
+import { createElement } from "react";
+import { useMarketData, MarketDataValue } from "./MarketDataContext.jsx";
 
 // BreakoutPro - src/state/sharedMood.js
-// App.jsx runs the ONE market-mood poller (useMarketMood: index prices, VIX,
-// crude, session, freshness). This context hands that same object to every
-// screen, so Home, the index strip and AI Market Guardian show identical
-// index values and timestamps instead of each screen polling on its own.
-// useSharedMood() returns null outside the provider; callers treat null as
-// "not loaded yet" and show no number.
+// Dec 23: kept as a thin alias of the ONE global store (state/MarketDataContext.jsx), so every
+// older screen that calls useSharedMood() reads the exact same object as the header ticker,
+// Home, Markets, Options and Admin Share. MarketDataProvider runs the one poller at the app
+// root; MoodProvider is only for tests or a screen rendered outside the app shell.
+// useSharedMood() returns null outside the provider; callers treat null as "not loaded yet".
 // Rules: no backtick, no triple-equals, ASCII only.
 
-var MoodCtx = createContext(null);
-
 export function MoodProvider(props){
-  return createElement(MoodCtx.Provider, { value:props.value || null }, props.children);
+  return createElement(MarketDataValue, { value:props.value || null }, props.children);
 }
 
 export function useSharedMood(){
-  return useContext(MoodCtx);
+  return useMarketData();
 }

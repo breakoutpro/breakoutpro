@@ -112,7 +112,9 @@ test("Home options widget and Guardian add no order buttons and no fixed sample 
 // ---- shared data + layout ----
 test("one shared market feed and full-width pro screens", function(){
   var app = fs.readFileSync("src/App.jsx", "utf8");
-  assert.ok(app.indexOf("<MoodProvider value={mm}>") >= 0);
+  // Dec 23: the ONE store sits at the app root, outside the header ticker and every screen.
+  assert.ok(app.indexOf("<MarketDataProvider>") >= 0);
+  assert.ok(app.indexOf("useMarketMood") < 0, "App starts no second feed");
   assert.ok(/tab!="scan" && tab!="optionsintelpro" && tab!="guardian"/.test(app));
   ["src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx", "src/screens/Guardian.jsx"].forEach(function(f){
     var s = fs.readFileSync(f, "utf8");

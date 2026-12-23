@@ -10,7 +10,7 @@ import { useTheme } from "../theme/ThemeProvider";
 // live from real strategies only.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-var CARD="#101318",BD="#20242D";
+var CARD="#1B2230",BD="#2A3447";
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472",BLUE="#3B82F6",UP="#22C55E",WARN="#F97316";
 
 export default function StrategyBuilderHome(props){

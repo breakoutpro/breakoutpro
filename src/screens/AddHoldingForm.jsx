@@ -8,7 +8,7 @@ import { useTheme } from "../theme/ThemeProvider";
 // instance passed down - no new hook.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-var CARD="#101318",BD="#20242D";
+var CARD="#1B2230",BD="#2A3447";
 var T1="#FFFFFF",T2="#B8C1CC",BLUE="#3B82F6";
 
 function inputStyle(){

@@ -7,9 +7,9 @@ import SettingsAlerts from "./SettingsAlerts";
 import { useTheme } from "../theme/ThemeProvider";
 import { useDensity } from "../theme/density";
 
-var DB = "#050505";
-var CB = "#101318";
-var BD = "#20242D";
+var DB = "#12161F";
+var CB = "#1B2230";
+var BD = "#2A3447";
 var G = "#4D8DF8";
 var G2 = "#4D8DF8";
 var R = "#94A3B8";
@@ -159,8 +159,7 @@ export default function SettingsScreen(props) {
         <div role="radiogroup" aria-label={t("set.theme_aria")} style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
           {[
             {id:"light", label:t("set.light"), sw:["#F4F6FA","#FFFFFF","#2563EB"]},
-            {id:"dark", label:t("set.dark"), sw:["#0B1220","#131C2E","#4D8DF8"]},
-            {id:"amoled", label:t("set.amoled"), sw:["#000000","#0A0A0A","#4D8DF8"]},
+            {id:"dark", label:t("set.dark"), sw:["#12161F","#1B2230","#4C8DF6"]},
             {id:"system", label:t("set.system"), sw:null}
           ].map(function(m){
             var act = theme.mode==m.id;
@@ -172,7 +171,7 @@ export default function SettingsScreen(props) {
                   </span>
                 ) : (
                   <span aria-hidden="true" style={{display:"flex",width:44,height:18,borderRadius:5,overflow:"hidden",border:"1px solid "+BD}}>
-                    <span style={{flex:1,background:"#F4F6FA"}}></span><span style={{flex:1,background:"#0B1220"}}></span>
+                    <span style={{flex:1,background:"#F4F6FA"}}></span><span style={{flex:1,background:"#12161F"}}></span>
                   </span>
                 )}
                 <span style={{overflowWrap:"anywhere",textAlign:"center"}}>{m.label}{act ? " \u2713" : ""}</span>

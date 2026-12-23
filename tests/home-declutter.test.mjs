@@ -37,13 +37,15 @@ test("top movers: five biggest absolute moves", function(){
   assert.deepEqual(topMovers(m, 5).map(function(r){ return r.sym; }), ["G", "B", "C", "A", "F"]);
 });
 
-test("theme palettes: crisp light and concept dark navy", function(){
+test("theme palettes: crisp light and soft charcoal dark", function(){
   // Dec 17 2026: white #FFFFFF page with light grey #F8FAFC cards.
-  // Dec 18 2026: dark is the concept's dark navy.
+  // Dec 23 2026: dark is soft charcoal (#12161F page, #1B2230 cards, #2A3447 borders, #F1F5F9 text).
   assert.equal(THEMES.light.bg.toLowerCase(), "#ffffff");
   assert.equal(THEMES.light.card.toLowerCase(), "#f8fafc");
-  assert.equal(THEMES.dark.bg.toLowerCase(), "#060b18");
-  assert.equal(THEMES.dark.card.toLowerCase(), "#0d1628");
+  assert.equal(THEMES.dark.bg.toLowerCase(), "#12161f");
+  assert.equal(THEMES.dark.card.toLowerCase(), "#1b2230");
+  assert.equal(THEMES.dark.border.toLowerCase(), "#2a3447");
+  assert.equal(THEMES.dark.text1.toLowerCase(), "#f1f5f9");
   assert.equal(THEMES.light.scheme, "light");
   assert.equal(THEMES.dark.scheme, "dark");
 });

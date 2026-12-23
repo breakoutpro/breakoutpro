@@ -3,30 +3,32 @@
 // Supports exactly two official themes: Dark and Light (plus System, which resolves
 // to one of the two based on OS preference). Rules: no backtick, no triple-equals, ASCII.
 
-// ---- DARK NAVY THEME (DEFAULT since Dec 18 2026, Breakout Pro concept) ----
-// Deep navy page, navy cards, blue accent. Light stays one tap away (sun /
-// moon toggle in the header, and Settings > Theme).
+// ---- DARK THEME: SOFT CHARCOAL (Dec 23 2026, his ask) ----
+// Replaces the old near-black navy. Institutional slate / charcoal like
+// TradingView and Kite dark mode, readable outdoors in daylight: #12161F page,
+// #1B2230 cards, #2A3447 subtle borders, crisp #F1F5F9 text. Light is the
+// default; Dark stays one tap away (sun / moon toggle, Settings > Theme).
 var DARK = {
   scheme:"dark",
   // backgrounds
-  bg:"#060B18", bgAlt:"#0A1122",
-  card:"#0D1628", card2:"#0A1222",
+  bg:"#12161F", bgAlt:"#161B26",
+  card:"#1B2230", card2:"#202838",
   // borders
-  border:"#1C2A47", border2:"#152038",
+  border:"#2A3447", border2:"#232C3D",
   // text
-  text1:"#FFFFFF", text2:"#A9B4C8", text3:"#7884A0",
+  text1:"#F1F5F9", text2:"#B8C2D3", text3:"#8C97AB",
   // semantic (market data only)
-  up:"#22C55E", down:"#FF5A5F",
+  up:"#22C55E", down:"#F05252",
   // accents
-  blue:"#3B82F6", blueSoft:"rgba(59,130,246,0.14)",
+  blue:"#4C8DF6", blueSoft:"rgba(76,141,246,0.16)", accent:"#4C8DF6",
   gold:"#FACC15", warn:"#F97316",
   // brand
   brand:"#2F7BFF", brandDark:"#1D5BFF",
   // overlay
-  overlay:"rgba(2,6,16,0.75)"
+  overlay:"rgba(10,13,20,0.72)"
 };
 
-// ---- LIGHT THEME (default Dec 17 - Dec 18 2026, now the second theme) ----
+// ---- LIGHT THEME (the default again since Dec 23 2026, his ask) ----
 // Institutional daytime look: pure white #FFFFFF page, light grey #F8FAFC
 // cards, dark slate #0F172A text, subtle slate borders. Dark stays one tap
 // away (sun / moon toggle in the header, and Settings > Theme).
@@ -38,7 +40,7 @@ var LIGHT = {
   // Dec 18 follow-up: stronger text so the light theme reads with impact.
   text1:"#0B1220", text2:"#1E293B", text3:"#475569",
   up:"#047857", down:"#DC2626",
-  blue:"#1D5BFF", blueSoft:"rgba(29,91,255,0.10)",
+  blue:"#1D5BFF", blueSoft:"rgba(29,91,255,0.10)", accent:"#1D5BFF",
   gold:"#A16207", warn:"#C2410C",
   brand:"#047857", brandDark:"#065F46",
   overlay:"rgba(15,23,42,0.4)"
@@ -85,20 +87,22 @@ export function deviceFor(w){
 // Reuses the existing "bp_theme" key already present in this file - no
 // new/duplicate localStorage key introduced.
 export function loadThemeMode(){
-  // Dark navy is the default on open (Dec 18 concept). Only a theme the user
-  // picked themselves (saved by setTheme) overrides it.
-  try{ return localStorage.getItem("bp_theme")||"dark"; }catch(e){ return "dark"; }
+  // Crisp Light is the default on open (Dec 23, his ask). Only a theme the
+  // user picked themselves (saved by setTheme) overrides it.
+  try{ return localStorage.getItem("bp_theme")||"light"; }catch(e){ return "light"; }
 }
 export function saveThemeMode(m){ try{ localStorage.setItem("bp_theme",m); }catch(e){} }
 export function systemPrefersDark(){
   try{ return window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches; }catch(e){ return false; }
 }
 // Resolve a mode (dark/light/system) to an actual palette. Any legacy saved
-// preference (e.g. a previously-selected "amoled") safely falls back to DARK.
+// preference (e.g. a previously-selected "amoled" pitch black) gets the soft
+// charcoal DARK palette - there is no pitch-black theme any more.
 export function resolveTheme(mode){
   var m=mode||loadThemeMode();
   if(m=="system") m=systemPrefersDark()?"dark":"light";
-  return THEMES[m] || DARK;
+  if(m=="amoled") m="dark";
+  return THEMES[m] || LIGHT;
 }
 
 
@@ -110,7 +114,8 @@ export function applyThemeToDocument(mode){
   try{
     var m = mode || loadThemeMode();
     if(m=="system") m = systemPrefersDark() ? "dark" : "light";
-    var pal = THEMES[m] || DARK;
+    if(m=="amoled") m = "dark";
+    var pal = THEMES[m] || LIGHT;
     var root = document.documentElement;
     root.setAttribute("data-theme", m);
     root.style.colorScheme = m;

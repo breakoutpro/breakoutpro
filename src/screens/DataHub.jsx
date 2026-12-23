@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useDataHubCategories } from "./DataHubData";
 
 import { useTheme } from "../theme/ThemeProvider";
-var BG="#050505",CARD="#101318",BD="rgba(255,255,255,0.07)";
+var BG="#12161F",CARD="#1B2230",BD="rgba(255,255,255,0.07)";
 var BLUE="#3B82F6";
 var UP="#22C55E",DOWN="#EF4444";
 var T1="#FFFFFF",T2="#9CA3AF",T3="#5B6472";

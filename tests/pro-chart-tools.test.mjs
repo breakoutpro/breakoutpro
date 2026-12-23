@@ -129,9 +129,10 @@ test("timeframes: 1h added end to end, TradingView resolutions map both ways", f
   assert.match(pc, /"1h":\s+\{ base:"60", n:1, days:89,\s+y:\["60m", "3mo", 1\] \}/);
 });
 
-test("one chart: the Chart tab uses ProChart and the old Yahoo SVG chart is gone", function(){
+test("one chart: the Chart tab uses the shared Scalper chart (ProChart) and the old Yahoo SVG chart is gone", function(){
   var ch = read("src/screens/Chart.jsx");
-  assert.ok(ch.indexOf("<ProChart") >= 0);
+  assert.ok(ch.indexOf("<ScalperChart") >= 0);
+  assert.ok(read("src/components/ScalperChart.jsx").indexOf("<ProChart") >= 0);
   assert.ok(ch.indexOf("/api/history") < 0 && ch.indexOf("<svg width={W}") < 0);
   var pc = read("src/components/ProChart.jsx");
   ["DrawToolbar", "StudiesMenu", "attachPrimitive", "CHART_TIMEFRAMES", "loadCandles"].forEach(function(k){ assert.ok(pc.indexOf(k) >= 0, k); });

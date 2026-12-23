@@ -6,7 +6,7 @@ import { useTheme } from "../theme/ThemeProvider";
 // Launch polish: MarketBadge, ApiHealth, OfflineBanner, AlertHistory, FirstRunTutorial.
 // Lightweight, reusable. Rules: no backtick, no triple-equals, ASCII.
 
-var CARD="#101318",CARD2="#0B0E13",BD="#1B2330",BD2="#141821";
+var CARD="#1B2230",CARD2="#202838",BD="#2A3447",BD2="#232C3D";
 var UP="#4D8DF8",DOWN="#F59E42",BLUE="#3B82F6",WARN="#F97316";   // neutral fallbacks, no red/green
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472",BRAND="#4D8DF8";
 

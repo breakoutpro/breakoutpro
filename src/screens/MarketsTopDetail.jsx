@@ -8,7 +8,7 @@ import { useTheme } from "../theme/ThemeProvider";
 // shared quote store); with no answer the header says "Data unavailable".
 // Pure black, green/red only for direction. Rules: no backtick, no triple-equals, ASCII.
 
-var BG="#050505",CARD="#101318",CARD2="#0B0E13",BD="#1B2330";
+var BG="#12161F",CARD="#1B2230",CARD2="#202838",BD="#2A3447";
 var UP="#22C55E",DOWN="#EF4444";
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472";
 

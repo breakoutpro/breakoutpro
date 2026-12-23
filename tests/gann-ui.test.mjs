@@ -110,7 +110,7 @@ test("wiring: Chart screen hosts the Gann panel and its line on the Pro chart, t
   assert.match(ch, /import GannPanel from "\.\/GannPanel"/);
   assert.match(ch, /<GannPanel candles=\{gannCandles\} tf=\{tf\} symLabel=\{symbol\} onLine=\{setGann\} setTab/);
   assert.match(ch, /overlays=\{overlays\}/, "the Gann line is drawn on the one Pro chart");
-  assert.match(ch, /import ProChart from "\.\.\/components\/ProChart"/);
+  assert.match(ch, /import ScalperChart from "\.\.\/components\/ScalperChart"/);
   assert.match(ch, /useWatchlist\(\)/);
   assert.match(ch, /symbols\.map\(function\(s,i\)/);
   assert.match(ch, /lineSeries\(visible, gann\.line\)/);

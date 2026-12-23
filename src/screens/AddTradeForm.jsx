@@ -7,7 +7,7 @@ import { useTheme } from "../theme/ThemeProvider";
 // via the shared useTradingJournal instance passed down - no new hook.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-var CARD="#101318",BD="#20242D";
+var CARD="#1B2230",BD="#2A3447";
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472",BLUE="#3B82F6";
 
 function inputStyle(){

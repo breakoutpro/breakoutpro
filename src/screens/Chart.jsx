@@ -5,12 +5,13 @@ import { normalizeSymbol } from "../alerts/alertRules";
 import { useStockSearch } from "../market/instruments";
 import { CHART_TIMEFRAMES } from "../market/chartDatafeed";
 import { lineSeries } from "../gann/gannMath";
-import ProChart from "../components/ProChart";
+import ScalperChart from "../components/ScalperChart";
 import GannPanel from "./GannPanel";
 
 // BreakoutPro - Chart.jsx (Chart tab)
 // Full-screen TradingView-style chart: any NSE stock or index, drawing tools, indicators,
-// timeframes 1m to 1W, chart types, full screen. The chart itself is components/ProChart.jsx,
+// timeframes 1m to 1W, chart types, full screen. The chart itself is components/ScalperChart.jsx
+// (ProChart with the Scalper prior-day CPR / PDH / PDL lines),
 // the same chart Range Intelligence and Scalper use, so there is one chart in the app, not two.
 // The Gann 1x1 tool (GannPanel) works on the same candles; its line is drawn on the chart in blue
 // (a tool line, not a market direction). Gann works on 5m, 15m, 1h and 1D.
@@ -117,7 +118,7 @@ export default function ChartScreen(props){
       ) : null}
 
       <div style={{ height:"calc(100vh - 190px)", minHeight:440, marginBottom:10, display:"flex", flexDirection:"column" }}>
-        <ProChart key={symbol} symbol={symbol} fill={true} left={picker} overlays={overlays}
+        <ScalperChart key={symbol} symbol={symbol} fill={true} left={picker} overlays={overlays}
           onTf={function(t){ setTf(t); setCandles([]); setGann(null); }} onData={setCandles}/>
       </div>
 

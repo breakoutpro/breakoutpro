@@ -12,7 +12,7 @@ import { useTheme } from "../theme/ThemeProvider";
 // hook call anywhere in this subtree.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-var CB="#101318",BD="#20242D";
+var CB="#1B2230",BD="#2A3447";
 var T1="#FFFFFF",T2="#8899BB",T3="#5B6472",UP="#22C55E";
 
 export default function PracticeZone(props){

@@ -6,7 +6,8 @@ import QuoteBadge from "../market/QuoteBadge";
 import { getLang } from "../i18n/translations";
 import { useSmartWatch, addSmart, removeSmart } from "../hooks/useSmartWatch";
 import UpgradeModal from "../components/UpgradeModal";
-import ProChart from "../components/ProChart";
+import ScalperChart from "../components/ScalperChart";
+import FullScreenBar from "../components/FullScreenBar";
 import { Card, CapTag, SectorTags, RangeBox, LevelCounter, SummaryCard, UNAVAILABLE, rs } from "./range/RangeParts";
 
 // BreakoutPro - StockRange.jsx
@@ -18,7 +19,8 @@ import { Card, CapTag, SectorTags, RangeBox, LevelCounter, SummaryCard, UNAVAILA
 //      a status badge (Tight Range-Bound / Range-Bound / Near Breakout / Trending)
 //   3. Price rejection and bounce counter at the key resistance and support zones
 //   4. Plain-language summary with a one-tap Telugu / Hindi / English selector
-// The Pro chart stays one tap away ("Show chart"), off by default, to keep the screen clear.
+// The chart stays one tap away ("Show chart"), off by default, to keep the screen clear. Dec 23: it
+// is the same Scalper chart as Scalper Mode (components/ScalperChart.jsx): same CPR, PDH / PDL, VWAP.
 // Data: /api/market?action=profile (Yahoo daily candles, delayed) and the shared live quote store.
 // Missing data shows "Data unavailable", never a made-up number. Data only, not advice.
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -95,15 +97,11 @@ export default function StockRange(props){
   var up = hasChg ? chg >= 0 : true;
 
   return (
-    <div style={{ background:c.bg, minHeight:"100vh", padding:"12px 12px 90px", color:c.text1, maxWidth:900, margin:"0 auto", boxSizing:"border-box" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}>
-        <button onClick={props.onBack} aria-label="Back" style={{ background:c.card, border:"1px solid " + c.border, borderRadius:10, width:36, height:36, color:c.text1, fontSize:18, cursor:"pointer" }}>&#8249;</button>
-        <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontSize:11, color:c.blue, fontWeight:900, letterSpacing:1 }}>RANGE INTELLIGENCE</div>
-          <div style={{ fontSize:13, color:c.text2, fontWeight:700 }}>{sym ? "3-month range, key levels, plain summary" : "Pick a stock"}</div>
-        </div>
-        {sym ? <button onClick={function(){ setStock(null); setProf({ loading:false, data:null, error:false }); }} style={{ background:"none", border:"1px solid " + c.border, borderRadius:10, padding:"7px 10px", color:c.text2, fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>Change</button> : null}
-      </div>
+    <div style={{ background:c.bg, minHeight:"100vh", color:c.text1 }}>
+      {/* Dec 23 (his ask): full screen - only this 44px bar on top (the app hides its header, ticker and tabs). */}
+      <FullScreenBar title={sym || "Range Intelligence"} sub={sym ? "Range Intelligence" : null} onBack={props.onBack}
+        right={sym ? <button onClick={function(){ setStock(null); setProf({ loading:false, data:null, error:false }); }} style={{ background:"none", border:"1px solid " + c.border, borderRadius:8, padding:"5px 10px", color:c.text2, fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>Change</button> : null}/>
+    <div style={{ padding:"8px 10px 90px", maxWidth:900, margin:"0 auto", boxSizing:"border-box" }}>
 
       {!sym ? <Picker onPick={setStock}/> : null}
 
@@ -142,12 +140,13 @@ export default function StockRange(props){
       {sym ? <div style={{ marginBottom:12 }}>
         <button onClick={function(){ setChart(!chart); }} aria-expanded={chart}
           style={{ width:"100%", background:"none", border:"1px solid " + c.border, borderRadius:10, padding:"10px", color:c.text2, fontWeight:800, fontSize:13, cursor:"pointer", fontFamily:"inherit" }}>{chart ? "Hide chart" : "Show chart"}</button>
-        {chart ? <div style={{ marginTop:10 }}><ProChart symbol={sym} height={340} quick={true}/></div> : null}
+        {chart ? <div style={{ marginTop:10 }}><ScalperChart symbol={sym} height={360}/></div> : null}
       </div> : null}
 
       <div style={{ fontSize:10, color:c.text3, textAlign:"center", lineHeight:1.5, padding:"0 8px" }}>Educational only. Not SEBI registered. Not investment advice. Past price data, the decision is yours.</div>
 
       <UpgradeModal open={modal} symbol={sym} onClose={function(){ setModal(false); }} onPlans={function(){ setModal(false); if(props.setTab) props.setTab("sub"); }}/>
+    </div>
     </div>
   );
 }

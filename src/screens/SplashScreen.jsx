@@ -9,7 +9,7 @@ import { BRAND } from "../brand/brandMark";
 // wordmark, tagline and the real features of the app. No image load.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-var BG="#04060D",T1="#FFFFFF",T2="#9CA3AF",BLUE="#3B82F6";
+var BG="#12161F",T1="#FFFFFF",T2="#9CA3AF",BLUE="#3B82F6";
 
 var FEATURES=[
   {id:"scanners",name:"Scanners"},

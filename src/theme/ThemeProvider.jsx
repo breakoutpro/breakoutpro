@@ -12,7 +12,7 @@ export function ThemeProvider(props){
   var [palette,setPalette] = useState(resolveTheme(loadThemeMode()));
   var [winW,setWinW] = useState(function(){ try{ return window.innerWidth; }catch(e){ return 430; } });
 
-  // paint html/body + browser UI colour whenever the mode changes (default: Pitch Dark)
+  // paint html/body + browser UI colour whenever the mode changes (default: Light)
   useEffect(function(){ applyThemeToDocument(mode); },[mode]);
 
   // react to window resize for responsive device detection
@@ -43,7 +43,7 @@ export function ThemeProvider(props){
 // Hook: const { c, device, mode, setTheme } = useTheme();
 export function useTheme(){
   var ctx = useContext(ThemeContext);
-  if(!ctx) return { mode:"dark", setTheme:function(){}, c:resolveTheme(loadThemeMode()), winW:430, device:"mobile" };
+  if(!ctx) return { mode:loadThemeMode(), setTheme:function(){}, c:resolveTheme(loadThemeMode()), winW:430, device:"mobile" };
   return ctx;
 }
 

@@ -5,7 +5,7 @@ import { useSmartAlerts } from "../hooks/useSmartAlerts";
 import { t, useLang } from "../i18n/translations";
 
 import { useTheme } from "../theme/ThemeProvider";
-var BG="#050505",CARD="#101318",CARD2="#0B0E13",BD="rgba(255,255,255,0.07)",BD2="#141821";
+var BG="#12161F",CARD="#1B2230",CARD2="#202838",BD="rgba(255,255,255,0.07)",BD2="#232C3D";
 var BLUE="#3B82F6",BLUE2="#60A5FA";
 var UP="#22C55E",DOWN="#EF4444",T1="#FFFFFF",T2="#9CA3AF",T3="#5B6472";
 

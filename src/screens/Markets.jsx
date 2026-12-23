@@ -108,7 +108,7 @@ export default function MarketsScreen(props) {
 
   return (
     <div style={{background:DB,minHeight:"100%",paddingBottom:80,fontFamily:"Inter,Arial,sans-serif"}}>
-      <div style={{background:CB,padding:D.on?"8px 16px":"12px 16px",borderBottom:"1px solid "+BD}}>
+      <div style={{background:CB,padding:D.on?"8px 16px":"8px 10px",borderBottom:"1px solid "+BD}}>
         <div style={{display:"flex",alignItems:"center",gap:8,background:"rgba(255,255,255,0.04)",border:"1px solid "+BD,borderRadius:9,padding:D.on?"6px 12px":"8px 12px",marginBottom:D.on?8:12}}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={T2} strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input style={{flex:1,background:"none",border:"none",outline:"none",fontSize:12,color:T1,fontFamily:"inherit"}} placeholder={t("mk.search_all","Search any NSE stock")+(srch.count?" ("+srch.count.toLocaleString("en-IN")+")":"")} value={search} onChange={function(e){setSearch(e.target.value);}}/>
@@ -132,7 +132,7 @@ export default function MarketsScreen(props) {
 
       {/* SEARCH: full NSE instrument list */}
       {search?(
-        <div style={{margin:D.on?"8px 16px 0":"12px 16px 0"}}>
+        <div style={{margin:D.on?"8px 16px 0":"8px 10px 0"}}>
           <div style={{background:CB,borderRadius:D.on?12:16,border:"1px solid "+BD,overflow:"hidden"}}>
             {srch.hits.length==0?(
               <Unavailable loading={!srch.ready&&!srch.failed} text={srch.failed?t("mk.list_unavail","Stock list unavailable right now. Indices can still be searched."):t("mk.no_stocks")}/>
@@ -153,12 +153,11 @@ export default function MarketsScreen(props) {
         </div>
       ):null}
 
-      {!search&&activeTab=="stocks"?<MarketsTop setTab={props.setTab} onStock={openStock}/>:null}
+      {!search&&activeTab=="stocks"?<MarketsTop setTab={props.setTab} onStock={openStock} onTool={props.onTool}/>:null}
 
       {/* STOCKS: NIFTY 50 constituents */}
       {!search&&activeTab=="stocks"?(
-        <div style={{margin:D.on?"8px 16px 0":"12px 16px 0"}}>
-          <div style={{fontSize:12,color:T3,marginBottom:8}}>{t("mk.search_note","Search above for any NSE stock.")} {t("md.delay_note","Each price shows the time it was last updated.")}</div>
+        <div style={{margin:D.on?"8px 16px 0":"8px 10px 0"}}>
           <div style={Object.assign({background:CB,borderRadius:D.on?12:16,border:"1px solid "+BD,overflow:"hidden"}, D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(min(100%, 440px), 1fr))"} : {})}>
             {stockRows.length==0?(
               <Unavailable loading={scanLoading}/>
@@ -171,7 +170,7 @@ export default function MarketsScreen(props) {
 
       {/* INDICES */}
       {!search&&activeTab=="indices"?(
-        <div style={{padding:"12px 16px"}}>
+        <div style={{padding:D.on?"12px 16px":"8px 10px"}}>
           {INDEX_ITEMS.map(function(ix){
             var q=quotes[ix.sym];
             var has=q&&q.price!=null;
@@ -196,7 +195,7 @@ export default function MarketsScreen(props) {
 
       {/* SECTORS: NSE sector indices (scanner, real daily candles) */}
       {!search&&activeTab=="sectors"?(
-        <div style={{padding:"12px 16px"}}>
+        <div style={{padding:D.on?"12px 16px":"8px 10px"}}>
           {(scan.sectors||[]).length==0?<div style={{background:CB,border:"1px solid "+BD,borderRadius:16}}><Unavailable loading={scanLoading}/></div>:null}
           {(scan.sectors||[]).slice().sort(function(a,b){ return b.chgPct-a.chgPct; }).map(function(s){
             var up=s.chgPct>=0;
@@ -217,7 +216,7 @@ export default function MarketsScreen(props) {
 
       {/* 52W HIGH/LOW among the NIFTY 50 */}
       {!search&&activeTab=="52w"?(
-        <div style={{padding:"12px 16px"}}>
+        <div style={{padding:D.on?"12px 16px":"8px 10px"}}>
           <div style={{fontSize:12,fontWeight:700,color:TH.up,letterSpacing:0.8,marginBottom:8}}>{t("mk.52w_high")}</div>
           <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,overflow:"hidden",marginBottom:16}}>{W52List({rows:nearHigh,high:true})}</div>
           <div style={{fontSize:12,fontWeight:700,color:TH.down,letterSpacing:0.8,marginBottom:8}}>{t("mk.52w_low")}</div>
@@ -228,7 +227,7 @@ export default function MarketsScreen(props) {
 
       {/* VOLUME vs 15-session average among the NIFTY 50 */}
       {!search&&activeTab=="volume"?(
-        <div style={{padding:"12px 16px"}}>
+        <div style={{padding:D.on?"12px 16px":"8px 10px"}}>
           <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8,marginBottom:8}}>{t("mk.vol_ratio_head","VOLUME VS 15-SESSION AVERAGE")}</div>
           <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,overflow:"hidden",marginBottom:8}}>
             {volLeaders.length==0?<Unavailable loading={scanLoading}/>:volLeaders.map(function(s,i){

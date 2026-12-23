@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { nowT } from "../utils/helpers";
 
 import { useTheme } from "../theme/ThemeProvider";
+import FullScreenBar from "../components/FullScreenBar";
 var DB = "#07111F";
 var CB = "#12233D";
 var BD = "#203A5A";
@@ -157,6 +158,7 @@ export default function AdminShare(props) {
 
   var isAdmin = props.isAdmin || false;
   var setTab = props.setTab || function(){};
+  var back = props.onBack || function(){ setTab("home"); };
   var [step, setStep] = useState(1);
   var [tmpl, setTmpl] = useState(TEMPLATES[0]);
   var [fields, setFields] = useState({stock:"",price:"",level:"",note:"",headline:"",impact:"Bullish",change:""});
@@ -167,12 +169,13 @@ export default function AdminShare(props) {
 
   if(!isAdmin) {
     return (
-      <div style={{background:DB,minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"Inter,sans-serif",padding:24}}>
-        <div style={{textAlign:"center"}}>
+      <div style={{background:DB,minHeight:"100vh",fontFamily:"Inter,sans-serif"}}>
+        <FullScreenBar title="Admin Share" onBack={back}/>
+        <div style={{textAlign:"center",padding:"48px 24px"}}>
           <div style={{fontSize:32,marginBottom:16}}>&#128274;</div>
           <div style={{fontSize:16,fontWeight:800,color:T1,marginBottom:8}}>Admin Only</div>
           <div style={{fontSize:12,color:T2,marginBottom:24}}>Only for Breakout Pro admin</div>
-          <button onClick={function(){setTab("home");}} style={{background:"rgba(255,255,255,0.06)",border:"1px solid "+BD,borderRadius:10,padding:"12px 24px",color:T1,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Go Back</button>
+          <button onClick={back} style={{background:"rgba(255,255,255,0.06)",border:"1px solid "+BD,borderRadius:10,padding:"12px 24px",color:T1,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Go Back</button>
         </div>
       </div>
     );
@@ -215,19 +218,10 @@ export default function AdminShare(props) {
     <div style={{background:DB,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:80}}>
 
       {/* Header */}
-      <div style={{background:CB,padding:"12px 16px",borderBottom:"1px solid "+BD}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
-          <div style={{display:"flex",alignItems:"center",gap:12}}>
-            <button onClick={function(){setTab("home");}} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:14,cursor:"pointer",flexShrink:0}}>&#8592;</button>
-            <div>
-              <div style={{fontSize:18,fontWeight:900,color:T1}}>Admin <span style={{color:BLUE}}>Share</span></div>
-              <div style={{fontSize:12,color:T2}}>Create + Share market alerts to social media</div>
-            </div>
-          </div>
-          <div style={{background:"rgba(37,99,235,0.15)",border:"1px solid rgba(37,99,235,0.3)",borderRadius:20,padding:"4px 12px"}}>
-            <span style={{fontSize:12,fontWeight:700,color:BLUE}}>ADMIN ONLY</span>
-          </div>
-        </div>
+      {/* Dec 23 (his ask): full screen - the one 44px Back bar (no app header, ticker or tabs). */}
+      <FullScreenBar title="Admin Share" sub="Share market posts" onBack={back}
+        right={<span style={{fontSize:11,fontWeight:700,color:BLUE,background:"rgba(37,99,235,0.15)",border:"1px solid rgba(37,99,235,0.3)",borderRadius:20,padding:"3px 10px"}}>ADMIN ONLY</span>}/>
+      <div style={{background:CB,padding:"8px 12px",borderBottom:"1px solid "+BD}}>
         {/* Steps indicator */}
         <div style={{display:"flex",gap:4}}>
           {["Template","Details","Preview & Share"].map(function(s,i){

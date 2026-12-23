@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAcademyProgress } from "../hooks/useAcademyProgress";
 import { useResponsive } from "../hooks/useResponsive";
 import { useDensity } from "../theme/density";
@@ -7,6 +7,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { t, useLang } from "../i18n/translations";
 import OptionsLiveAnalytics from "./options/OptionsLiveAnalytics";
 import PayoffAnalyzer from "./options/PayoffAnalyzer";
+import FullScreenBar from "../components/FullScreenBar";
 
 // BreakoutPro - OptionsIntelPro.jsx
 // Options Intelligence Pro. Live OI buildup / Max Pain / PCR and the payoff analyzer
@@ -18,7 +19,7 @@ import PayoffAnalyzer from "./options/PayoffAnalyzer";
 // storage keys as the rest of Trading Academy, not a second system.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-var CARD="#101318",BD="#20242D";
+var CARD="#1B2230",BD="#2A3447";
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472",BLUE="#3B82F6",UP="#22C55E",R="#EF4444",WARN="#F97316";
 
 // Standard normal CDF approximation (Abramowitz & Stegun 26.2.17) - a
@@ -62,6 +63,15 @@ var SECTIONS = [
   { id:"quiz", label:"Mini Quiz (10 Questions)", ic:"&#10067;" }
 ];
 
+// Dec 23 (his ask): live actionable tools stay front and center; every learning simulator
+// (sample or practice data only) is grouped under ONE "Learning Lab" tab.
+var LIVE_IDS = ["live", "payoff"];
+// App screens opened from the Live Tools list (Range Intelligence, Breakouts), via props.onOpenTool.
+var LIVE_LINKS = [
+  { tab:"rangeintel", label:"Range Intelligence", ic:"&#128207;" },
+  { tab:"breakoutscan", label:"Breakouts", ic:"&#128640;" }
+];
+
 export default function OptionsIntelPro(props){
 
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
@@ -75,44 +85,51 @@ export default function OptionsIntelPro(props){
   var D = useDensity();
   var [section, setSection] = useState(props.initialSection || null);
   var [liveSym, setLiveSym] = useState("NIFTY");
+  var [hubTab, setHubTab] = useState("live");
+  // Dec 23: the app shows an Options tool full screen (no header, ticker or tabs); the hub keeps them.
+  var onSectionChange = props.onSectionChange;
+  useEffect(function(){ if(onSectionChange) onSectionChange(section); }, [section]);
 
   if(!section){
     var quizDone = progress.isComplete("oip_quiz");
-    return (
-      <div style={{background:theme.c.bg,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:40}}>
-        <div style={{background:CARD,padding:D.headPad,borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:12}}>
-          <button onClick={onBack} style={{background:theme.c.card2,border:"none",borderRadius:8,width:D.back,height:D.back,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>
-          <div>
-            <div style={{fontSize:16,fontWeight:800,color:T1}}>Options Intelligence Pro</div>
-            <div style={{fontSize:12,color:T2}}>{onOpenLiveChain ? t("opt.sub_live") : t("opt.sub_off")}</div>
+    var rowPad = responsive.isMobile ? "11px 12px" : "10px 14px";
+    var row = function(key, ic, label, onClick, right){
+      return (
+        <div key={key} onClick={onClick} style={{background:CARD,border:"1px solid "+BD,borderRadius:10,padding:rowPad,cursor:"pointer",minWidth:0,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}>
+          <div style={{display:"flex",alignItems:"center",gap:10,minWidth:0}}>
+            <span style={{fontSize:15,flexShrink:0}} dangerouslySetInnerHTML={{__html:ic}}/>
+            <span style={{fontSize:13,fontWeight:700,color:T1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{label}</span>
           </div>
+          {right || <span style={{color:T3,fontSize:16,flexShrink:0}}>&#8250;</span>}
         </div>
-        <div style={{padding:responsive.isMobile?12:(D.on?12:16)}}>
-          {onOpenLiveChain ? (
-            <div onClick={onOpenLiveChain} style={{background:theme.c.blueSoft,border:"1px solid "+theme.c.blue,borderRadius:14,padding:responsive.isMobile?"12px 14px":(D.on?"10px 14px":16),marginBottom:D.on?10:14,cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}>
-              <div style={{display:"flex",alignItems:"center",gap:10,minWidth:0}}>
-                <span style={{width:8,height:8,borderRadius:"50%",background:theme.c.blue,flexShrink:0}}></span>
-                <div style={{minWidth:0}}>
-                  <div style={{fontSize:13,fontWeight:800,color:T1}}>{t("opt.live_chain")}</div>
-                  <div style={{fontSize:11,color:T2}}>{t("opt.live_chain_sub")}</div>
-                </div>
-              </div>
-              <span style={{color:T3,fontSize:16,flexShrink:0}}>&#8250;</span>
-            </div>
-          ) : null}
-          <div style={D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(min(100%, 340px), 1fr))",gap:8} : null}>
-          {SECTIONS.map(function(s){
-            return (
-              <div key={s.id} onClick={function(){setSection(s.id);}} style={{background:CARD,border:"1px solid "+BD,borderRadius:14,padding:responsive.isMobile?"12px 14px":(D.on?"10px 14px":16),marginBottom:D.on?0:10,cursor:"pointer",minWidth:0,display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}>
-                <div style={{display:"flex",alignItems:"center",gap:10,minWidth:0}}>
-                  <span style={{fontSize:16,flexShrink:0}} dangerouslySetInnerHTML={{__html:s.ic}}/>
-                  <span style={{fontSize:12,fontWeight:700,color:T1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{t("opt.m."+s.id, s.label)}</span>
-                </div>
-                {s.id=="quiz" && quizDone ? <span style={{fontSize:11,fontWeight:700,color:BLUE,flexShrink:0}}>{t("opt.completed")}</span> : <span style={{color:T3,fontSize:16,flexShrink:0}}>&#8250;</span>}
-              </div>
-            );
-          })}
+      );
+    };
+    var grid = {display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(min(100%, 320px), 1fr))",gap:6};
+    var tabBtn = function(on){ return {flex:1,height:34,background:on?theme.c.blueSoft:"transparent",border:"1px solid "+(on?BLUE:BD),borderRadius:8,color:on?BLUE:T2,fontSize:13,fontWeight:on?800:600,cursor:"pointer",fontFamily:"inherit"}; };
+    var liveSections = SECTIONS.filter(function(s){ return LIVE_IDS.indexOf(s.id) >= 0; });
+    var labSections = SECTIONS.filter(function(s){ return LIVE_IDS.indexOf(s.id) < 0; });
+    return (
+      <div style={{background:theme.c.bg,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:24}}>
+        <FullScreenBar title="Options Intelligence Pro" onBack={onBack}/>
+        <div style={{padding:responsive.isMobile?"8px 8px":"10px 12px"}}>
+          <div role="tablist" style={{display:"flex",gap:6,marginBottom:8}}>
+            <button role="tab" aria-selected={hubTab=="live"} onClick={function(){setHubTab("live");}} style={tabBtn(hubTab=="live")}>Live Tools</button>
+            <button role="tab" aria-selected={hubTab=="lab"} onClick={function(){setHubTab("lab");}} style={tabBtn(hubTab=="lab")}>Learning Lab</button>
           </div>
+          {hubTab=="live" ? (
+            <div style={grid}>
+              {onOpenLiveChain ? row("chain", "&#128994;", t("opt.live_chain"), onOpenLiveChain) : null}
+              {liveSections.map(function(s){ return row(s.id, s.ic, t("opt.m."+s.id, s.label), function(){setSection(s.id);}); })}
+              {props.onOpenTool ? LIVE_LINKS.map(function(l){ return row(l.tab, l.ic, l.label, function(){ props.onOpenTool(l.tab); }); }) : null}
+            </div>
+          ) : (
+            <div style={grid}>
+              {labSections.map(function(s){
+                var right = s.id=="quiz" && quizDone ? <span style={{fontSize:11,fontWeight:700,color:BLUE,flexShrink:0}}>{t("opt.completed")}</span> : null;
+                return row(s.id, s.ic, t("opt.m."+s.id, s.label), function(){setSection(s.id);}, right);
+              })}
+            </div>
+          )}
           {/* No disclaimer box here: the one SEBI disclaimer line is the app footer. */}
         </div>
       </div>
@@ -120,12 +137,10 @@ export default function OptionsIntelPro(props){
   }
 
   return (
-    <div style={{background:theme.c.bg,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:40}}>
-      <div style={{background:CARD,padding:D.headPad,borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:12}}>
-        <button onClick={function(){setSection(null);}} style={{background:theme.c.card2,border:"none",borderRadius:8,width:D.back,height:D.back,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>
-        <div style={{fontSize:14,fontWeight:800,color:T1}}>{t("opt.m."+section, SECTIONS.filter(function(s){return s.id==section;})[0].label)}</div>
-      </div>
-      <div style={{padding:16}}>
+    <div style={{background:theme.c.bg,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:24}}>
+      <FullScreenBar title={t("opt.m."+section, SECTIONS.filter(function(s){return s.id==section;})[0].label)} sub={LIVE_IDS.indexOf(section) < 0 ? "Learning Lab" : null}
+        onBack={function(){ if(LIVE_IDS.indexOf(section) < 0) setHubTab("lab"); setSection(null); }}/>
+      <div style={{padding:responsive.isMobile?"8px 8px":"10px 12px"}}>
         {section=="live" ? <OptionsLiveAnalytics sym={liveSym} setSym={setLiveSym} onPayoff={function(){setSection("payoff");}}/> : null}
         {section=="payoff" ? <PayoffAnalyzer sym={liveSym} setSym={setLiveSym}/> : null}
         {section=="greeks" ? <GreeksLearning/> : null}

@@ -8,8 +8,9 @@
 //                                   headlines about ONE stock only: Google News RSS search for the
 //                                   company, plus the market feeds, kept only when the headline names
 //                                   the stock (symbol or company name).
-// GET /api/news?logo=TCS             the stock's logo (its company site's icon, read on the server
-//                                   through Google's public site-icon service and CDN-cached a week).
+// GET /api/news?logo=TCS             the stock's logo (its company site's home-screen icon, else Google's
+//                                   or DuckDuckGo's public site-icon service), read on the server and
+//                                   CDN-cached a week. &why=1 lists what each source answered.
 //                                   404 when the stock has no known site or the icon is missing or too
 //                                   small to look sharp: the app then shows the initials badge.
 // Dec 23 (Investing.com-style cards): every item also carries image (the publisher's own photo
@@ -35,36 +36,68 @@ var CACHE = { market:null, marketAt:0, stock:{} };
 var MARKET_TTL = 60000, STOCK_TTL = 180000;
 
 var LOGO_TTL_S = 604800;
-var LOGO_MIN_PX = 32;
+var LOGO_MIN_PX = 16;
 
-function noLogo(res){
+function noLogo(res, why){
   res.setHeader("Cache-Control", "s-maxage=86400, stale-while-revalidate=86400");
-  return res.status(404).json({ ok:false, reason:"no_logo" });
+  return res.status(404).json(why ? { ok:false, reason:"no_logo", tried:why } : { ok:false, reason:"no_logo" });
 }
 
-// The stock's logo bytes, or a 404 so the app shows initials. Never a stand-in picture.
-async function sendLogo(res, sym){
-  var domain = logoDomain(sym);
-  if(!domain) return noLogo(res);
+// Width of an ICO's first image (byte 6, 0 means 256), or null when the bytes are not an ICO.
+function icoWidth(b){
+  if(!b || b.length < 7 || b[0] != 0 || b[1] != 0 || b[2] != 1 || b[3] != 0) return null;
+  return b[6] == 0 ? 256 : b[6];
+}
+
+// Where a company's icon is looked for, best first: the site's own home-screen icon (large),
+// then Google's and DuckDuckGo's public site-icon services.
+function logoSources(domain){
+  return [
+    "https://www." + domain + "/apple-touch-icon.png",
+    "https://" + domain + "/apple-touch-icon.png",
+    "https://www.google.com/s2/favicons?sz=128&domain=" + encodeURIComponent(domain),
+    "https://icons.duckduckgo.com/ip3/" + domain + ".ico"
+  ];
+}
+
+async function tryLogo(url){
   var ctl = typeof AbortController != "undefined" ? new AbortController() : null;
-  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, TIMEOUT_MS) : null;
+  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 5000) : null;
   try{
-    var r = await fetch("https://www.google.com/s2/favicons?sz=128&domain=" + encodeURIComponent(domain), { redirect:"follow", signal:ctl ? ctl.signal : undefined });
-    if(!r || !r.ok) return noLogo(res);
-    var type = String(r.headers.get("content-type") || "").toLowerCase();
-    if(type.indexOf("image/") != 0) return noLogo(res);
+    var r = await fetch(url, { redirect:"follow", headers:{ "User-Agent":"Mozilla/5.0 (compatible; BreakoutProLogo/1.0)", "Accept":"image/*" }, signal:ctl ? ctl.signal : undefined });
+    if(!r || !r.ok) return { ok:false, why:"http " + (r ? r.status : "none") };
+    var type = String(r.headers.get("content-type") || "").toLowerCase().split(";")[0].trim();
+    if(type.indexOf("image/") != 0) return { ok:false, why:"type " + type };
     var buf = new Uint8Array(await r.arrayBuffer());
-    if(!buf.length || buf.length > 300000) return noLogo(res);
+    if(!buf.length || buf.length > 300000) return { ok:false, why:"size " + buf.length };
     var w = pngWidth(buf);
-    if(w != null && w < LOGO_MIN_PX) return noLogo(res);
-    res.setHeader("Content-Type", type);
-    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=" + LOGO_TTL_S + ", stale-while-revalidate=" + LOGO_TTL_S);
-    return res.status(200).send(Buffer.from(buf));
+    if(w == null) w = icoWidth(buf);
+    if(w != null && w < LOGO_MIN_PX) return { ok:false, why:"small " + w };
+    return { ok:true, type:type, buf:buf, w:w };
   }catch(e){
-    return noLogo(res);
+    return { ok:false, why:"error" };
   }finally{
     if(timer) clearTimeout(timer);
   }
+}
+
+// The stock's logo bytes, or a 404 so the app shows initials. Never a stand-in picture.
+// ?why=1 lists what each source answered (for checking a symbol's logo).
+async function sendLogo(res, sym, why){
+  var domain = logoDomain(sym);
+  if(!domain) return noLogo(res, why ? ["no site for " + sym] : null);
+  var srcs = logoSources(domain), tried = [];
+  for(var i = 0; i < srcs.length; i++){
+    var got = await tryLogo(srcs[i]);
+    if(got.ok){
+      if(why){ res.setHeader("Cache-Control", "no-store"); return res.status(200).json({ ok:true, from:srcs[i], type:got.type, width:got.w, tried:tried }); }
+      res.setHeader("Content-Type", got.type);
+      res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=" + LOGO_TTL_S + ", stale-while-revalidate=" + LOGO_TTL_S);
+      return res.status(200).send(Buffer.from(got.buf));
+    }
+    tried.push(srcs[i].split("?")[0] + ": " + got.why);
+  }
+  return noLogo(res, why ? tried : null);
 }
 
 function fail(res, reason){
@@ -107,7 +140,7 @@ export default async function handler(req, res){
   if(typeof q.logo == "string"){
     var ls = q.logo.trim().toUpperCase();
     if(!/^[A-Z0-9][A-Z0-9&-]{0,19}$/.test(ls)) return noLogo(res);
-    return sendLogo(res, ls);
+    return sendLogo(res, ls, q.why == "1");
   }
 
   try{

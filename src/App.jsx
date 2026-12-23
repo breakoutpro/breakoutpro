@@ -227,7 +227,6 @@ function MoreScreen(props) {
       {id:"settings",   label:"Settings",           sub:"Alerts, notifications, preferences"},
       {id:"referral",   label:"Refer & Earn",       sub:"Invite friends, unlock Premium"},
       {id:"share",      label:"Share Posters",      sub:"Create shareable market posters"},
-      {id:"studio",     label:"Social Studio",       sub:"Auto news posters, preview, download, Post Now"},
       {id:"newsstudio", label:"AI News Studio",       sub:"Real headlines, AI sentiment, shareable cards"},
       {id:"academy",    label:"Trading Academy",       sub:"Structured lessons, quizzes, real progress tracking"},
       {id:"aimentor",   label:"AI Mentor",              sub:"Ask trading questions, offline rule-based answers"},
@@ -250,6 +249,8 @@ function MoreScreen(props) {
 
   // Daily Market Banner (Download / Share): admin only, listed here (not in the 5-tool More menu).
   if(props.isAdmin) sections[sections.length - 1].items.splice(0, 0, {id:"banner", label:"Daily Market Banner", sub:"Download or share today's banner (admin)"});
+  // Auto-Poster Studio: admin only (never in the public menu or on Home).
+  if(props.isAdmin) sections[sections.length - 1].items.splice(0, 0, {id:"studio", label:"Auto-Poster Studio", sub:"Posters every 30 min, Generate Now, copy title & hashtags (admin)"});
 
   return (
     <div style={{background:BG,minHeight:props.embedded ? 0 : "100vh",paddingBottom:80,fontFamily:"Inter,Arial,sans-serif"}}>
@@ -578,7 +579,8 @@ function AppInner() {
         {tab=="ai"       ? <AIScreen/> : null}
         {tab=="briefing" ? <AIBriefing/> : null}
         {tab=="alerts"   ? <AlertsScreen setTab={setTab}/> : null}
-        {tab=="studio"    ? <SocialStudio setTab={setTab} isAdmin={isAdmin}/> : null}
+        {tab=="studio" && isAdmin ? <SocialStudio setTab={setTab} isAdmin={isAdmin}/> : null}
+        {tab=="studio" && !isAdmin ? <MoreScreen setTab={setTab} isAdmin={isAdmin}/> : null}
         {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){goBack("more");}}/> : null}
         {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);goBack("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
         {tab=="aimentor"  ? <AIMentor onBack={function(){goBack("more");}} onOpenModule={function(){setTab("academy");}} onOpenLibrary={function(){setTab("academy");}} onOpenPractice={function(){setTab("academy");}}/> : null}

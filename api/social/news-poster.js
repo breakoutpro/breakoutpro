@@ -9,6 +9,10 @@
 // GET  /api/social/news-poster?kind=news&format=json  the same as data for Social Studio: story,
 //                                                    LTP, English + Telugu captions and a signed
 //                                                    image link (imageUrl) that always shows this one
+// GET  /api/social/news-poster?kind=premarket[&format=json]  9:10 AM Pre-Market Update poster
+// GET  /api/social/news-poster?kind=movers[&format=json]     Hourly Market Movers poster
+//      (format=json also returns "post": the title, key levels and hashtags the admin
+//       Auto-Poster Studio shows in its "Copy Title & Hashtags" box; &fresh=1 skips the cache)
 // GET  /api/social/news-poster?d=...&sig=...        PNG of one signed poster (the link sent to
 //                                                    Telegram / the social webhook); unsigned or
 //                                                    altered content is refused
@@ -20,7 +24,7 @@
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import { verifySession } from "../_lib/alertAuth.js";
-import { buildNewsPayload, buildWrapPayload, buildDailyPayload, payloadPng, payloadCaptions, publishPayload } from "../_lib/social/engine.js";
+import { buildPayload, buildDailyPayload, payloadPng, payloadCaptions, publishPayload, studioCopy } from "../_lib/social/engine.js";
 import { signPayload, verifyPayload, publicStatus, openSocialStore } from "../_lib/social/publish.js";
 
 function bearer(req){
@@ -45,6 +49,8 @@ function validPayload(p){
   if(p.k == "news") return !!(p.s && typeof p.s.headline == "string" && (p.s.tone == "good" || p.s.tone == "bad") && typeof p.s.sym == "string");
   if(p.k == "wrap") return !!(p.w && Array.isArray(p.w.indices));
   if(p.k == "daily") return !!(p.b && Array.isArray(p.b.indices) && Array.isArray(p.b.heads));
+  if(p.k == "premarket") return !!(p.p && Array.isArray(p.p.global));
+  if(p.k == "movers") return !!(p.m && Array.isArray(p.m.gainers) && Array.isArray(p.m.losers) && Array.isArray(p.m.indices));
   return false;
 }
 
@@ -57,14 +63,14 @@ export default async function handler(req, res){
         if(!validPayload(p)) return res.status(403).json({ ok:false, reason:"bad_signature" });
         return sendPng(res, await payloadPng(p), "public, max-age=86400, s-maxage=604800, immutable");
       }
-      var kind = q.kind == "wrap" ? "wrap" : (q.kind == "daily" ? "daily" : "news");
-      var built = kind == "wrap" ? await buildWrapPayload({}) : (kind == "daily" ? await buildDailyPayload({}) : await buildNewsPayload({ mode:"preview", store:openSocialStore() }));
+      var kind = q.kind == "daily" ? "daily" : (["wrap", "premarket", "movers"].indexOf(q.kind) >= 0 ? q.kind : "news");
+      var built = kind == "daily" ? await buildDailyPayload({}) : await buildPayload(kind, kind == "news" ? { mode:"preview", store:openSocialStore() } : {});
       if(q.format == "json"){
-        res.setHeader("Cache-Control", "s-maxage=120, stale-while-revalidate=300");
+        res.setHeader("Cache-Control", q.fresh == "1" ? "no-store" : "s-maxage=120, stale-while-revalidate=300");
         if(!built.ok) return res.status(200).json({ ok:false, kind:kind, reason:built.reason, meta:built.meta });
         var signed = signPayload(built.payload);
         return res.status(200).json({
-          ok:true, kind:kind, payload:built.payload, captions:payloadCaptions(built.payload), meta:built.meta,
+          ok:true, kind:kind, payload:built.payload, captions:payloadCaptions(built.payload), post:studioCopy(built.payload), meta:built.meta,
           d:signed ? signed.d : null, sig:signed ? signed.sig : null,
           imageUrl: signed ? "/api/social/news-poster?d=" + signed.d + "&sig=" + signed.sig : "/api/social/news-poster?kind=" + kind
         });

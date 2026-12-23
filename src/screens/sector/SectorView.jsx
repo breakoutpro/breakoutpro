@@ -67,7 +67,7 @@ export default function SectorView(props){
   return (
     <div data-testid="sector-view" style={{ background:c.bg, minHeight:"100%", padding:"12px 12px 90px", boxSizing:"border-box", fontVariantNumeric:"tabular-nums" }}>
       <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10 }}>
-        <button onClick={props.onBack} aria-label="Back" style={{ width:36, height:36, borderRadius:8, background:c.card2, border:"1px solid " + c.border, color:c.text1, fontSize:16, cursor:"pointer", flexShrink:0 }}>&#8592;</button>
+        {props.embedded ? null : <button onClick={props.onBack} aria-label="Back" style={{ width:36, height:36, borderRadius:8, background:c.card2, border:"1px solid " + c.border, color:c.text1, fontSize:16, cursor:"pointer", flexShrink:0 }}>&#8592;</button>}
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:16, fontWeight:900, color:c.text1 }}>{view == "rotation" ? "Sector Rotation" : "NIFTY " + key}</div>
           <div style={{ fontSize:11, color:c.text3 }}>

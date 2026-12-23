@@ -98,9 +98,9 @@ test("subscribers only, own screen, reachable from the menus (not a new Home box
   assert.ok(scr.indexOf("if(!prem)") > 0 && scr.indexOf("momentum-locked") > 0 && scr.indexOf("go(\"sub\")") > 0);
   var app = read("src/App.jsx");
   assert.ok(app.indexOf("tab==\"momentum\"  ? <MomentumScreen isPrem={isPrem || isAdmin}") > 0);
-  assert.ok(app.indexOf("\"swing\",\"momentum\"]") > 0);
-  assert.ok(app.indexOf("{label:\"Today's Momentum Stocks\",id:\"momentum\"}") > 0);
-  assert.ok(read("src/components/MainNav.jsx").indexOf("id:\"momentum\"") > 0);
+  assert.ok(app.indexOf("\"swing\",\"momentum\"") > 0, "momentum is a known tab");
+  // Dec 23 audit: More keeps 5 tools; Momentum is listed in Settings & Subscription > All tools.
+  assert.ok(app.indexOf("{id:\"momentum\",   label:\"Today's Momentum Stocks\"") > 0);
   assert.ok(read("src/state/liveFeeds.js").indexOf("/api/scanner-data?universe=momentum") > 0);
   assert.ok(read("src/screens/Home.jsx").indexOf("MomentumScreen") < 0);
 });

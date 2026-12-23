@@ -8,7 +8,9 @@ import { useSmartWatch, addSmart, removeSmart } from "../hooks/useSmartWatch";
 import UpgradeModal from "../components/UpgradeModal";
 import ScalperChart from "../components/ScalperChart";
 import FullScreenBar from "../components/FullScreenBar";
-import { Card, CapTag, SectorTags, RangeBox, LevelCounter, SummaryCard, UNAVAILABLE, rs } from "./range/RangeParts";
+import { Card, CapTag, SectorTags, RangeBox, LevelCounter, SummaryCard, KeyLevels, UNAVAILABLE, rs } from "./range/RangeParts";
+import { withPrice } from "../utils/rangeIntel";
+import { useResponsive } from "../hooks/useResponsive";
 
 // BreakoutPro - StockRange.jsx
 // Range Intelligence (Dec 22, his ask): the one stock view, opened from the top search, Scanner,
@@ -23,6 +25,11 @@ import { Card, CapTag, SectorTags, RangeBox, LevelCounter, SummaryCard, UNAVAILA
 // is the same Scalper chart as Scalper Mode (components/ScalperChart.jsx): same CPR, PDH / PDL, VWAP.
 // Data: /api/market?action=profile (Yahoo daily candles, delayed) and the shared live quote store.
 // Missing data shows "Data unavailable", never a made-up number. Data only, not advice.
+// Dec 23 audit (his ask): ONE price on the screen. The header LTP (live quote, else the profile's
+// last price) is the only price; the 3-month bar, the summary, the level distances and the Key
+// Levels all use it (utils/rangeIntel.js withPrice). Laptop / desktop: two columns (left: 3M range
+// + rejection counter + summary; right: the chart, always open, + Key Technical Levels). Phone:
+// one column, chart one tap away.
 // Rules: no backtick, no triple-equals, ASCII only.
 
 function Picker(props){
@@ -87,10 +94,11 @@ export default function StockRange(props){
     else if(r.reason == "limit") setModal(true);
   }
 
+  var wide = useResponsive().winW >= 1024;
   var d = prof.data;
-  var range = d && d.range3m;
   var livePx = live && typeof live.price == "number" ? live.price : null;
   var ltp = livePx != null ? livePx : (d ? d.ltp : null);
+  var range = d && d.range3m ? withPrice(d.range3m, ltp) : null;
   var chg = live && typeof live.changePct == "number" ? live.changePct :
             (livePx != null && live && typeof live.prevClose == "number" && live.prevClose > 0 ? ((livePx - live.prevClose) / live.prevClose) * 100 : (d ? d.chgPct : null));
   var hasChg = typeof chg == "number" && isFinite(chg);
@@ -101,7 +109,7 @@ export default function StockRange(props){
       {/* Dec 23 (his ask): full screen - only this 44px bar on top (the app hides its header, ticker and tabs). */}
       <FullScreenBar title={sym || "Range Intelligence"} sub={sym ? "Range Intelligence" : null} onBack={props.onBack}
         right={sym ? <button onClick={function(){ setStock(null); setProf({ loading:false, data:null, error:false }); }} style={{ background:"none", border:"1px solid " + c.border, borderRadius:8, padding:"5px 10px", color:c.text2, fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>Change</button> : null}/>
-    <div style={{ padding:"8px 10px 90px", maxWidth:900, margin:"0 auto", boxSizing:"border-box" }}>
+    <div style={{ padding:wide ? "12px 16px 40px" : "8px 10px 90px", maxWidth:wide ? 1440 : 900, margin:"0 auto", boxSizing:"border-box" }}>
 
       {!sym ? <Picker onPick={setStock}/> : null}
 
@@ -131,13 +139,27 @@ export default function StockRange(props){
         {note ? <div style={{ fontSize:11, color:c.text2, marginTop:6 }}>{note}</div> : null}
       </Card> : null}
 
-      {sym ? <Card title="3-Month Range Bound Analyzer"><RangeBox range={range} loading={prof.loading}/></Card> : null}
+      {sym && wide ? <div data-testid="range-grid" style={{ display:"grid", gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1.15fr)", gap:12, alignItems:"start" }}>
+        <div style={{ minWidth:0 }}>
+          <Card title="3-Month Range Bound Analyzer"><RangeBox range={range} loading={prof.loading}/></Card>
+          <Card title="Price Rejection & Bounce Counter"><LevelCounter range={range} loading={prof.loading}/></Card>
+          <SummaryCard range={range} sym={sym} lang={lang} onLang={setLang} loading={prof.loading}/>
+        </div>
+        <div style={{ minWidth:0 }}>
+          <Card title="Chart"><ScalperChart symbol={sym} height={420}/></Card>
+          <Card title="Key Technical Levels"><KeyLevels data={d} range={range} ltp={ltp} loading={prof.loading}/></Card>
+        </div>
+      </div> : null}
 
-      {sym ? <Card title="Price Rejection & Bounce Counter"><LevelCounter range={range} loading={prof.loading}/></Card> : null}
+      {sym && !wide ? <Card title="3-Month Range Bound Analyzer"><RangeBox range={range} loading={prof.loading}/></Card> : null}
 
-      {sym ? <SummaryCard range={range} sym={sym} lang={lang} onLang={setLang} loading={prof.loading}/> : null}
+      {sym && !wide ? <Card title="Price Rejection & Bounce Counter"><LevelCounter range={range} loading={prof.loading}/></Card> : null}
 
-      {sym ? <div style={{ marginBottom:12 }}>
+      {sym && !wide ? <SummaryCard range={range} sym={sym} lang={lang} onLang={setLang} loading={prof.loading}/> : null}
+
+      {sym && !wide ? <Card title="Key Technical Levels"><KeyLevels data={d} range={range} ltp={ltp} loading={prof.loading}/></Card> : null}
+
+      {sym && !wide ? <div style={{ marginBottom:12 }}>
         <button onClick={function(){ setChart(!chart); }} aria-expanded={chart}
           style={{ width:"100%", background:"none", border:"1px solid " + c.border, borderRadius:10, padding:"10px", color:c.text2, fontWeight:800, fontSize:13, cursor:"pointer", fontFamily:"inherit" }}>{chart ? "Hide chart" : "Show chart"}</button>
         {chart ? <div style={{ marginTop:10 }}><ScalperChart symbol={sym} height={360}/></div> : null}

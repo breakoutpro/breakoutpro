@@ -144,7 +144,7 @@ export default function SettingsScreen(props) {
 
       {/* Header */}
       <div style={{background:CB,padding:D.on?"10px 16px":"16px 16px",borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:12}}>
-        <button onClick={function(){props.setTab&&props.setTab("home");}} style={{background:theme.c.card2,border:"none",borderRadius:8,width:D.back,height:D.back,color:T1,fontSize:14,cursor:"pointer",flexShrink:0}}>&#8592;</button>
+        {props.embedded ? null : <button onClick={function(){props.setTab&&props.setTab("home");}} style={{background:theme.c.card2,border:"none",borderRadius:8,width:D.back,height:D.back,color:T1,fontSize:14,cursor:"pointer",flexShrink:0}}>&#8592;</button>}
         <div>
           <div style={{fontSize:18,fontWeight:900,color:T1}}>{t("set.title")}</div>
           <div style={{fontSize:12,color:T2,marginTop:D.on?2:4}}>Breakout Pro v1.0</div>

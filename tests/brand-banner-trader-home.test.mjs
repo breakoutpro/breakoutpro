@@ -98,9 +98,10 @@ test("Daily Market Banner (Download / Share) has its own admin-only screen, not 
   assert.ok(scr.indexOf("props.isAdmin ? <HomeDailyBanner") > 0, "banner screen is for the admin only");
   var app = read("src/App.jsx");
   assert.ok(app.indexOf('{tab=="banner"    ? <DailyBannerScreen isAdmin={isAdmin}') > 0, "banner screen is routed");
-  assert.ok(app.indexOf('if(isAdmin) navItems.splice(') > 0, "side menu entry for the admin only");
+  // Dec 23 audit: More keeps only 5 tools; the admin-only banner entry sits in Settings & Subscription > All tools.
+  assert.ok(app.indexOf('if(props.isAdmin) sections[sections.length - 1].items.splice(0, 0, {id:"banner"') > 0, "All tools entry for the admin only");
   var nav = read("src/components/MainNav.jsx");
-  assert.ok(nav.indexOf('{ label:"Daily Market Banner", id:"banner", admin:true }') > 0 && nav.indexOf("!m.admin || !!isAdmin") > 0, "More menu entry for the admin only");
+  assert.ok(nav.indexOf('id:"banner"') < 0, "not in the 5-tool More menu");
   assert.ok(read("src/screens/home/HomeLanding.jsx").indexOf("<HomeDailyBanner") < 0, "no poster before login");
 });
 
@@ -114,7 +115,8 @@ test("Trader Modes: Scalping, F&O, Swing, Delivery and Learn tabs open real scre
   assert.ok(routes.length >= 20, "about 6 keys per mode");
   routes.forEach(function(r){
     assert.ok(known.indexOf("\"" + r + "\"") >= 0, r + " is a known tab");
-    assert.ok(app.indexOf("tab==\"" + r + "\"") >= 0, r + " renders a screen");
+    var ws = read("src/screens/Workspaces.jsx");
+    assert.ok(app.indexOf("tab==\"" + r + "\"") >= 0 || ws.indexOf(r + ":[") >= 0, r + " renders a screen");
   });
   assert.ok(q.indexOf("onOptions(null)") > 0, "F&O opens Options Lab");
   assert.ok(q.indexOf("requestLearnModule(m.id)") > 0, "Learn keys open the module");

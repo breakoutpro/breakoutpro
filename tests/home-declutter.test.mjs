@@ -102,14 +102,17 @@ test("Home: strip + news after login, a feature grid, no price tables (Dec 18)",
   assert.ok(!/Chartink|Sensibull|Opstra|StockEdge|Moneycontrol|TradingView|Varsity|Zerodha/.test(grid), "tiles show Breakout Pro's own names only");
   ["\"scalper\"", "\"smartwatch\"", "\"optionsintelpro\"", "onOptions"].forEach(function(r){ assert.ok(grid.indexOf(r) >= 0, "tile route " + r); });
   assert.ok(grid.indexOf("\"chart\"") < 0, "no separate Charts card: charts are inside Scalper Mode");
-  var more = read("src/App.jsx");
-  ["{label:\"Paper Trading\",id:\"paper\"}", "{label:\"Trading Journal\",id:\"journal\"}", "{label:\"Heatmap\",id:\"marketheatmap\"}", "{label:\"Economic Calendar\",id:\"econcalendar\"}", "{label:\"Tools Hub\",id:\"tools\"}", "{label:\"Learn\",id:\"academy\"}"].forEach(function(m){
+  // Dec 23 audit: More (laptop dropdown and phone side menu) = the same 5 workspaces.
+  var more = read("src/components/MainNav.jsx");
+  ["id:\"practice\"", "id:\"heatrotation\"", "id:\"calendar\"", "id:\"calculators\"", "id:\"account\""].forEach(function(m){
     assert.ok(more.indexOf(m) >= 0, "secondary tool in the More menu: " + m);
   });
+  assert.ok(read("src/App.jsx").indexOf("var navItems=MORE_ITEMS.map(") > 0, "phone side menu = the same 5");
   var pulse = read("src/screens/home/HomeMarketPulse.jsx") + read("src/screens/home/homePulseModel.js");
   assert.ok(!/Bullish|Bearish|\bbuy\b|\bsell\b|signal|prediction/i.test(pulse.replace(/no Bullish \/ Bearish|no buy \/ sell|Bullish \/ Bearish/g, "")), "AI Market Pulse keeps data-only wording");
   var app0 = read("src/App.jsx");
-  (grid.match(/tab:"([a-z]+)"/g) || []).forEach(function(m){ var id = m.slice(5, -1); if(id != "options") assert.ok(app0.indexOf("tab==\"" + id + "\"") >= 0, id + " renders a screen"); });
+  var ws0 = read("src/screens/Workspaces.jsx");
+  (grid.match(/tab:"([a-z]+)"/g) || []).forEach(function(m){ var id = m.slice(5, -1); if(id != "options") assert.ok(app0.indexOf("tab==\"" + id + "\"") >= 0 || ws0.indexOf(id + ":[") >= 0, id + " renders a screen"); });
   assert.ok(read("src/App.jsx").indexOf("smartwatch:\"Login to use the Smart Watchlist Bot\"") >= 0);
   assert.ok(read("src/screens/MarketHeatmapLive.jsx").indexOf("<HomeNiftyHeatmap") >= 0, "heatmap lives in More");
   assert.ok(read("src/App.jsx").indexOf("<MarketHeatmapLive onStock={openRange}/>") >= 0);
@@ -146,7 +149,7 @@ test("new Home files follow the repo rules", function(){
 
 test("Dec 18: ONE top nav row on laptop and phone, no duplicate bars", function(){
   var app = read("src/App.jsx");
-  assert.ok(app.indexOf('<MainNav variant="header"') > 0, "laptop header has the one nav row");
+  assert.ok(read("src/components/GlobalHeader.jsx").indexOf('<MainNav variant="header"') > 0, "laptop header has the one nav row");
   assert.ok(app.indexOf('<MainNav variant="row"') > 0, "phone / tablet screens have the one nav row");
   assert.ok(app.indexOf("<TabBar") < 0 && app.indexOf("<SectionTabs") < 0, "no bottom bar, no second tab row");
   assert.ok(app.indexOf('{label:"Markets",id:"markets"') < 0 && app.indexOf('{label:"Market Pulse",id:"markets"}') < 0, "Markets is not repeated in the menus");
@@ -184,7 +187,7 @@ test("Dec 18 round 5: minimal status dot, green open / red closed, with a toolti
   assert.ok(d.indexOf("{mkt.label}</span>") < 0, "no text pill");
   assert.ok(d.indexOf('"#16A34A"') > 0 && d.indexOf('"#DC2626"') > 0, "green and red");
   assert.ok(d.indexOf("title={tip}") > 0, "hover tooltip");
-  assert.ok(read("src/App.jsx").indexOf("<BrandLogo size={30} fontSize={17} onClick={function(){props.setTab(\"home\");}}/>\n      <MarketStatusDot/>") > 0, "laptop: dot right after the logo");
+  assert.ok(read("src/components/GlobalHeader.jsx").indexOf("onClick={function(){ props.setTab(\"home\"); }}/>\n        <MarketStatusDot/>") > 0, "laptop: dot right after the logo");
 });
 
 test("Dec 18 round 5 + Dec 22: breaking news shows the full headline with a 10s countdown ring next to the time", function(){

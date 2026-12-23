@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import { useTheme } from "../theme/ThemeProvider";
 import { t, useLang } from "../i18n/translations";
+import { useResponsive } from "../hooks/useResponsive";
+import NewsSidePanel from "./news/NewsSidePanel";
 var DB = "#07111F";
 var CB = "#12233D";
 var BD = "#203A5A";
@@ -37,6 +39,8 @@ export default function NewsScreen(props) {
   var setTab = props.setTab;
   var [shareId, setShareId] = useState(null);
   var [filter, setFilter] = useState("all");
+  // Dec 23 audit (his ask): laptop / desktop = 2 columns, news feed 65% + movers / sector impact 35%.
+  var wide = useResponsive().winW >= 1024;
 
   var nowHour = new Date().getHours();
   var showOvernightToggle = nowHour < 9 && overnightNews.length > 0;
@@ -75,7 +79,8 @@ export default function NewsScreen(props) {
         </div>
       </div>
 
-      <div style={{padding:"12px 16px 0"}}>
+      <div style={wide ? {padding:"12px 16px 0",display:"grid",gridTemplateColumns:"minmax(0, 65fr) minmax(300px, 35fr)",gap:16,alignItems:"start"} : {padding:"12px 16px 0"}}>
+      <div style={{minWidth:0}}>
 
         {/* Filters */}
         <div style={{display:"flex",gap:8,marginBottom:12,overflowX:"auto"}}>
@@ -149,6 +154,8 @@ export default function NewsScreen(props) {
           );
         })}
 
+      </div>
+      {wide ? <div style={{position:"sticky",top:12}}><NewsSidePanel news={allNews} onStock={props.onStock} setTab={setTab}/></div> : null}
       </div>
     </div>
   );

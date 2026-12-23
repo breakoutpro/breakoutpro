@@ -145,6 +145,6 @@ test("co-pilot files follow the code rules and the screen is reachable", functio
   assert.ok(scr.indexOf("useOptionChainSnapshot(\"BANKNIFTY\")") > 0);
   var mob = fs.readFileSync(new URL("../src/screens/home/EquityHomeMobile.jsx", import.meta.url), "utf8");
   assert.ok(mob.indexOf("setTab(\"voice\")") > 0, "mic icon in the mobile Home header");
-  var app = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  var app = fs.readFileSync(new URL("../src/components/GlobalHeader.jsx", import.meta.url), "utf8");
   assert.ok(app.indexOf("props.setTab(\"voice\")") > 0, "mic icon in the laptop header");
 });

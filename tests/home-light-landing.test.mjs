@@ -26,8 +26,8 @@ test("Light is the default theme (Dec 23); soft charcoal Dark is still selectabl
   assert.equal(THEMES.dark.bg, "#12161F");
   var html = read("index.html");
   assert.ok(html.indexOf('name="theme-color" content="#FFFFFF"') >= 0);
-  var hdr = read("src/App.jsx");
-  assert.ok(hdr.indexOf('theme.setTheme(isDarkTheme?"light":"dark")') >= 0, "header toggle still switches to Dark");
+  var hdr = read("src/components/GlobalHeader.jsx");
+  assert.ok(hdr.indexOf('theme.setTheme(isDark ? "light" : "dark")') >= 0, "header toggle still switches to Dark");
 });
 
 test("before login Home is the clean landing page; the pro workspace needs a login", function(){

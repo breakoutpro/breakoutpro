@@ -11,7 +11,7 @@ import { useTheme } from "../theme/ThemeProvider";
 //    dropdown with the secondary tools.
 //  - variant "row": phone / tablet, a slim row under the header that scrolls
 //    sideways; More opens the side menu (props.onMore).
-// props: tab, setTab, variant, onMore, isAdmin
+// props: tab, setTab, variant, onMore, isAdmin, pad / font (header button size, from GlobalHeader)
 // Rules: no backtick, no triple-equals, ASCII only, theme via useTheme().
 
 export var MAIN_NAV = [
@@ -24,28 +24,21 @@ export var MAIN_NAV = [
   { id:"portfolio", label:"Portfolio", match:["portfolio"] }
 ];
 
-// Secondary tools behind "More" (laptop dropdown; the phone side menu lists
-// the same). The Daily Market Banner is an admin-only entry.
+// Secondary tools behind "More" (laptop dropdown; the phone side menu lists the same five).
+// Dec 23 audit (his ask): only 5 clear tools, each a workspace with its parts as tabs
+// (screens/Workspaces.jsx). Everything else that used to sit here is still one tap away:
+// Watchlist in Portfolio, Voice and Alerts in the header, Momentum in Scanner, Learn,
+// AI Chat, Pro Trader Desk and the rest under Settings & Subscription > All tools.
 export var MORE_ITEMS = [
-  { label:"Today's Momentum Stocks", id:"momentum" },
-  { label:"Paper Trading", id:"paper" },
-  { label:"Trading Journal", id:"journal" },
-  { label:"Heatmap", id:"marketheatmap" },
-  { label:"Economic Calendar", id:"econcalendar" },
-  { label:"Tools Hub", id:"tools" },
-  { label:"Learn", id:"academy" },
-  { label:"Smart Price Action Zones", id:"pazones" },
-  { label:"Sector Rotation", id:"rotation" },
-  { label:"My Watchlist", id:"watchlist" },
-  { label:"Pro Trader Desk", id:"prodesk" },
-  { label:"Voice Co-Pilot", id:"voice" },
-  { label:"AI Chat", id:"ai" },
-  { label:"Daily Market Banner", id:"banner", admin:true },
-  { label:"Settings", id:"settings" }
+  { label:"Paper Trading & Journal", id:"practice", sub:"Practice trades and your trade log in one place" },
+  { label:"Market Heatmap & Sector Rotation", id:"heatrotation", sub:"Who is moving, and which sectors lead" },
+  { label:"Economic Calendar & Corporate Actions", id:"calendar", sub:"Results, RBI and Fed dates, dividends" },
+  { label:"Trading Calculators", id:"calculators", sub:"Position size, brokerage and margin" },
+  { label:"Settings & Subscription", id:"account", sub:"Preferences, plan and all tools" }
 ];
 
-export function moreItemsFor(isAdmin){
-  return MORE_ITEMS.filter(function(m){ return !m.admin || !!isAdmin; });
+export function moreItemsFor(){
+  return MORE_ITEMS.slice();
 }
 
 export function navActive(item, tab){ return item.match.indexOf(tab || "home") >= 0; }
@@ -56,23 +49,31 @@ export default function MainNav(props){
   var setTab = props.setTab || function(){};
   var header = props.variant == "header";
   var [moreOpen, setMoreOpen] = useState(false);
+  var pad = props.pad || "7px 10px";
+  var font = props.font || 13;
+  var moreAct = MORE_ITEMS.some(function(m){ return m.id == tab; });
 
   if(header){
     return (
-      <nav data-testid="main-nav" aria-label="Main" style={{display:"flex",alignItems:"center",gap:2,minWidth:0}}>
+      <nav data-testid="main-nav" aria-label="Main" style={{display:"flex",alignItems:"center",gap:2,flexShrink:0}}>
         {MAIN_NAV.map(function(n){
           var act = navActive(n, tab);
           return <button key={n.id} type="button" aria-current={act ? "page" : undefined} onClick={function(){ setTab(n.id); }}
-            style={{background:act ? c.blueSoft : "none",border:"none",borderRadius:8,padding:"7px 10px",cursor:"pointer",color:act ? c.blue : c.text2,fontSize:13,fontWeight:act ? 800 : 600,fontFamily:"inherit",whiteSpace:"nowrap"}}>{n.label}</button>;
+            style={{background:act ? c.blueSoft : "none",border:"none",borderRadius:8,padding:pad,cursor:"pointer",color:act ? c.blue : c.text2,fontSize:font,fontWeight:act ? 800 : 600,fontFamily:"inherit",whiteSpace:"nowrap"}}>{n.label}</button>;
         })}
         <div style={{position:"relative"}}>
           <button type="button" onClick={function(){ setMoreOpen(function(p){ return !p; }); }} onBlur={function(){ setTimeout(function(){ setMoreOpen(false); }, 150); }}
-            style={{background:"none",border:"none",borderRadius:8,padding:"7px 10px",cursor:"pointer",color:c.text2,fontSize:13,fontWeight:600,fontFamily:"inherit",whiteSpace:"nowrap"}}>More &#9662;</button>
+            aria-haspopup="menu" aria-expanded={moreOpen}
+            style={{background:moreAct ? c.blueSoft : "none",border:"none",borderRadius:8,padding:pad,cursor:"pointer",color:moreAct ? c.blue : c.text2,fontSize:font,fontWeight:moreAct ? 800 : 600,fontFamily:"inherit",whiteSpace:"nowrap"}}>More &#9662;</button>
           {moreOpen ? (
-            <div style={{position:"absolute",top:"130%",left:0,minWidth:210,background:c.card,border:"1px solid " + c.border,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)",padding:"6px 0"}}>
-              {moreItemsFor(props.isAdmin).map(function(n){
-                return <button key={n.id} type="button" onMouseDown={function(){ setTab(n.id); }}
-                  style={{width:"100%",boxSizing:"border-box",background:"none",border:"none",textAlign:"left",padding:"9px 14px",color:c.text2,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>{n.label}</button>;
+            <div role="menu" style={{position:"absolute",top:"130%",right:0,width:300,background:c.card,border:"1px solid " + c.border,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.25)",padding:"4px 0"}}>
+              {moreItemsFor().map(function(n){
+                var on = tab == n.id;
+                return <button key={n.id} type="button" role="menuitem" onMouseDown={function(){ setTab(n.id); }}
+                  style={{width:"100%",boxSizing:"border-box",background:on ? c.blueSoft : "none",border:"none",textAlign:"left",padding:"9px 14px",cursor:"pointer",fontFamily:"inherit",display:"block"}}>
+                  <span style={{display:"block",fontSize:13,fontWeight:700,color:on ? c.blue : c.text1}}>{n.label}</span>
+                  <span style={{display:"block",fontSize:11,color:c.text3,marginTop:2}}>{n.sub}</span>
+                </button>;
               })}
             </div>
           ) : null}

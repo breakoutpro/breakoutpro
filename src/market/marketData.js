@@ -172,6 +172,6 @@ export function describeQuote(q){
   if(q.status == STATUS.LIVE) return "Live";
   if(q.status == STATUS.STALE) return "Stale";
   if(q.closed) return "Last close";
-  if(q.delayKnown && q.delayedBySec > 0) return "Updated " + Math.round(q.delayedBySec / 60) + " min ago";
+  if(q.delayKnown && q.delayedBySec > 0) return "Updated " + Math.max(1, Math.round(q.delayedBySec / 60)) + " min ago";
   return "Last update";
 }

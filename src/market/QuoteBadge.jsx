@@ -7,13 +7,27 @@ import { useTheme } from "../theme/ThemeProvider";
 import { t, useLang } from "../i18n/translations";
 import { istStamp } from "../state/marketTickerModel";
 
-export function badgeText(q){
+export function badgeText(q, noTime){
   if(!q || q.price == null || q.status == "UNAVAILABLE") return t("md.unavail", "Unavailable");
   if(q.status == "LIVE") return t("md.live", "Live");
   if(q.status == "STALE") return t("md.stale", "Stale");
   if(q.closed) return t("md.closed", "Last close");
-  if(q.delayKnown && q.delayedBySec > 0) var mins = Math.max(1, Math.round(q.delayedBySec / 60)); return t("md.delayed_min", { n:mins }) || ("Updated " + mins + " min ago");
-  return t("md.delayed","Last update");
+  // Dec 23 audit: this line used to run the return even when the delay was unknown, which printed
+  // "Updated undefined min ago" under GIFT NIFTY. Minutes only when the delay is known; otherwise
+  // the clean "Last update HH:MM" from the quote's own time.
+  if(q.delayKnown && q.delayedBySec > 0){
+    var mins = Math.max(1, Math.round(q.delayedBySec / 60));
+    return t("md.delayed_min", { n:mins }) || ("Updated " + mins + " min ago");
+  }
+  var hm = stampOf(q.asOf);
+  return t("md.delayed", "Last update") + (hm && !noTime ? " " + hm : "");
+}
+
+// asOf may be epoch ms or an ISO / date string (GIFT NIFTY feed). Returns "HH:MM" (IST) or null.
+export function stampOf(asOf){
+  var ms = typeof asOf == "number" ? asOf : (asOf ? Date.parse(asOf) : NaN);
+  if(!isFinite(ms)) return null;
+  return istStamp(ms, Date.now());
 }
 
 export default function QuoteBadge(props){
@@ -21,12 +35,13 @@ export default function QuoteBadge(props){
   var c = theme.c, q = props.quote;
   var st = q && q.price != null ? q.status : "UNAVAILABLE";
   var col = st == "LIVE" ? c.blue : (st == "DELAYED" ? c.warn : c.text3);
-  var stamp = (q && q.asOf && st != "UNAVAILABLE") ? t("md.asof", { t:istStamp(q.asOf, Date.now()) }) : "";
+  var hm = q && st != "UNAVAILABLE" ? stampOf(q.asOf) : null;
+  var stamp = hm ? t("md.asof", { t:hm }) : "";
   return (
     <span title={t("md.delay_note", "Each price shows the time it was last updated.")}
           style={{display:"inline-flex",alignItems:"center",gap:4,fontSize:props.size || 11,fontWeight:700,color:col,whiteSpace:"nowrap"}}>
       <span aria-hidden="true" style={{width:6,height:6,borderRadius:"50%",background:col,display:"inline-block"}}></span>
-      {badgeText(q)}{stamp && !props.compact ? " \u00B7 " + stamp : ""}
+      {badgeText(q, !props.compact && !!stamp)}{stamp && !props.compact ? " \u00B7 " + stamp : ""}
     </span>
   );
 }

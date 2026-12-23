@@ -171,3 +171,36 @@ export function SummaryCard(props){
     </Card>
   );
 }
+
+// Key Technical Levels (Dec 23 audit): the levels a trader checks next to the chart, all from the
+// same profile response: 52-week high / low, prior-session floor pivots, 3-month high / low and the
+// most tested resistance / support zones. Distance is from the one header price (props.ltp).
+export function KeyLevels(props){
+  var c = useTheme().c;
+  var d = props.data, r = props.range, px = props.ltp;
+  if(props.loading) return <div style={{ fontSize:12, color:c.text2 }}>Loading levels...</div>;
+  var rows = [];
+  function add(label, v, col){ if(isNum(v)) rows.push({ label:label, v:v, col:col }); }
+  if(d && d.week52){ add("52W High", d.week52.high, c.text1); add("52W Low", d.week52.low, c.text1); }
+  if(r && r.ok){ add("3M High", r.high, c.text1); add("3M Low", r.low, c.text1); }
+  if(r && r.resistance && r.resistance[0]) add("Major Resistance", r.resistance[0].level, c.down);
+  if(r && r.support && r.support[0]) add("Strong Support", r.support[0].level, c.up);
+  if(d && d.pivots){ add("Pivot R1", d.pivots.r1, c.down); add("Pivot P", d.pivots.p, c.text1); add("Pivot S1", d.pivots.s1, c.up); }
+  if(!rows.length) return <div style={{ fontSize:12, color:c.text3 }}>{UNAVAILABLE}</div>;
+  rows.sort(function(a, b){ return b.v - a.v; });
+  return (
+    <div>
+      <div style={{ display:"grid", gridTemplateColumns:"minmax(0, 1fr) auto auto", columnGap:12, fontSize:12 }}>
+        {rows.map(function(x){
+          var dist = isNum(px) && px > 0 ? ((x.v - px) / px) * 100 : null;
+          return [
+            <div key={x.label + "l"} style={{ padding:"6px 0", borderBottom:"1px solid " + c.border2, color:c.text2, fontWeight:700 }}>{x.label}</div>,
+            <div key={x.label + "v"} style={{ padding:"6px 0", borderBottom:"1px solid " + c.border2, color:x.col, fontWeight:900, textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{rs(x.v)}</div>,
+            <div key={x.label + "d"} style={{ padding:"6px 0", borderBottom:"1px solid " + c.border2, color:c.text3, textAlign:"right", fontVariantNumeric:"tabular-nums" }}>{dist == null ? "" : (dist > 0 ? "+" : "") + dist.toFixed(2) + "%"}</div>
+          ];
+        })}
+      </div>
+      <div style={{ fontSize:10, color:c.text3, marginTop:8 }}>% = distance from the current price shown above.{d && d.pivots && d.pivots.basis ? " Pivots: " + d.pivots.basis + "." : ""}</div>
+    </div>
+  );
+}

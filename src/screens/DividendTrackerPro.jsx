@@ -23,7 +23,7 @@ export default function DividendTrackerPro(props){
   return (
     <div style={{background:c.bg,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:40}}>
       <div style={{background:c.card,padding:"12px 16px",borderBottom:"1px solid "+c.border,display:"flex",alignItems:"center",gap:12}}>
-        <button onClick={onBack} style={{background:c.card2,border:"none",borderRadius:8,width:44,height:44,color:c.text1,fontSize:16,cursor:"pointer"}}>&#8592;</button>
+        {props.embedded ? null : <button onClick={onBack} style={{background:c.card2,border:"none",borderRadius:8,width:44,height:44,color:c.text1,fontSize:16,cursor:"pointer"}}>&#8592;</button>}
         <div>
           <div style={{fontSize:18,fontWeight:800,color:c.text1}}>Dividend Tracker Pro</div>
           <div style={{fontSize:12,color:c.text2}}>Ex-dates, record dates and payouts</div>

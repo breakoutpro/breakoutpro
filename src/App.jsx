@@ -19,11 +19,15 @@ import DisclaimerTicker from "./components/DisclaimerTicker";
 // had zero other consumers (confirmed), safe to remove.
 import TopBar from "./components/TopBar";
 import MainNav from "./components/MainNav";
+import GlobalHeader from "./components/GlobalHeader";
+// Portfolio tab: bundled with the app (no lazy file), so it opens instantly (Dec 23 audit).
+import PortfolioTracker from "./screens/portfolio/PortfolioTracker";
+import { MORE_ITEMS } from "./components/MainNav";
+import Workspace, { WORKSPACES, WORKSPACE_ALIASES } from "./screens/Workspaces";
 import { MicNavButton } from "./voice/CopilotParts";
 import { FirstRunTutorial, OfflineBanner, AlertHistory as AlertHistoryScreen } from "./components/LaunchKit";
 import AlertBanner from "./components/AlertBanner";
-import { ToolsScreen, ChallengesScreen, SubScreen } from "./screens/InlineScreens";
-var TradingJournalHome = lazy(function(){ return import("./screens/TradingJournalHome"); });
+import { ChallengesScreen } from "./screens/InlineScreens";
 import SplashScreen from "./screens/SplashScreen";
 import LoginScreen from "./screens/LoginScreen";
 import AuthButton from "./components/AuthButton";
@@ -62,74 +66,91 @@ var LOGIN_TABS = {
 import HomeScreen   from "./screens/Home";
 import MarketsScreen from "./screens/Markets";
 import ScannerScreen from "./screens/Scanner";
-var ScanScreen = lazy(function(){ return import("./screens/ScanScreen"); });
-var StockRange = lazy(function(){ return import("./screens/StockRange"); });
-var MarketHeatmapLive = lazy(function(){ return import("./screens/MarketHeatmapLive"); });
-var SmartWatchlist = lazy(function(){ return import("./screens/SmartWatchlist"); });
+// Dec 23 audit: lazy screens retry once. After a new deploy an open tab can ask for an old screen file
+// that no longer exists; instead of hanging, the app reloads once to pick up the new files.
+function lazyR(load){
+  return lazy(function(){
+    return load().then(function(m){ try{ sessionStorage.removeItem("bp_chunk_reload"); }catch(e){} return m; }, function(err){
+      var tried = false;
+      try{ tried = sessionStorage.getItem("bp_chunk_reload") == "1"; }catch(e){}
+      if(!tried){
+        try{ sessionStorage.setItem("bp_chunk_reload", "1"); }catch(e){}
+        try{ window.location.reload(); }catch(e){}
+        return new Promise(function(){});
+      }
+      throw err;
+    });
+  });
+}
+
+var ScanScreen = lazyR(function(){ return import("./screens/ScanScreen"); });
+var StockRange = lazyR(function(){ return import("./screens/StockRange"); });
+var MarketHeatmapLive = lazyR(function(){ return import("./screens/MarketHeatmapLive"); });
+var SmartWatchlist = lazyR(function(){ return import("./screens/SmartWatchlist"); });
 import AIScreen     from "./screens/AI";
 import LearnScreen  from "./screens/Learn";
 import NewsScreen   from "./screens/News";
 import ErrorBoundary from "./components/ErrorBoundary";
-var OIChain = lazy(function(){ return import("./screens/OIChain"); });
-var PriceActionZones = lazy(function(){ return import("./screens/PriceActionZones"); });
-var MultiTfStation = lazy(function(){ return import("./screens/home/RangeIntelligence"); });
-var MarketMood = lazy(function(){ return import("./screens/MarketMood"); });
-var BreakoutScanner = lazy(function(){ return import("./screens/BreakoutScanner"); });
-var AlertsScreen = lazy(function(){ return import("./screens/Alerts"); });
-var ExpiryAlerts = lazy(function(){ return import("./screens/ExpiryAlerts"); });
-var SettingsScreen = lazy(function(){ return import("./screens/Settings"); });
-var AIBriefing = lazy(function(){ return import("./screens/AIBriefing"); });
-var AdminShare = lazy(function(){ return import("./screens/AdminShare"); });
-var DailyBannerScreen = lazy(function(){ return import("./screens/DailyBannerScreen"); });
-var SwingScreen = lazy(function(){ return import("./screens/SwingScreen"); });
-var MomentumScreen = lazy(function(){ return import("./screens/MomentumScreen"); });
-var SocialStudio = lazy(function(){ return import("./screens/SocialStudio"); });
-var MorningPulse = lazy(function(){ return import("./screens/MorningPulse"); });
-var WatchlistScreen = lazy(function(){ return import("./screens/Watchlist"); });
-var ChartPatterns = lazy(function(){ return import("./screens/ChartPatterns"); });
-var PaperTrading = lazy(function(){ return import("./screens/PaperTrading"); });
+var OIChain = lazyR(function(){ return import("./screens/OIChain"); });
+var PriceActionZones = lazyR(function(){ return import("./screens/PriceActionZones"); });
+var MultiTfStation = lazyR(function(){ return import("./screens/home/RangeIntelligence"); });
+var MarketMood = lazyR(function(){ return import("./screens/MarketMood"); });
+var BreakoutScanner = lazyR(function(){ return import("./screens/BreakoutScanner"); });
+var AlertsScreen = lazyR(function(){ return import("./screens/Alerts"); });
+var ExpiryAlerts = lazyR(function(){ return import("./screens/ExpiryAlerts"); });
+var AIBriefing = lazyR(function(){ return import("./screens/AIBriefing"); });
+var AdminShare = lazyR(function(){ return import("./screens/AdminShare"); });
+var DailyBannerScreen = lazyR(function(){ return import("./screens/DailyBannerScreen"); });
+var SwingScreen = lazyR(function(){ return import("./screens/SwingScreen"); });
+var MomentumScreen = lazyR(function(){ return import("./screens/MomentumScreen"); });
+var SocialStudio = lazyR(function(){ return import("./screens/SocialStudio"); });
+var MorningPulse = lazyR(function(){ return import("./screens/MorningPulse"); });
+var WatchlistScreen = lazyR(function(){ return import("./screens/Watchlist"); });
+var ChartPatterns = lazyR(function(){ return import("./screens/ChartPatterns"); });
 
 // Lazy load for heavy/less-used screens
-var CandleScreen   = lazy(function(){ return import("./screens/CandleScreen"); });
-var ChartEngine    = lazy(function(){ return import("./screens/Chart"); });
-var CandleDetector = lazy(function(){ return import("./screens/CandleDetector"); });
-var MarketAnalysis = lazy(function(){ return import("./screens/MarketAnalysis"); });
-var ScalperMode    = lazy(function(){ return import("./screens/ScalperMode"); });
-var QuizScreen     = lazy(function(){ return import("./screens/QuizScreen"); });
-var CommodityScreen = lazy(function(){ return import("./screens/CommodityHome"); });
-var PortfolioAnalyticsHome = lazy(function(){ return import("./screens/PortfolioAnalyticsHome"); });
-var VoiceAssistant  = lazy(function(){ return import("./screens/VoiceAssistant"); });
-var Backtesting     = lazy(function(){ return import("./screens/Backtesting"); });
-var StrategyBuilderHome = lazy(function(){ return import("./screens/StrategyBuilderHome"); });
-var Profile         = lazy(function(){ return import("./screens/Profile"); });
-var ReferralSystem  = lazy(function(){ return import("./screens/ReferralSystem"); });
-var DataHub         = lazy(function(){ return import("./screens/DataHub"); });
-var MarketCloseSummary = lazy(function(){ return import("./screens/MarketCloseSummary"); });
-var IPOCenterPro = lazy(function(){ return import("./screens/IPOCenterPro"); });
-var SearchScreen    = lazy(function(){ return import("./screens/SearchScreen"); });
-var SignalsPage     = lazy(function(){ return import("./screens/SignalsPage"); });
-var OptSellAcademy  = lazy(function(){ return import("./screens/OptSellAcademy"); });
-var OptSellHub      = lazy(function(){ return import("./screens/OptSellHub"); });
-var Guardian        = lazy(function(){ return import("./screens/Guardian"); });
-var NewsStudio       = lazy(function(){ return import("./screens/NewsStudio"); });
-var AcademyHome      = lazy(function(){ return import("./screens/AcademyHome"); });
-var AIMentor         = lazy(function(){ return import("./screens/AIMentor"); });
-var ProTraderDesk    = lazy(function(){ return import("./screens/ProTraderDesk"); });
-var OptionsIntelPro  = lazy(function(){ return import("./screens/OptionsIntelPro"); });
-var StockResearchPro = lazy(function(){ return import("./screens/StockResearchPro"); });
-var MarketReplaySimulator = lazy(function(){ return import("./screens/MarketReplaySimulator"); });
-var EconomicCalendarPro = lazy(function(){ return import("./screens/EconomicCalendarPro"); });
-var FiiDiiScreen = lazy(function(){ return import("./screens/FiiDiiScreen"); });
-var SectorView = lazy(function(){ return import("./screens/sector/SectorView"); });
-var MarketHeatmapPro = lazy(function(){ return import("./screens/MarketHeatmapPro"); });
-var DividendTrackerPro = lazy(function(){ return import("./screens/DividendTrackerPro"); });
-var GlobalMarketsPro = lazy(function(){ return import("./screens/GlobalMarketsPro"); });
-var AlertCenterPro = lazy(function(){ return import("./screens/AlertCenterPro"); });
+var CandleScreen   = lazyR(function(){ return import("./screens/CandleScreen"); });
+var ChartEngine    = lazyR(function(){ return import("./screens/Chart"); });
+var CandleDetector = lazyR(function(){ return import("./screens/CandleDetector"); });
+var MarketAnalysis = lazyR(function(){ return import("./screens/MarketAnalysis"); });
+var ScalperMode    = lazyR(function(){ return import("./screens/ScalperMode"); });
+var QuizScreen     = lazyR(function(){ return import("./screens/QuizScreen"); });
+var CommodityScreen = lazyR(function(){ return import("./screens/CommodityHome"); });
+var PortfolioAnalyticsHome = lazyR(function(){ return import("./screens/PortfolioAnalyticsHome"); });
+var VoiceAssistant  = lazyR(function(){ return import("./screens/VoiceAssistant"); });
+var Backtesting     = lazyR(function(){ return import("./screens/Backtesting"); });
+var StrategyBuilderHome = lazyR(function(){ return import("./screens/StrategyBuilderHome"); });
+var Profile         = lazyR(function(){ return import("./screens/Profile"); });
+var ReferralSystem  = lazyR(function(){ return import("./screens/ReferralSystem"); });
+var DataHub         = lazyR(function(){ return import("./screens/DataHub"); });
+var MarketCloseSummary = lazyR(function(){ return import("./screens/MarketCloseSummary"); });
+var IPOCenterPro = lazyR(function(){ return import("./screens/IPOCenterPro"); });
+var SearchScreen    = lazyR(function(){ return import("./screens/SearchScreen"); });
+var SignalsPage     = lazyR(function(){ return import("./screens/SignalsPage"); });
+var OptSellAcademy  = lazyR(function(){ return import("./screens/OptSellAcademy"); });
+var OptSellHub      = lazyR(function(){ return import("./screens/OptSellHub"); });
+var Guardian        = lazyR(function(){ return import("./screens/Guardian"); });
+var NewsStudio       = lazyR(function(){ return import("./screens/NewsStudio"); });
+var AcademyHome      = lazyR(function(){ return import("./screens/AcademyHome"); });
+var AIMentor         = lazyR(function(){ return import("./screens/AIMentor"); });
+var ProTraderDesk    = lazyR(function(){ return import("./screens/ProTraderDesk"); });
+var OptionsIntelPro  = lazyR(function(){ return import("./screens/OptionsIntelPro"); });
+var StockResearchPro = lazyR(function(){ return import("./screens/StockResearchPro"); });
+var MarketReplaySimulator = lazyR(function(){ return import("./screens/MarketReplaySimulator"); });
+var FiiDiiScreen = lazyR(function(){ return import("./screens/FiiDiiScreen"); });
+var SectorView = lazyR(function(){ return import("./screens/sector/SectorView"); });
+var GlobalMarketsPro = lazyR(function(){ return import("./screens/GlobalMarketsPro"); });
+var AlertCenterPro = lazyR(function(){ return import("./screens/AlertCenterPro"); });
 
 function Loader() {
+  // Dec 23 audit: never an endless "Loading...". After 8 s the loader says so and offers a reload
+  // (a screen that has not arrived by then is almost always an old cached copy after an update).
+  var [slow, setSlow] = useState(false);
+  useEffect(function(){ var t = setTimeout(function(){ setSlow(true); }, 8000); return function(){ clearTimeout(t); }; }, []);
   return (
-    <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:200,color:G,fontSize:14,fontWeight:700}}>
-      Loading...
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:10,height:200,color:G,fontSize:14,fontWeight:700}}>
+      <span>{slow ? "This screen is taking longer than usual." : "Loading..."}</span>
+      {slow ? <button onClick={function(){ try{ window.location.reload(); }catch(e){} }} style={{background:"none",border:"1px solid currentColor",borderRadius:8,padding:"6px 14px",color:"inherit",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Reload</button> : null}
     </div>
   );
 }
@@ -227,16 +248,20 @@ function MoreScreen(props) {
     ]},
   ];
 
+  // Daily Market Banner (Download / Share): admin only, listed here (not in the 5-tool More menu).
+  if(props.isAdmin) sections[sections.length - 1].items.splice(0, 0, {id:"banner", label:"Daily Market Banner", sub:"Download or share today's banner (admin)"});
+
   return (
-    <div style={{background:BG,minHeight:"100vh",paddingBottom:80,fontFamily:"Inter,Arial,sans-serif"}}>
-      <div style={{background:BG,padding:"24px 16px 16px",borderBottom:"1px solid "+BORDER}}>
+    <div style={{background:BG,minHeight:props.embedded ? 0 : "100vh",paddingBottom:80,fontFamily:"Inter,Arial,sans-serif"}}>
+      {props.embedded ? null : <div style={{background:BG,padding:"24px 16px 16px",borderBottom:"1px solid "+BORDER}}>
         <div style={{fontSize:22,fontWeight:900,color:T1}}>More Features</div>
         <div style={{fontSize:12,color:T2,marginTop:4}}>Tools, practice, account settings</div>
-      </div>
-      <div style={{padding:"12px 16px"}}>
+      </div>}
+      {/* Dec 23 audit: laptop / desktop shows the list in columns (no long single column). */}
+      <div style={theme.winW >= 1024 ? {padding:"12px 16px",columnWidth:380,columnGap:16} : {padding:"12px 16px"}}>
         {sections.map(function(sec){
           return (
-            <div key={sec.title} style={{marginBottom:16}}>
+            <div key={sec.title} style={{marginBottom:16,breakInside:"avoid"}}>
               <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:1,marginBottom:12,paddingLeft:4}}>{sec.title.toUpperCase()}</div>
               <div style={{background:CARD,border:"1px solid "+BORDER,borderRadius:16,overflow:"hidden"}}>
                 {sec.items.map(function(item,i){
@@ -506,23 +531,19 @@ function AppInner() {
   // the header More menu on laptops.
   // Side menu = the phone's "More": secondary tools only. Home, Markets,
   // Scanner, Options, FII/DII, News and Portfolio sit in the one top row.
-  var navItems=[
-    {label:"Today's Momentum Stocks",id:"momentum"},
-    {label:"Paper Trading",id:"paper"},{label:"Trading Journal",id:"journal"},
-    {label:"Heatmap",id:"marketheatmap"},{label:"Economic Calendar",id:"econcalendar"},
-    {label:"Tools Hub",id:"tools"},{label:"Learn",id:"academy"},
-    {label:"Candle Detector",id:"detector"},{label:"Market Analysis",id:"analysis"},
-    {label:"AI Chat",id:"ai"},{label:"Quiz",id:"quiz"},
-    {label:"Settings",id:"settings"},{label:"More",id:"more"},
-  ];
+  // Dec 23 audit: the phone side menu = the same 5 tools as the laptop More menu.
+  var navItems=MORE_ITEMS.map(function(m){ return {label:m.label,id:m.id}; });
   // Daily Market Banner (Download / Share): admin only, its own menu entry, not on Home.
-  if(isAdmin) navItems.splice(navItems.length - 2, 0, {label:"Daily Market Banner",id:"banner"});
+  // Daily Market Banner (admin only) now sits in Settings & Subscription > All tools.
 
   var hp={news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","mtfcandles","marketmood","breakoutscan","smartwatch","pazones","sector","rotation","banner","swing","momentum"];
+  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","mtfcandles","marketmood","breakoutscan","smartwatch","pazones","sector","rotation","banner","swing","momentum","practice","heatrotation","calendar","calculators","account","portfolioanalytics"];
 
+  var wsAlias = WORKSPACE_ALIASES[tab] || null;
+  var wsId = WORKSPACES[tab] ? tab : (wsAlias ? wsAlias[0] : null);
+  var wsPart = wsAlias ? wsAlias[1] : null;
   function renderScreen(){
     // One shared market feed (mm) for every screen, header and ticker via
     // MarketDataProvider at the app root, so every tab shows the same prices.
@@ -534,7 +555,8 @@ function AppInner() {
         {tab=="markets"  ? <MarketsScreen setTab={setTab} onStock={openRange} onTool={openMarketTool}/> : null}
         {tab=="indices"  ? <MarketsScreen key="indices" initialTab="indices" setTab={setTab} onStock={openRange} onTool={openMarketTool}/> : null}
         {tab=="scan"     ? <ScannerScreen onStock={openRange} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
-        {tab=="portfolio"? <PortfolioAnalyticsHome onBack={function(){goBack("home");}} /> : null}
+        {tab=="portfolio"? <PortfolioTracker onStock={openRange} onAnalytics={function(){setTab("portfolioanalytics");}}/> : null}
+        {tab=="portfolioanalytics"? <PortfolioAnalyticsHome onBack={function(){goBack("portfolio");}} /> : null}
         {tab=="voice"    ? <VoiceAssistant  setTab={setTab} onBack={function(){goBack("home");}} /> : null}
         {tab=="backtest" ? <Backtesting     setTab={setTab} onBack={function(){goBack("home");}} /> : null}
         {tab=="strategy" ? <StrategyBuilderHome onBack={function(){goBack("home");}} /> : null}
@@ -556,7 +578,6 @@ function AppInner() {
         {tab=="ai"       ? <AIScreen/> : null}
         {tab=="briefing" ? <AIBriefing/> : null}
         {tab=="alerts"   ? <AlertsScreen setTab={setTab}/> : null}
-        {tab=="settings"  ? <SettingsScreen user={user} isPrem={isPrem} isAdmin={isAdmin} setTab={setTab} onLogout={logout}/> : null}
         {tab=="studio"    ? <SocialStudio setTab={setTab} isAdmin={isAdmin}/> : null}
         {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){goBack("more");}}/> : null}
         {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);goBack("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
@@ -564,12 +585,8 @@ function AppInner() {
         {tab=="optionsintelpro" ? <OptionsIntelPro key={optsSection || "hub"} initialSection={optsSection || undefined} onBack={function(){setOptsSection(null);goBack("more");}} onOpenLiveChain={function(){setTab("oi");}} onOpenTool={openTool} onSectionChange={function(sec){setOptsTool(!!sec);}}/> : null}
         {tab=="stockresearchpro" ? <StockResearchPro onBack={function(){goBack("more");}}/> : null}
         {tab=="marketreplay" ? <MarketReplaySimulator onBack={function(){goBack("more");}}/> : null}
-        {tab=="econcalendar" ? <EconomicCalendarPro onBack={function(){goBack("more");}}/> : null}
         {tab=="fiidiipro" || tab=="fiidii" ? <FiiDiiScreen setTab={setTab} onBack={function(){goBack("more");}}/> : null}
         {tab=="sector" ? <SectorView onStock={openRange} onBack={function(){goBack("home");}}/> : null}
-        {tab=="rotation" ? <SectorView initialView="rotation" onStock={openRange} onBack={function(){goBack("home");}}/> : null}
-        {tab=="marketheatmap" ? <MarketHeatmapPro onBack={function(){goBack("more");}}/> : null}
-        {tab=="dividendtracker" ? <DividendTrackerPro onBack={function(){goBack("more");}}/> : null}
         {tab=="globalmarketspro" ? <GlobalMarketsPro onBack={function(){goBack("more");}}/> : null}
         {tab=="alertcenterpro" ? <AlertCenterPro onBack={function(){goBack("more");}}/> : null}
         {tab=="share"     ? <AdminShare isAdmin={isAdmin} setTab={setTab} onBack={function(){goBack("more");}}/> : null}
@@ -580,28 +597,30 @@ function AppInner() {
         {tab=="commodity" ? <CommodityScreen setTab={setTab}/> : null}
         {tab=="watchlist" ? <WatchlistScreen setTab={setTab}/> : null}
         {tab=="patterns"  ? <ChartPatterns/> : null}
-        {tab=="paper"     ? <PaperTrading isPrem={isPrem} setTab={setTab}/> : null}
-        {tab=="news"     ? <NewsScreen news={LIVE_NEWS} overnightNews={liveNewsData.overnightNews} isAdmin={isAdmin} setTab={setTab}/> : null}
+        {tab=="news"     ? <NewsScreen news={LIVE_NEWS} overnightNews={liveNewsData.overnightNews} isAdmin={isAdmin} setTab={setTab} onStock={openRange}/> : null}
         {tab=="candle"   ? <CandleScreen setTab={setTab}/> : null}
         {tab=="chart"    ? <ChartEngine setTab={setTab}/> : null}
         {tab=="detector" ? <CandleDetector setTab={setTab}/> : null}
         {tab=="analysis" ? <MarketAnalysis/> : null}
         {tab=="scalper"  ? <ScalperMode setTab={setTab} symbol={scalpSym} onSymbol={setScalpSym} isPrem={isPrem || isAdmin} onBack={function(){goBack("home");}}/> : null}
-        {tab=="more"     ? <MoreScreen setTab={setTab}/> : null}
+        {tab=="more"     ? <MoreScreen setTab={setTab} isAdmin={isAdmin}/> : null}
+        {/* Dec 23 audit: the 5 More tools are workspaces (screens/Workspaces.jsx). The old ids of their parts
+            (paper, journal, marketheatmap, rotation, econcalendar, dividendtracker, tools, settings, sub) open
+            the same workspace on the right part. */}
+        {wsId ? <Workspace key={tab} id={wsId} initialPart={wsPart} onBack={function(){goBack("home");}} setTab={setTab} onStock={openRange}
+          user={user} isPrem={isPrem || isAdmin} isAdmin={isAdmin} trialDays={trialDays} onUpgrade={upgrade} onLogout={logout}
+          allTools={<MoreScreen setTab={setTab} isAdmin={isAdmin} embedded={true}/>}/> : null}
         {tab=="quiz"       ? <QuizScreen setTab={setTab}/> : null}
         {tab=="global"     ? <GlobalMarketsPro onBack={function(){goBack("more");}}/> : null}
         {tab=="heatmap"    ? <MarketHeatmapLive onStock={openRange}/> : null}
         {tab=="prodesk"    ? <ProTraderDesk onBack={function(){goBack("more");}}/> : null}
-        {tab=="journal"    ? <TradingJournalHome onBack={function(){goBack("more");}}/> : null}
         {tab=="challenges" ? <ChallengesScreen/> : null}
-        {tab=="sub"        ? <SubScreen isPrem={isPrem} trialDays={trialDays} onUpgrade={upgrade}/> : null}
         {tab=="oi"       ? <OIChain/> : null}
         {tab=="pazones"  ? <PriceActionZones onBack={function(){goBack("more");}} setTab={setTab}/> : null}
         {tab=="rangeintel" ? <StockRange stock={rangeStock} onBack={function(){goBack(rangeBack || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
         {tab=="mtfcandles" ? <MultiTfStation setTab={setTab} mm={mm}/> : null}
         {tab=="marketmood" ? <MarketMood mm={mm} onClose={function(){goBack("home");}}/> : null}
         {tab=="breakoutscan" ? <BreakoutScanner onStock={openRange} onBack={function(){goBack("home");}}/> : null}
-        {tab=="tools"    ? <ToolsScreen/> : null}
         {KNOWN_TABS.indexOf(tab)==-1 ? <MoreScreen setTab={setTab}/> : null}
       </Suspense>
       </ErrorBoundary>
@@ -636,7 +655,7 @@ function AppInner() {
   // Guardian) use the full width, so the right panel is hidden on them.
   var full = FULL_SCREEN[tab] || null;
   if(full && full.onlyWhen == "optsTool" && !optsTool) full = null;
-  var showRightPanel = !full && (bp=="xl" || isXxl || isTvClass) && tab!="home" && tab!="scan" && tab!="optionsintelpro" && tab!="guardian";
+  var showRightPanel = !full && (bp=="xl" || isXxl || isTvClass) && tab!="home" && tab!="scan" && tab!="optionsintelpro" && tab!="guardian" && tab!="portfolio" && tab!="news" && !WORKSPACES[tab] && !WORKSPACE_ALIASES[tab];
   var rightW = 280;
   var shellMax = isXxl?2200:(isTvClass?2200:1800);
   var shellPad = tab=="home" ? 8 : (full ? 0 : (isXxl?32:(isTvClass?32:24)));
@@ -732,77 +751,8 @@ function AppInner() {
   );
 }
 
-// --- DESKTOP LEFT SIDEBAR (280px) ---
 // --- DESKTOP RIGHT SIDEBAR (320px) ---
-function GlobalHeader(props){
-  var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
-  var BG=theme.c.bg,CARD2=theme.c.card2,BD=theme.c.border,BD2=theme.c.border2,T1=theme.c.text1,T2=theme.c.text2,T3=theme.c.text3,BLUE=theme.c.blue;
-  var [query,setQuery] = useState("");
-  var [open,setOpen] = useState(false);
-  var [profileOpen,setProfileOpen] = useState(false);
-  var isDarkTheme = theme.c.scheme=="dark";
-  var results = useStockSearch(query, 8).hits;
-  function selectStock(s){
-    props.onSelectStock(s);
-    setQuery("");
-  }
-  return (
-    <div style={{height:64,flexShrink:0,display:"flex",alignItems:"center",padding:"0 20px",borderBottom:"1px solid "+BD,gap:14,background:BG}}>
-      <BrandLogo size={30} fontSize={17} onClick={function(){props.setTab("home");}}/>
-      <MarketStatusDot/>
-      {props.user ? <div style={{position:"relative",flex:1,maxWidth:200,minWidth:120}}>
-        <input
-          value={query}
-          onChange={function(e){setQuery(e.target.value);}}
-          onFocus={function(){setOpen(true);}}
-          onBlur={function(){setTimeout(function(){setOpen(false);},150);}}
-          placeholder="Search any NSE stock..."
-          style={{width:"100%",boxSizing:"border-box",background:CARD2,border:"1px solid "+BD,borderRadius:11,padding:"8px 14px",color:T1,fontSize:13,fontFamily:"inherit"}}
-        />
-        {open && results.length>0 ? (
-          <div style={{position:"absolute",top:"110%",left:0,right:0,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)"}}>
-            {results.map(function(s){
-              return (
-                <div key={s.sym} onMouseDown={function(){selectStock(s);}} style={{padding:"8px 14px",cursor:"pointer",display:"flex",justifyContent:"space-between"}}>
-                  <span style={{fontSize:12,fontWeight:700,color:T1}}>{s.sym}</span>
-                  <span style={{fontSize:11,color:T2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",marginLeft:10}}>{s.name}</span>
-                </div>
-              );
-            })}
-          </div>
-        ) : null}
-      </div> : null}
-      {/* Dec 18: ONE top navigation row (Home, Markets, Scanner, Options, FII/DII, News, Portfolio, More). */}
-      {props.user ? <MainNav variant="header" tab={props.tab} setTab={props.setTab} isAdmin={props.isAdmin}/> : null}
-      <div style={{flex:1}}></div>
-      <button onClick={function(){theme.setTheme(isDarkTheme?"light":"dark");}} title={isDarkTheme?"Switch to Light":"Switch to Dark"} style={{background:"none",border:"1px solid "+BD,borderRadius:8,width:30,height:30,cursor:"pointer",color:T1,fontSize:14,display:"flex",alignItems:"center",justifyContent:"center"}}>{isDarkTheme?"\u2600":"\u263E"}</button>
-      {props.user ? <MicNavButton onClick={function(){props.setTab("voice");}} color={T1} style={{width:30,height:30}}/> : null}
-      {props.user ? <button onClick={function(){props.setTab("alerts");}} title="Alerts" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128276;</button> : null}
-      {!props.user ? <AuthButton onClick={props.onLogin}/> : (
-      <div style={{position:"relative"}}>
-        <button
-          onClick={function(){setProfileOpen(function(p){return !p;});}}
-          onBlur={function(){setTimeout(function(){setProfileOpen(false);},150);}}
-          title="Profile" style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:18}}>&#128100;</button>
-        {profileOpen ? (
-          <div style={{position:"absolute",top:"130%",right:0,minWidth:200,background:theme.c.card,border:"1px solid "+BD,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.4)"}}>
-            <div style={{display:"flex",alignItems:"center",gap:10,padding:"12px 14px",borderBottom:"1px solid "+BD2}}>
-              <div style={{width:32,height:32,borderRadius:"50%",background:BLUE,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:900,color:"#fff",flexShrink:0}}>{props.user.name[0].toUpperCase()}</div>
-              <div style={{minWidth:0}}>
-                <div style={{fontSize:12,fontWeight:800,color:T1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{props.user.name}</div>
-                <div style={{fontSize:11,color:T3}}>{props.user.phone}</div>
-              </div>
-            </div>
-            <button onMouseDown={function(){props.setTab("profile");}} style={{width:"100%",boxSizing:"border-box",background:"none",border:"none",textAlign:"left",padding:"10px 14px",color:T2,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>View Profile</button>
-            <button onMouseDown={props.onLogout} style={{width:"100%",boxSizing:"border-box",background:"rgba(239,68,68,0.08)",border:"none",textAlign:"left",padding:"10px 14px",color:"#EF4444",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Logout</button>
-          </div>
-        ) : null}
-      </div>
-      )}
-    </div>
-  );
-}
-
+// GlobalHeader (laptop / desktop top bar) lives in components/GlobalHeader.jsx.
 function DesktopRightSidebar(props){
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
 

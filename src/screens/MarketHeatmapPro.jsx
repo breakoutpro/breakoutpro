@@ -137,7 +137,7 @@ export default function MarketHeatmapPro(props){
   return (
     <div style={{background:theme.c.bg,minHeight:"100vh",fontFamily:"Inter,Arial,sans-serif",paddingBottom:40}}>
       <div style={{background:CARD,padding:"12px 16px",borderBottom:"1px solid "+BD,display:"flex",alignItems:"center",gap:12}}>
-        <button onClick={onBack} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>
+        {props.embedded ? null : <button onClick={onBack} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:8,width:44,height:44,color:T1,fontSize:16,cursor:"pointer"}}>&#8592;</button>}
         <div>
           <div style={{fontSize:18,fontWeight:800,color:T1}}>Market Heatmap Pro</div>
           <div style={{fontSize:12,color:T2}}>Latest-session % change from live market data</div>

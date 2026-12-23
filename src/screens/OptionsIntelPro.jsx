@@ -7,6 +7,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { t, useLang } from "../i18n/translations";
 import OptionsLiveAnalytics from "./options/OptionsLiveAnalytics";
 import PayoffAnalyzer from "./options/PayoffAnalyzer";
+import ChainPreview from "./options/ChainPreview";
 import FullScreenBar from "../components/FullScreenBar";
 
 // BreakoutPro - OptionsIntelPro.jsx
@@ -106,6 +107,7 @@ export default function OptionsIntelPro(props){
     };
     var grid = {display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(min(100%, 320px), 1fr))",gap:6};
     var tabBtn = function(on){ return {flex:1,height:34,background:on?theme.c.blueSoft:"transparent",border:"1px solid "+(on?BLUE:BD),borderRadius:8,color:on?BLUE:T2,fontSize:13,fontWeight:on?800:600,cursor:"pointer",fontFamily:"inherit"}; };
+    var wideHub = responsive.winW >= 1024;
     var liveSections = SECTIONS.filter(function(s){ return LIVE_IDS.indexOf(s.id) >= 0; });
     var labSections = SECTIONS.filter(function(s){ return LIVE_IDS.indexOf(s.id) < 0; });
     return (
@@ -116,7 +118,25 @@ export default function OptionsIntelPro(props){
             <button role="tab" aria-selected={hubTab=="live"} onClick={function(){setHubTab("live");}} style={tabBtn(hubTab=="live")}>Live Tools</button>
             <button role="tab" aria-selected={hubTab=="lab"} onClick={function(){setHubTab("lab");}} style={tabBtn(hubTab=="lab")}>Learning Lab</button>
           </div>
-          {hubTab=="live" ? (
+          {hubTab=="live" && wideHub ? (
+            <div data-testid="options-dashboard">
+              {/* Dec 23 audit (his ask): laptop / desktop Live Tools is a 2-column dashboard, not 5 thin rows.
+                  Left: live OI buildup, Max Pain and PCR. Right: strategy payoff + option chain preview. */}
+              <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
+                {props.onOpenTool ? LIVE_LINKS.map(function(l){ return <button key={l.tab} onClick={function(){ props.onOpenTool(l.tab); }} style={{background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"6px 12px",color:T1,fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}><span dangerouslySetInnerHTML={{__html:l.ic}}/> {l.label}</button>; }) : null}
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1fr)",gap:12,alignItems:"start"}}>
+                <div style={{minWidth:0}}><OptionsLiveAnalytics sym={liveSym} setSym={setLiveSym} onPayoff={function(){setSection("payoff");}}/></div>
+                <div style={{minWidth:0,display:"flex",flexDirection:"column",gap:12}}>
+                  <div style={{background:CARD,border:"1px solid "+BD,borderRadius:12,padding:12,minWidth:0}}>
+                    <div style={{fontSize:13,fontWeight:900,color:T1,marginBottom:8}}>{t("opt.m.payoff", "Strategy Payoff Analyzer")}</div>
+                    <PayoffAnalyzer sym={liveSym} setSym={setLiveSym}/>
+                  </div>
+                  <ChainPreview sym={liveSym} onOpenChain={onOpenLiveChain}/>
+                </div>
+              </div>
+            </div>
+          ) : hubTab=="live" ? (
             <div style={grid}>
               {onOpenLiveChain ? row("chain", "&#128994;", t("opt.live_chain"), onOpenLiveChain) : null}
               {liveSections.map(function(s){ return row(s.id, s.ic, t("opt.m."+s.id, s.label), function(){setSection(s.id);}); })}

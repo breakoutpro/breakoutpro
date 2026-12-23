@@ -129,3 +129,32 @@ export function analyzeRange(candles, ltp){
   m.ok = true;
   return m;
 }
+
+// Dec 23 audit (his ask): one price per screen. The server's range3m is built on the last daily
+// close; the Range Intelligence header shows the live LTP. This re-bases the 3-month box on the
+// same price the header shows (price marker, % of range, distance to high / low, 3M change,
+// level distances and the status), so the header and the range bar can never show two prices.
+// m: a range3m object (ok:true). px: the header price. Returns a new object; m is not changed.
+export function withPrice(m, px){
+  if(!m || !m.ok || !isNum(px) || px <= 0) return m;
+  if(isNum(m.ltp) && Math.abs(m.ltp - px) < 0.005) return m;
+  var high = Math.max(m.high, px), low = Math.min(m.low, px);
+  if(!(high > low)) return m;
+  var first = isNum(m.chg3m) && isNum(m.ltp) && m.chg3m > -100 ? m.ltp / (1 + m.chg3m / 100) : null;
+  var out = Object.assign({}, m, {
+    high:r2(high), low:r2(low), ltp:r2(px),
+    rangePct:r1(((high - low) / low) * 100),
+    posPct:Math.round(((px - low) / (high - low)) * 100),
+    distHighPct:r2(Math.max(0, ((high - px) / px) * 100)),
+    distLowPct:r2(Math.max(0, ((px - low) / px) * 100)),
+    chg3m:first ? r1(((px - first) / first) * 100) : m.chg3m
+  });
+  if(px > m.high) out.highOn = "Today";
+  if(px < m.low) out.lowOn = "Today";
+  function rebase(list){ return (list || []).map(function(x){ return Object.assign({}, x, { distPct:r2(((x.level - px) / px) * 100) }); }); }
+  out.resistance = rebase(m.resistance);
+  out.support = rebase(m.support);
+  out.status = rangeStatus(out);
+  out.statusLabel = out.status ? STATUS_LABEL[out.status.key] : m.statusLabel;
+  return out;
+}

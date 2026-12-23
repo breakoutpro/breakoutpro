@@ -1,9 +1,11 @@
 // BreakoutPro - api/_lib/social/publish.js
 // Where posters go, and the guards that keep the accounts safe:
 //   * Telegram channel (TELEGRAM_BOT_TOKEN + TELEGRAM_CHANNEL_ID) - poster + caption.
-//   * SOCIAL_WEBHOOK_URL (Make.com / Ayrshare scenario) - JSON with the poster's public image URL
-//     and captions, for X, Instagram, Facebook, LinkedIn and YouTube. Only high-priority stories,
-//     at most SOCIAL_MAX_PER_DAY a day (default 5) and SOCIAL_MIN_GAP_MIN apart (default 120).
+//   * SOCIAL_WEBHOOK_URL (Make.com scenario) - JSON with the poster's public image URL and captions.
+//     Scheduled posts (9:10 AM pre-market, hourly movers 9:30 AM to 3:30 PM) always go here, once per
+//     slot. The 30-minute news posters go to Telegram only, unless SOCIAL_NEWS_TO_WEBHOOK=true; then
+//     high-priority stories are forwarded too, at most SOCIAL_MAX_PER_DAY a day (default 5) and
+//     SOCIAL_MIN_GAP_MIN apart (default 120). Post Now (admin) sends to both.
 // Storage (Upstash REST, same env as Smart Alerts) remembers what was posted and the daily counts.
 // Without storage the limits fall back to the fixed schedule (see socialLimits below).
 // Nothing is ever posted unless the keys exist; the auto run also needs AUTO_POST_ENABLED=true.
@@ -98,6 +100,8 @@ export function openSocialStore(env, fetchImpl){
     bump: async function(name, day){ await cmd(["INCR", "bp:s:n:" + name + ":" + day]); await cmd(["EXPIRE", "bp:s:n:" + name + ":" + day, 2 * 86400]); },
     getLast: async function(name){ var v = await cmd(["GET", "bp:s:last:" + name]); return v ? parseInt(v, 10) || 0 : 0; },
     setLast: async function(name, ms){ await cmd(["SET", "bp:s:last:" + name, String(ms), "EX", 2 * 86400]); },
+    // Scheduled posts: true the first time a key is claimed, false after (one post per slot).
+    claim: async function(key, ttlSec){ var v = await cmd(["SET", "bp:s:claim:" + key, "1", "NX", "EX", ttlSec || 86400]); return v == "OK"; },
     log: async function(entry){ await cmd(["LPUSH", "bp:s:log", JSON.stringify(entry).slice(0, 800)]); await cmd(["LTRIM", "bp:s:log", 0, 29]); },
     recent: async function(){ var r = await cmd(["LRANGE", "bp:s:log", 0, 9]); return (r || []).map(function(x){ try{ return JSON.parse(x); }catch(e){ return null; } }).filter(Boolean); }
   };

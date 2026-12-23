@@ -8,7 +8,8 @@
 import { pickStory, slotWindow, istMinutes } from "./newsPicker.js";
 import { latestNews, marketQuotes, storyQuote, buildWrap } from "./data.js";
 import { newsCaptions, wrapCaptions, dailyCaptions, telegramCaption } from "./captions.js";
-import { newsPosterTree, wrapPosterTree, dailyPosterTree, renderPng, DAILY_W, DAILY_H } from "./poster.js";
+import { newsPosterTree, wrapPosterTree, dailyPosterTree, premarketPosterTree, moversPosterTree, renderPng, DAILY_W, DAILY_H } from "./poster.js";
+import { fetchPremarket, fetchMovers, premarketCaptions, moversCaptions, scheduledJob, studioPost } from "./schedule.js";
 import { dailyExtras, buildDaily } from "./daily.js";
 import { socialConfig, openSocialStore, socialLimits, sendTelegram, sendWebhook, signPayload, posterUrl } from "./publish.js";
 
@@ -70,19 +71,63 @@ export async function buildDailyPayload(opts){
   return { ok:true, payload:{ k:"daily", b:b, t:now }, meta:{ quotes:Object.keys(got[0]).length, extras:Object.keys(got[1]).length, headlines:got[2].items.length } };
 }
 
+// 9:10 AM Pre-Market Update and the hourly Market Movers (see schedule.js).
+export async function buildPremarketPayload(opts){
+  opts = opts || {};
+  var now = opts.now != null ? opts.now : Date.now();
+  var pm = await fetchPremarket(now, opts.deps);
+  var any = pm.gift || pm.nifty || pm.fii != null || pm.global.some(function(g){ return g.ltp != null; });
+  if(!any) return { ok:false, reason:"no_market_data", meta:{} };
+  return { ok:true, payload:{ k:"premarket", p:pm, t:now }, meta:{ gift:!!pm.gift, flows:pm.fii != null, levels:!!pm.nifty } };
+}
+export async function buildMoversPayload(opts){
+  opts = opts || {};
+  var now = opts.now != null ? opts.now : Date.now();
+  var mv = await fetchMovers(now, opts.deps);
+  if(!mv.gainers.length && !mv.losers.length) return { ok:false, reason:"no_market_data", meta:{ scanned:mv.scanned } };
+  return { ok:true, payload:{ k:"movers", m:mv, t:now }, meta:{ scanned:mv.scanned } };
+}
+export async function buildPayload(kind, opts){
+  if(kind == "premarket") return buildPremarketPayload(opts);
+  if(kind == "movers") return buildMoversPayload(opts);
+  if(kind == "wrap") return buildWrapPayload(opts);
+  if(kind == "daily") return buildDailyPayload(opts);
+  return buildNewsPayload(Object.assign({ mode:"preview" }, opts || {}));
+}
+
+var KIND_NAMES = { news:"news_alert", wrap:"market_wrap", daily:"daily_banner", premarket:"pre_market", movers:"hourly_movers" };
+function platformList(env, scheduled){
+  var raw = String(env.SOCIAL_PLATFORMS || "").trim();
+  if(raw) return raw.toLowerCase().split(/[\s,]+/).filter(Boolean).slice(0, 8);
+  return scheduled ? ["telegram", "instagram", "linkedin"] : ["instagram", "linkedin", "x", "facebook"];
+}
+export function payloadSummary(p){
+  if(p.k == "news") return p.s.headline.slice(0, 120);
+  if(p.k == "premarket") return "Pre-market update";
+  if(p.k == "movers") return "Hourly movers " + p.m.timeLabel;
+  return p.k == "daily" ? "Daily market banner" : "Market wrap";
+}
+export function studioCopy(p){ return studioPost(p, payloadCaptions(p)); }
+
 export function payloadTree(p){
+  if(p.k == "premarket") return premarketPosterTree(p.p, p.t);
+  if(p.k == "movers") return moversPosterTree(p.m, p.t);
   if(p.k == "daily") return dailyPosterTree(p.b);
   if(p.k == "wrap") return wrapPosterTree(p.w, p.t);
   return newsPosterTree(p.s, p.q, p.t);
 }
 export function payloadCaptions(p){
+  if(p.k == "premarket") return premarketCaptions(p.p);
+  if(p.k == "movers") return moversCaptions(p.m);
   if(p.k == "daily") return dailyCaptions(p.b);
   if(p.k == "wrap") return wrapCaptions(p.w);
   return newsCaptions(p.s, p.q);
 }
 export async function payloadPng(p){ return p.k == "daily" ? renderPng(payloadTree(p), DAILY_W, DAILY_H) : renderPng(payloadTree(p)); }
 
-// Sends one payload. opts: { now, manual, env, store, dryRun }
+// Sends one payload. opts: { now, manual, scheduled, env, store, dryRun }
+// scheduled: the 9:10 AM / hourly posts - webhook only (Make.com posts them to the linked platforms).
+// News from the 30-minute run goes to Telegram only unless SOCIAL_NEWS_TO_WEBHOOK=true.
 // Returns { ok, posted:{ telegram, webhook }, skipped:{...}, imageUrl }
 export async function publishPayload(p, opts){
   opts = opts || {};
@@ -94,10 +139,13 @@ export async function publishPayload(p, opts){
   var signed = signPayload(p, env);
   var imageUrl = posterUrl(signed, env);
   var priority = p.k == "news" ? (p.s.priority || "normal") : (opts.manual ? "high" : "normal");
-  var lim = await socialLimits({ now:now, priority:priority, manual:!!opts.manual, store:store, cfg:cfg });
+  var lim = opts.scheduled ? { telegram:{ ok:false, reason:"scheduled_posts_go_to_webhook_only" }, webhook:{ ok:true, reason:"" } }
+    : await socialLimits({ now:now, priority:priority, manual:!!opts.manual, store:store, cfg:cfg });
+  if(!opts.scheduled && !opts.manual && String(env.SOCIAL_NEWS_TO_WEBHOOK || "").trim().toLowerCase() != "true") lim.webhook = { ok:false, reason:"news_goes_to_telegram_only" };
   var result = { ok:false, dryRun:!!opts.dryRun, posted:{ telegram:null, webhook:null }, skipped:{}, imageUrl:imageUrl, captions:caps };
 
-  if(!cfg.telegram) result.skipped.telegram = "TELEGRAM_BOT_TOKEN / TELEGRAM_CHANNEL_ID not set";
+  if(!lim.telegram.ok && opts.scheduled) result.skipped.telegram = lim.telegram.reason;
+  else if(!cfg.telegram) result.skipped.telegram = "TELEGRAM_BOT_TOKEN / TELEGRAM_CHANNEL_ID not set";
   else if(!lim.telegram.ok) result.skipped.telegram = lim.telegram.reason;
   if(!cfg.webhook) result.skipped.webhook = "SOCIAL_WEBHOOK_URL not set";
   else if(!lim.webhook.ok) result.skipped.webhook = lim.webhook.reason;
@@ -112,8 +160,8 @@ export async function publishPayload(p, opts){
   }
   if(cfg.webhook && lim.webhook.ok && imageUrl){
     result.posted.webhook = await sendWebhook({
-      event:"breakoutpro.poster", kind:p.k == "wrap" ? "market_wrap" : (p.k == "daily" ? "daily_banner" : "news_alert"),
-      platforms:["x", "instagram", "facebook", "linkedin", "youtube"],
+      event:"breakoutpro.poster", kind:KIND_NAMES[p.k] || "news_alert", scheduled:!!opts.scheduled,
+      platforms:platformList(env, !!opts.scheduled), title:caps.title || null,
       imageUrl:imageUrl, caption:caps.en, caption_te:caps.te, caption_short:caps.short, hashtags:caps.tags,
       tone:p.k == "news" ? p.s.tone : null, symbol:p.k == "news" ? p.s.sym : null, headline:p.k == "news" ? p.s.headline : null,
       priority:priority, createdAt:new Date(now).toISOString()
@@ -126,29 +174,67 @@ export async function publishPayload(p, opts){
     try{
       var day = new Date(now + 330 * 60000).toISOString().slice(0, 10);
       if(tgOk) await store.bump("tg", day);
-      if(whOk){ await store.bump("wh", day); await store.setLast("wh", now); }
+      if(whOk && !opts.scheduled){ await store.bump("wh", day); await store.setLast("wh", now); }
       if(result.ok && p.k == "news") await store.markPosted(p.s.id, { at:now, sym:p.s.sym });
       await store.log({ at:now, kind:p.k, sym:p.k == "news" ? p.s.sym : null, tone:p.k == "news" ? p.s.tone : null,
-        headline:p.k == "news" ? p.s.headline.slice(0, 120) : (p.k == "daily" ? "Daily market banner" : "Market wrap"), telegram:tgOk ? "sent" : (result.skipped.telegram || (result.posted.telegram ? result.posted.telegram.reason : "")),
+        headline:payloadSummary(p), telegram:tgOk ? "sent" : (result.skipped.telegram || (result.posted.telegram ? result.posted.telegram.reason : "")),
         webhook:whOk ? "sent" : (result.skipped.webhook || (result.posted.webhook ? result.posted.webhook.reason : "")), manual:!!opts.manual });
     }catch(e){}
   }
   return result;
 }
 
-// One 30-minute run. opts: { now, env, dryRun }
+// Runs one scheduled post (premarket / movers): webhook only, once per slot.
+async function runScheduled(job, slotMin, opts, env, now, store){
+  var built = await buildPayload(job, { now:now });
+  if(!built.ok) return { job:job, action:"nothing", reason:built.reason };
+  var key = job + ":" + new Date(now + 330 * 60000).toISOString().slice(0, 10) + ":" + slotMin;
+  if(!opts.dryRun && store){
+    var first = await store.claim(key, 2 * 86400).catch(function(){ return true; });
+    if(!first) return { job:job, action:"already_posted", slotMin:slotMin };
+  }
+  var res = await publishPayload(built.payload, { now:now, env:env, store:store, dryRun:!!opts.dryRun, scheduled:true });
+  return { job:job, action:opts.dryRun ? "dry_run" : (res.ok ? "posted" : "not_posted"), slotMin:slotMin, title:res.captions.title,
+    posted:res.posted, skipped:res.skipped, imageUrl:res.imageUrl };
+}
+
+// One run. opts: { now, env, dryRun, job }
+// job "auto" (default): the 9:10 AM pre-market post or the hourly movers post when this run is in
+// its 10-minute window, plus the 30-minute news poster (Telegram) when the run is on time.
+// job "premarket" | "movers" | "news": only that one; with dryRun the time window is not checked,
+// so ?job=movers&dry=1 shows what the next movers post would be.
 export async function runAuto(opts){
   opts = opts || {};
   var env = opts.env || process.env;
   var now = opts.now != null ? opts.now : Date.now();
+  var job = opts.job == "premarket" || opts.job == "movers" || opts.job == "news" ? opts.job : "auto";
   var cfg = socialConfig(env);
   if(!opts.dryRun && !cfg.autoEnabled) return { ok:true, action:"off", reason:"AUTO_POST_ENABLED is not true, nothing posted" };
   if(!opts.dryRun && !inPostingHours(now)) return { ok:true, action:"outside_hours", reason:"posts run 9:00 AM to 9:00 PM IST" };
   if(!opts.dryRun && !cfg.telegram && !cfg.webhook) return { ok:true, action:"no_keys", reason:"no Telegram or webhook keys set" };
   var store = openSocialStore(env);
-  var built = await buildNewsPayload({ now:now, mode:"slot", store:store });
-  if(!built.ok) return { ok:true, action:"nothing_new", reason:built.reason, meta:built.meta };
-  var res = await publishPayload(built.payload, { now:now, env:env, store:store, dryRun:!!opts.dryRun });
-  return { ok:true, action:opts.dryRun ? "dry_run" : (res.ok ? "posted" : "not_posted"), story:built.payload.s, quote:built.payload.q,
-    posted:res.posted, skipped:res.skipped, imageUrl:res.imageUrl, meta:built.meta };
+  var out = { ok:true, job:job, scheduled:null, news:null };
+
+  var due = scheduledJob(now);
+  if(opts.dryRun && (job == "premarket" || job == "movers")) due = { job:job, slotMin:istMinutes(now) };
+  if(due && (job == "auto" || job == due.job)){
+    out.scheduled = await runScheduled(due.job, due.slotMin, opts, env, now, store).catch(function(){ return { job:due.job, action:"error" }; });
+  }
+
+  if(job == "auto" || job == "news"){
+    var late = istMinutes(now) % 30 >= 10;
+    if(late && !opts.dryRun) out.news = { action:"late_run", reason:"the run came more than 10 minutes after its 30-minute slot" };
+    else {
+      var built = await buildNewsPayload({ now:now, mode:"slot", store:store });
+      if(!built.ok) out.news = { action:"nothing_new", reason:built.reason, meta:built.meta };
+      else {
+        var res = await publishPayload(built.payload, { now:now, env:env, store:store, dryRun:!!opts.dryRun });
+        out.news = { action:opts.dryRun ? "dry_run" : (res.ok ? "posted" : "not_posted"), story:built.payload.s, quote:built.payload.q,
+          posted:res.posted, skipped:res.skipped, imageUrl:res.imageUrl, meta:built.meta };
+      }
+    }
+  }
+  out.action = (out.scheduled && out.scheduled.action) || (out.news && out.news.action) || "nothing";
+  if(opts.dryRun) out.action = "dry_run";
+  return out;
 }

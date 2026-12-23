@@ -324,6 +324,109 @@ export function dailyPosterTree(b){
   ]);
 }
 
+// ---- Pre-Market Update (9:10 AM) -------------------------------------------------------------
+function pctColor(p){ return typeof p == "number" ? (p > 0 ? UP : (p < 0 ? DOWN : T2)) : T2; }
+function smallCard(label, value, pct){
+  return col({ flex:1, background:CARD, border:"2px solid " + BORDER, borderRadius:18, padding:"16px 14px", gap:6 }, [
+    text({ fontSize:20, color:T2, fontWeight:700 }, label),
+    text({ fontSize:26, fontWeight:900, color:T1 }, value),
+    text({ fontSize:22, fontWeight:900, color:pctColor(pct) }, fmtPct(pct) || " ")
+  ]);
+}
+function flowCard(label, v, date){
+  var c = typeof v == "number" ? (v >= 0 ? UP : DOWN) : T3;
+  var s = typeof v == "number" ? (v > 0 ? "+" : "") + Math.round(v).toLocaleString("en-IN") + " cr" : "Data unavailable";
+  return col({ flex:1, background:CARD, border:"2px solid " + BORDER, borderRadius:22, padding:"20px 22px", gap:6 }, [
+    text({ fontSize:22, color:T2, fontWeight:700 }, label + (date ? " (" + date + ")" : "")),
+    text({ fontSize:36, fontWeight:900, color:c }, s)
+  ]);
+}
+function levelChip(label, v, color){
+  return col({ flex:1, alignItems:"center", background:CARD, border:"2px solid " + color, borderRadius:16, padding:"14px 6px", gap:4 }, [
+    text({ fontSize:20, color:color, fontWeight:900 }, label),
+    text({ fontSize:26, color:T1, fontWeight:900 }, fmtPrice(v) || "--")
+  ]);
+}
+
+// pm: buildPremarket() result
+export function premarketPosterTree(pm, now){
+  var g = pm.gift;
+  var lv = pm.nifty ? pm.nifty.levels : null;
+  return col({
+    width:"100%", height:"100%", boxSizing:"border-box", background:BG, padding:"52px 56px 40px", fontFamily:"Geist", color:T1, justifyContent:"space-between",
+    backgroundImage:"radial-gradient(circle at 50% 28%, rgba(245,183,0,0.22) 0%, rgba(5,5,5,0) 60%)"
+  }, [
+    header(istLabel(now)),
+    col({ gap:20, width:"100%" }, [
+      row({ alignItems:"baseline", gap:18 }, [
+        text({ fontSize:56, fontWeight:900 }, "Pre-Market Update"),
+        text({ fontSize:32, fontWeight:900, color:GOLD }, "9:10 AM")
+      ]),
+      row({ gap:16, width:"100%" }, [
+        col({ flex:1.2, background:CARD, border:"2px solid " + GOLD, borderRadius:22, padding:"20px 22px", gap:6 }, [
+          text({ fontSize:22, color:GOLD, fontWeight:900 }, "GIFT NIFTY"),
+          text({ fontSize:40, fontWeight:900, color:T1 }, g ? fmtPrice(g.ltp) : "Data unavailable"),
+          text({ fontSize:28, fontWeight:900, color:pctColor(g ? g.changePct : null) }, g && fmtPct(g.changePct) ? fmtPct(g.changePct) : " ")
+        ]),
+        flowCard("FII net", pm.fii, pm.flowDate),
+        flowCard("DII net", pm.dii, null)
+      ]),
+      text({ fontSize:22, color:T2, fontWeight:700 }, "Global markets (last session)"),
+      row({ gap:12, width:"100%" }, pm.global.map(function(m){ return smallCard(m.name, fmtPrice(m.ltp) || "--", m.changePct); })),
+      text({ fontSize:22, color:T2, fontWeight:700 }, "NIFTY 50 pivot levels" + (pm.nifty ? " (from " + pm.nifty.date + " high, low, close)" : "")),
+      lv ? row({ gap:12, width:"100%" }, [
+        levelChip("S2", lv.s2, DOWN), levelChip("S1", lv.s1, DOWN), levelChip("Pivot", lv.pivot, GOLD), levelChip("R1", lv.r1, UP), levelChip("R2", lv.r2, UP)
+      ]) : text({ fontSize:24, color:T3 }, "Data unavailable")
+    ]),
+    footer()
+  ]);
+}
+
+// ---- Hourly Market Movers --------------------------------------------------------------------
+function moverRow(x, color){
+  return row({ justifyContent:"space-between", alignItems:"center", width:"100%" }, [
+    col({ gap:2 }, [
+      text({ fontSize:30, fontWeight:900, color:T1 }, displaySym(x.sym)),
+      text({ fontSize:20, color:T2, fontWeight:700 }, "Rs " + (fmtPrice(x.price) || "--") + (typeof x.pace == "number" ? "  |  Vol " + x.pace + "x" : ""))
+    ]),
+    text({ fontSize:32, fontWeight:900, color:color }, fmtPct(x.changePct) || "")
+  ]);
+}
+function moverCol(title, list, color){
+  return col({ flex:1, background:CARD, border:"2px solid " + BORDER, borderRadius:22, padding:"22px 24px", gap:20 }, [
+    text({ fontSize:24, color:color, fontWeight:900 }, title)
+  ].concat(list.length ? list.map(function(x){ return moverRow(x, color); }) : [text({ fontSize:24, color:T3 }, "Data unavailable")]));
+}
+
+// mv: buildMovers() / fetchMovers() result
+export function moversPosterTree(mv, now){
+  return col({
+    width:"100%", height:"100%", boxSizing:"border-box", background:BG, padding:"52px 56px 40px", fontFamily:"Geist", color:T1, justifyContent:"space-between",
+    backgroundImage:"radial-gradient(circle at 50% 30%, rgba(59,130,246,0.26) 0%, rgba(5,5,5,0) 60%)"
+  }, [
+    header(istLabel(now)),
+    col({ gap:22, width:"100%" }, [
+      row({ alignItems:"baseline", gap:18 }, [
+        text({ fontSize:56, fontWeight:900 }, "Hourly Market Movers"),
+        text({ fontSize:32, fontWeight:900, color:GOLD }, mv.timeLabel.replace(" IST", ""))
+      ]),
+      row({ gap:16, width:"100%" }, mv.indices.map(function(i){
+        return row({ flex:1, justifyContent:"space-between", alignItems:"center", background:CARD, border:"2px solid " + BORDER, borderRadius:18, padding:"16px 20px" }, [
+          text({ fontSize:24, color:T2, fontWeight:700 }, displaySym(i.sym)),
+          text({ fontSize:28, fontWeight:900, color:T1 }, fmtPrice(i.ltp) || "--"),
+          text({ fontSize:24, fontWeight:900, color:pctColor(i.changePct) }, fmtPct(i.changePct) || "")
+        ]);
+      })),
+      row({ gap:16, width:"100%" }, [
+        moverCol("Top gainers", mv.gainers, UP),
+        moverCol("Top losers", mv.losers, DOWN)
+      ]),
+      text({ fontSize:19, color:T3 }, "NIFTY 50 stocks. % move vs yesterday's close. Vol = volume pace vs 20-day average.")
+    ]),
+    footer()
+  ]);
+}
+
 // Renders a tree to PNG bytes (Buffer).
 // @vercel/og is loaded only when a poster is drawn, so the cron and JSON paths never depend on it.
 var ogMod = null;

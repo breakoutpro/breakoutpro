@@ -170,3 +170,18 @@ export function chipCounts(rows){
   (rows || []).forEach(function(r){ Object.keys(r.chips).forEach(function(k){ out[k] = (out[k] || 0) + 1; }); });
   return out;
 }
+
+// ---- Live Scanner, Dec 23 ----------------------------------------------------
+// Strict % change order: highest green gain first (#1), then down the list.
+// A stock with no % change goes last. Returns a new array; "rows" is untouched.
+export var TOP_N = 10;
+export function byGain(rows){
+  return (rows || []).slice().sort(function(a, b){
+    var x = num(a.chgPct) ? a.chgPct : null, y = num(b.chgPct) ? b.chgPct : null;
+    if(x == null && y == null) return 0;
+    if(x == null) return 1;
+    if(y == null) return -1;
+    return y - x;
+  });
+}
+export function topGainers(rows, n){ return byGain(rows).slice(0, n || TOP_N); }

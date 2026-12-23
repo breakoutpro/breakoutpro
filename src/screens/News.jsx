@@ -4,6 +4,8 @@ import { useTheme } from "../theme/ThemeProvider";
 import { t, useLang } from "../i18n/translations";
 import { useResponsive } from "../hooks/useResponsive";
 import NewsSidePanel from "./news/NewsSidePanel";
+import { useQuotes } from "../market/useQuotes";
+import { TopStoryCard, NewsListCard, newsSymbols, openStory } from "../components/news/NewsCards";
 var DB = "#07111F";
 var CB = "#12233D";
 var BD = "#203A5A";
@@ -45,6 +47,8 @@ export default function NewsScreen(props) {
   var nowHour = new Date().getHours();
   var showOvernightToggle = nowHour < 9 && overnightNews.length > 0;
   var news = filter=="overnight" ? overnightNews : filter=="good" ? allNews.filter(function(n){return n.sentiment=="good";}) : filter=="bad" ? allNews.filter(function(n){return n.sentiment=="bad";}) : allNews;
+  // Dec 23 (his ask): live % change for each stock named in the headlines (one shared quote call).
+  var quotes = useQuotes(newsSymbols(news, 20)).quotes;
 
   function doShare(n, platform) {
     var text = "MARKET UPDATE\n\n" + n.title + "\n\n" + (n.source ? "Source: " + n.source + "\n\n" : "") + "For live alerts: https://breakoutpro.in\n\n#MarketNews #NSE #StockMarket #IndianMarkets";
@@ -99,59 +103,39 @@ export default function NewsScreen(props) {
           </div>
         ):null}
 
+        {/* Dec 23 (his ask): Investing.com-style cards. First = Top Story (large photo), rest = list cards
+            (thumbnail left). Tap a card = the full story on the publisher's site; tap the stock badge =
+            Range Intelligence. The Good / Bad tags moved out of the cards; the filters above still use them. */}
         {news.map(function(n, i) {
           var isShareOpen = shareId==i;
-          return (
-            <div key={i} style={{background:CB, border:"1px solid "+BD, borderRadius:16, marginBottom:12, overflow:"hidden"}}>
-
-              {/* News card */}
-              <div style={{padding:"16px 16px 12px"}}>
-                <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:12}}>
-                  <div style={{flex:1}}>
-                    <div style={{display:"flex",gap:8,marginBottom:8,flexWrap:"wrap"}}>
-                      {n.sentiment=="good"?<span style={{fontSize:12,fontWeight:700,color:T1,background:"rgba(59,130,246,0.08)",border:"1px solid rgba(59,130,246,0.3)",borderRadius:6,padding:"4px 8px",display:"flex",alignItems:"center",gap:4}}><span style={{width:5,height:5,borderRadius:"50%",background:G2,display:"inline-block"}}></span>{t("news.tag.good")}</span>:null}
-                      {n.sentiment=="bad"?<span style={{fontSize:12,fontWeight:700,color:T1,background:"rgba(59,130,246,0.08)",border:"1px solid rgba(59,130,246,0.3)",borderRadius:6,padding:"4px 8px",display:"flex",alignItems:"center",gap:4}}><span style={{width:5,height:5,borderRadius:"50%",background:R,display:"inline-block"}}></span>{t("news.tag.bad")}</span>:null}
-                      {n.stock?<span style={{fontSize:12,fontWeight:700,color:BLUE,background:"rgba(37,99,235,0.15)",borderRadius:6,padding:"4px 8px"}}>{n.stock}</span>:null}
-                    </div>
-                    <div style={{fontSize:12, fontWeight:700, color:T1, lineHeight:1.5, marginBottom:8}}>{n.title}</div>
-                    <div style={{display:"flex", gap:8, alignItems:"center"}}>
-                      {n.source?<span style={{fontSize:12, color:BLUE, fontWeight:600, background:"rgba(59,130,246,0.1)", borderRadius:10, padding:"4px 8px"}}>{n.source}</span>:null}
-                      {n.pubDate?<span style={{fontSize:12, color:T2}}>{n.pubDate}</span>:null}
-                    </div>
-                  </div>
-                  {/* Share button - Admin only */}
-                  {isAdmin?(
-                    <button onClick={function(){setShareId(isShareOpen?null:i);}} style={{background:isShareOpen?"rgba(59,130,246,0.2)":"rgba(255,255,255,0.06)",border:"1px solid "+(isShareOpen?BLUE:BD),borderRadius:8,padding:"8px 8px",cursor:"pointer",flexShrink:0,fontFamily:"inherit",display:"flex",alignItems:"center",gap:4}}>
-                      <span style={{fontSize:12}}>&#8679;</span>
-                      <span style={{fontSize:12,fontWeight:700,color:isShareOpen?BLUE:T2}}>{t("news.share")}</span>
+          var shareBtn = isAdmin ? (
+            <button onClick={function(e){e.stopPropagation();setShareId(isShareOpen?null:i);}} style={{background:isShareOpen?"rgba(59,130,246,0.2)":"rgba(255,255,255,0.06)",border:"1px solid "+(isShareOpen?BLUE:BD),borderRadius:8,padding:"4px 8px",cursor:"pointer",flexShrink:0,fontFamily:"inherit",display:"flex",alignItems:"center",gap:4}}>
+              <span style={{fontSize:12}}>&#8679;</span>
+              <span style={{fontSize:12,fontWeight:700,color:isShareOpen?BLUE:T2}}>{t("news.share")}</span>
+            </button>
+          ) : null;
+          var sharePanel = isShareOpen&&isAdmin ? (
+            <div style={{background:"rgba(59,130,246,0.06)",borderTop:"1px solid rgba(59,130,246,0.15)",padding:"12px 16px"}}>
+              <div style={{fontSize:12,fontWeight:700,color:BLUE,marginBottom:8}}>{t("news.share_this")}</div>
+              <div style={{display:"flex",gap:8}}>
+                {[["W","WhatsApp","#25D366","whatsapp"],["TG","Telegram","#229ED9","telegram"],["X","Twitter","#1DA1F2","twitter"],["CP",t("news.copy"),"#F59E0B","copy"]].map(function(p){
+                  return (
+                    <button key={p[0]} onClick={function(){doShare(n,p[3]);}} style={{flex:1,background:p[2]+"18",border:"1px solid "+p[2]+"44",borderRadius:8,padding:"8px 4px",cursor:"pointer",fontFamily:"inherit",textAlign:"center"}}>
+                      <div style={{width:22,height:22,borderRadius:5,background:p[2],display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 3px"}}><span style={{fontSize:12,fontWeight:900,color:"#fff"}}>{p[0]}</span></div>
+                      <div style={{fontSize:12,color:p[2],fontWeight:600}}>{p[1]}</div>
                     </button>
-                  ):null}
-                </div>
+                  );
+                })}
               </div>
-
-              {/* Share panel - opens when share tapped */}
-              {isShareOpen&&isAdmin?(
-                <div style={{background:"rgba(59,130,246,0.06)",borderTop:"1px solid rgba(59,130,246,0.15)",padding:"12px 16px"}}>
-                  <div style={{fontSize:12,fontWeight:700,color:BLUE,marginBottom:8}}>{t("news.share_this")}</div>
-                  <div style={{display:"flex",gap:8}}>
-                    {[["W","WhatsApp","#25D366","whatsapp"],["TG","Telegram","#229ED9","telegram"],["X","Twitter","#1DA1F2","twitter"],["CP",t("news.copy"),"#F59E0B","copy"]].map(function(p){
-                      return (
-                        <button key={p[0]} onClick={function(){doShare(n,p[3]);}} style={{flex:1,background:p[2]+"18",border:"1px solid "+p[2]+"44",borderRadius:8,padding:"8px 4px",cursor:"pointer",fontFamily:"inherit",textAlign:"center"}}>
-                          <div style={{width:22,height:22,borderRadius:5,background:p[2],display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 3px"}}><span style={{fontSize:12,fontWeight:900,color:"#fff"}}>{p[0]}</span></div>
-                          <div style={{fontSize:12,color:p[2],fontWeight:600}}>{p[1]}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {/* Read more */}
-                  {n.link?(
-                    <button onClick={function(){window.open(n.link);}} style={{width:"100%",marginTop:8,background:"rgba(255,255,255,0.04)",border:"1px solid "+BD,borderRadius:8,padding:"8px",color:T2,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{t("news.read_full")}</button>
-                  ):null}
-                </div>
+              {n.link?(
+                <button onClick={function(){openStory(n.link);}} style={{width:"100%",marginTop:8,background:"rgba(255,255,255,0.04)",border:"1px solid "+BD,borderRadius:8,padding:"8px",color:T2,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>{t("news.read_full")}</button>
               ):null}
-
             </div>
-          );
+          ) : null;
+          var k = (n.link||n.title)+i;
+          var cardProps = { n:n, time:n.time, source:n.source||"", quote:n.sym?quotes[n.sym]:null, onStock:props.onStock, wide:wide, extra:shareBtn,
+            onTap:n.link ? function(){ openStory(n.link); } : null };
+          return i==0 ? <TopStoryCard key={k} {...cardProps}>{sharePanel}</TopStoryCard> : <NewsListCard key={k} {...cardProps}>{sharePanel}</NewsListCard>;
         })}
 
       </div>

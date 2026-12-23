@@ -391,6 +391,15 @@ function AppInner() {
     setRangeBack(tab == "rangeintel" ? rangeBack : tab);
     setTab("rangeintel");
   }
+  // Dec 23: a stock badge on a news card shown outside a screen (the News Reader drawer) opens
+  // Range Intelligence through this app-wide event (components/news/NewsCards.jsx openStock).
+  var openRangeRef = useRef(openRange);
+  openRangeRef.current = openRange;
+  useEffect(function(){
+    function onOpenStock(e){ try{ var d = e && e.detail; if(d && d.sym) openRangeRef.current({ sym:d.sym }); }catch(err){} }
+    try{ window.addEventListener("bp_open_stock", onOpenStock); }catch(e){}
+    return function(){ try{ window.removeEventListener("bp_open_stock", onOpenStock); }catch(e){} };
+  },[]);
   // Live tools opened from a hub (Options Live Tools, Markets tool row). Range Intelligence opens its stock picker.
   function openTool(t){
     if(t == "rangeintel"){ setRangeStock(null); setRangeBack(tab); }

@@ -46,7 +46,9 @@ export function parseItems(data) {
       timeStr = diffMin < 0 ? "Just now" : diffMin < 60 ? diffMin + "m ago" : diffMin < 1440 ? Math.floor(diffMin/60) + "h ago" : Math.floor(diffMin/1440) + "d ago";
     }
     var sentiment = classifySentiment(item.title);
-    var stock = extractStock(item.title);
+    // Dec 23: the stock comes from the server's tagger (api/_lib/newsStock.js, real NSE symbols
+    // only), so the card badge can show its logo and live % change. No guess from loose words.
+    var stock = typeof item.sym == "string" && item.sym ? item.sym : null;
     return {
       title: item.title,
       link: item.link || "",
@@ -54,9 +56,12 @@ export function parseItems(data) {
       source: item.source || "",
       pubDate: timeStr,
       pubDateRaw: hasTime ? item.pubDate : null,
+      summary: item.summary || "",
+      image: typeof item.image == "string" && /^https:\/\//i.test(item.image) ? item.image : "",
       cat: "Markets",
       sentiment: sentiment,
       stock: stock,
+      sym: stock,
       up: sentiment != "bad",
     };
   });

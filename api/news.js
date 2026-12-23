@@ -8,23 +8,64 @@
 //                                   headlines about ONE stock only: Google News RSS search for the
 //                                   company, plus the market feeds, kept only when the headline names
 //                                   the stock (symbol or company name).
+// GET /api/news?logo=TCS             the stock's logo (its company site's icon, read on the server
+//                                   through Google's public site-icon service and CDN-cached a week).
+//                                   404 when the stock has no known site or the icon is missing or too
+//                                   small to look sharp: the app then shows the initials badge.
+// Dec 23 (Investing.com-style cards): every item also carries image (the publisher's own photo
+// from its feed, "" when none) and sym (the NSE stock the headline names, null when none).
 // Zero cost: no API key is needed for RSS. If every RSS feed fails, the market feed falls back to
 // the IndianAPI provider when INDIANAPI_KEY is set. Fail-closed: when nothing usable comes back,
 // the answer is an honest "unavailable" with an empty list. Nothing here is stored, sample or
 // invented, and a publisher is named only when its feed or item named it.
 //
 // Response:
-//   ok:true  { ok:true, provider, sources:[...], fetchedAt, items:[{title,link,pubDate,source}] }
+//   ok:true  { ok:true, provider, sources:[...], fetchedAt, items:[{title,link,pubDate,source,summary,image,sym}] }
 //   ok:false { ok:false, reason:"no_items"|"provider_error"|"bad_symbol", items:[] }
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import * as indian from "./_lib/providers/indianapi.js";
 import { filterIndianMarketNews, dropAdviceHeadlines } from "./_lib/newsScope.js";
 import { MARKET_FEEDS, stockSearchUrl, fetchFeed, mergeItems, stockKeywords, mentionsStock } from "./_lib/rss.js";
+import { tagStocks } from "./_lib/newsStock.js";
+import { logoDomain, pngWidth } from "../src/utils/stockLogos.js";
 
 var TIMEOUT_MS = 7000;
 var CACHE = { market:null, marketAt:0, stock:{} };
 var MARKET_TTL = 60000, STOCK_TTL = 180000;
+
+var LOGO_TTL_S = 604800;
+var LOGO_MIN_PX = 32;
+
+function noLogo(res){
+  res.setHeader("Cache-Control", "s-maxage=86400, stale-while-revalidate=86400");
+  return res.status(404).json({ ok:false, reason:"no_logo" });
+}
+
+// The stock's logo bytes, or a 404 so the app shows initials. Never a stand-in picture.
+async function sendLogo(res, sym){
+  var domain = logoDomain(sym);
+  if(!domain) return noLogo(res);
+  var ctl = typeof AbortController != "undefined" ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, TIMEOUT_MS) : null;
+  try{
+    var r = await fetch("https://www.google.com/s2/favicons?sz=128&domain=" + encodeURIComponent(domain), { redirect:"follow", signal:ctl ? ctl.signal : undefined });
+    if(!r || !r.ok) return noLogo(res);
+    var type = String(r.headers.get("content-type") || "").toLowerCase();
+    if(type.indexOf("image/") != 0) return noLogo(res);
+    var buf = new Uint8Array(await r.arrayBuffer());
+    if(!buf.length || buf.length > 300000) return noLogo(res);
+    var w = pngWidth(buf);
+    if(w != null && w < LOGO_MIN_PX) return noLogo(res);
+    res.setHeader("Content-Type", type);
+    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=" + LOGO_TTL_S + ", stale-while-revalidate=" + LOGO_TTL_S);
+    return res.status(200).send(Buffer.from(buf));
+  }catch(e){
+    return noLogo(res);
+  }finally{
+    if(timer) clearTimeout(timer);
+  }
+}
 
 function fail(res, reason){
   res.setHeader("Cache-Control", "no-store");
@@ -63,6 +104,11 @@ export default async function handler(req, res){
   var q = req.query || {};
   var sym = typeof q.sym == "string" ? q.sym.trim().toUpperCase() : "";
   var name = typeof q.name == "string" ? q.name.trim().slice(0, 80) : "";
+  if(typeof q.logo == "string"){
+    var ls = q.logo.trim().toUpperCase();
+    if(!/^[A-Z0-9][A-Z0-9&-]{0,19}$/.test(ls)) return noLogo(res);
+    return sendLogo(res, ls);
+  }
 
   try{
     if(sym){
@@ -81,7 +127,7 @@ export default async function handler(req, res){
       ]);
       var fromSearch = results[0].items.filter(function(it){ return mentionsStock(it.title, keys); });
       var fromMarket = results[1].items.filter(function(it){ return mentionsStock(it.title, keys); });
-      var items = dropAdviceHeadlines(mergeItems([fromSearch, fromMarket], 20));
+      var items = tagStocks(dropAdviceHeadlines(mergeItems([fromSearch, fromMarket], 20)), sym);
       if(!items.length) return fail(res, "no_items");
       var body = { ok:true, provider:"RSS", sym:sym, sources:["Google News search"].concat(results[1].sources), fetchedAt:new Date().toISOString(), items:items };
       CACHE.stock[ck] = { at:Date.now(), body:body };
@@ -91,14 +137,14 @@ export default async function handler(req, res){
 
     var india = q.scope == "india";
     var m = await marketRss();
-    var mItems = dropAdviceHeadlines(india ? filterIndianMarketNews(m.items) : m.items);
+    var mItems = tagStocks(dropAdviceHeadlines(india ? filterIndianMarketNews(m.items) : m.items));
     if(mItems.length){
       res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
       return res.status(200).json({ ok:true, provider:"RSS", scope:india ? "india" : "all", sources:m.sources, fetchedAt:new Date().toISOString(), items:mItems });
     }
     var fb = await indianFallback();
     if(india) fb = filterIndianMarketNews(fb);
-    fb = dropAdviceHeadlines(fb);
+    fb = tagStocks(dropAdviceHeadlines(fb));
     if(fb.length){
       res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
       return res.status(200).json({ ok:true, provider:"IndianAPI", sources:["IndianAPI"], fetchedAt:new Date().toISOString(), items:fb });

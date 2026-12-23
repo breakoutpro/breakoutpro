@@ -49,10 +49,52 @@ function tag(block, name){
   if(!m) return "";
   var v = stripCdata(m[1]);
   v = v.replace(/<[^>]+>/g, " ");
-  return decodeEntities(decodeEntities(v)).replace(/\s+/g, " ").trim();
+  // A feed that escapes its HTML (&lt;img ...&gt;) leaves tags after decoding: drop those too.
+  return decodeEntities(decodeEntities(v)).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-// Pure: RSS XML text -> [{ title, link, pubDate (ISO or ""), source, summary }]
+// Dec 23 (his ask, Investing.com-style cards): the item's own photo from the publisher's feed.
+// Looked for in this order: <enclosure> (image), <media:content> / <media:thumbnail>, then the
+// first <img src> inside <description> (Moneycontrol puts it there). https only (an http link is
+// moved to https so the page never loads mixed content); "" when the feed gave no photo, so the
+// app shows its clean fallback instead of a broken image. Nothing is invented.
+function attr(tagText, name){
+  var m = new RegExp("\\s" + name + "\\s*=\\s*(\"([^\"]*)\"|'([^']*)')", "i").exec(tagText);
+  return m ? (m[2] != null ? m[2] : m[3]) : "";
+}
+export function cleanImageUrl(u){
+  if(typeof u != "string") return "";
+  var s = decodeEntities(decodeEntities(u.trim()));
+  if(/^\/\//.test(s)) s = "https:" + s;
+  if(/^http:\/\//i.test(s)) s = "https://" + s.slice(7);
+  if(!/^https:\/\/[^\s"'<>]+$/i.test(s) || s.length > 700) return "";
+  if(/(^|[\/_.-])(1x1|pixel|spacer|blank)([\/_.-]|$)/i.test(s)) return "";
+  return s;
+}
+var IMG_EXT = /\.(jpe?g|png|webp|gif|avif)(\?|#|$)/i;
+export function itemImage(block){
+  if(typeof block != "string") return "";
+  var tags = block.match(/<(enclosure|media:content|media:thumbnail)\b[^>]*>/gi) || [];
+  for(var i = 0; i < tags.length; i++){
+    var t = tags[i];
+    var url = attr(t, "url");
+    if(!url) continue;
+    var type = attr(t, "type"), medium = attr(t, "medium");
+    var isImg = /^image\//i.test(type) || /^image$/i.test(medium) || /^<media:thumbnail/i.test(t) || IMG_EXT.test(url) || (!type && !medium && /^<media:content/i.test(t));
+    if(!isImg) continue;
+    var ok = cleanImageUrl(url);
+    if(ok) return ok;
+  }
+  var dm = /<description(?:\s[^>]*)?>([\s\S]*?)<\/description>/i.exec(block);
+  if(dm){
+    var raw = decodeEntities(stripCdata(dm[1]));
+    var im = /<img\b[^>]*>/i.exec(raw);
+    if(im){ var src = cleanImageUrl(attr(im[0], "src")); if(src) return src; }
+  }
+  return "";
+}
+
+// Pure: RSS XML text -> [{ title, link, pubDate (ISO or ""), source, summary, image }]
 // summary is the feed's own <description> text (tags removed, max 400 chars), "" when absent
 // or when it only repeats the title.
 // fallbackSource is used only when the item has no <source> of its own.
@@ -73,7 +115,7 @@ export function parseRss(xml, fallbackSource, limit){
     var summary = tag(b, "description");
     if(summary && summary.toLowerCase().indexOf(title.toLowerCase().slice(0, 40)) == 0 && summary.length < title.length + 20) summary = "";
     if(summary.length > 400) summary = summary.slice(0, 397).replace(/\s+\S*$/, "") + "...";
-    out.push({ title:title, link:link, pubDate:parseNewsTime(tag(b, "pubDate")), source:src, summary:summary });
+    out.push({ title:title, link:link, pubDate:parseNewsTime(tag(b, "pubDate")), source:src, summary:summary, image:itemImage(b) });
   }
   return out;
 }

@@ -1,12 +1,17 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 import { useMarketNews } from "../state/liveFeeds";
+import { useQuotes } from "../market/useQuotes";
+import { TopStoryCard, NewsListCard, newsSymbols, openStory } from "./news/NewsCards";
 
 // BreakoutPro - components/MarketNewsReader.jsx
 // Market News Reader: a drawer that slides up over the current screen when a Breaking News
 // headline is tapped. The tapped story is shown first, expanded (publisher, time, the feed's own
 // summary and a link to the full story on the publisher's site), followed by all the other
 // market headlines. Closes with the X, the Back gesture / button or a tap on the dim area.
+// Dec 23 (his ask): Investing.com-style cards - the story on top as a Top Story card (photo,
+// headline, stock badge with live % change), the rest as list cards with a thumbnail; tapping a
+// list card brings it to the top. Tap a stock badge = Range Intelligence (drawer closes first).
 // Source: the shared /api/news?scope=india store (ET / Moneycontrol / Livemint RSS). Nothing invented.
 // props: open, startIndex, onClose
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -37,6 +42,15 @@ export function readerOrder(items, startIndex){
 export default function MarketNewsReader(props){
   var c = useTheme().c;
   var news = useMarketNews();
+  var [pick, setPick] = useState(null);
+  var scrollRef = useRef(null);
+  var quotes = useQuotes(props.open ? newsSymbols(news.items, 20) : []).quotes;
+  useEffect(function(){ if(props.open) setPick(null); }, [props.open, props.startIndex]);
+  function bringUp(n){
+    var i = (news.items || []).indexOf(n);
+    if(i >= 0) setPick(i);
+    try{ if(scrollRef.current) scrollRef.current.scrollTop = 0; }catch(e){}
+  }
   var closeRef = useRef(props.onClose);
   closeRef.current = props.onClose;
 
@@ -57,8 +71,13 @@ export default function MarketNewsReader(props){
   }, [props.open]);
 
   if(!props.open) return null;
-  var list = readerOrder(news.items, props.startIndex);
+  var list = readerOrder(news.items, pick != null ? pick : props.startIndex);
   var now = Date.now();
+  function toStock(s){
+    if(props.onClose) props.onClose();
+    // Let the drawer's own Back entry close first, then open the stock screen.
+    setTimeout(function(){ try{ window.dispatchEvent(new CustomEvent("bp_open_stock", { detail:{ sym:s.sym } })); }catch(e){} }, 350);
+  }
 
   return (
     <div data-testid="news-reader" role="dialog" aria-modal="true" aria-label="Market News Reader"
@@ -74,22 +93,26 @@ export default function MarketNewsReader(props){
           </div>
           <button onClick={function(){ props.onClose(); }} aria-label="Close news" style={{ width:36, height:36, borderRadius:8, background:c.card2, border:"1px solid " + c.border, color:c.text1, fontSize:16, cursor:"pointer" }}>&#215;</button>
         </div>
-        <div style={{ overflowY:"auto", padding:"8px 14px 24px", WebkitOverflowScrolling:"touch" }}>
+        <div ref={scrollRef} style={{ overflowY:"auto", padding:"10px 12px 24px", WebkitOverflowScrolling:"touch" }}>
           {!list.length ? <div style={{ padding:"24px 0", fontSize:12, color:c.text2 }}>{news.state == "loading" ? "Loading market headlines..." : "Market news unavailable right now."}</div> : null}
           {list.map(function(n, i){
-            var top = i == 0;
-            return (
-              <div key={(n.link || n.title) + i} style={{ padding:"12px 0", borderBottom:i < list.length - 1 ? "1px solid " + c.border : "none" }}>
-                <div style={{ fontSize:11, fontWeight:700, color:c.text3, marginBottom:4 }}>{shortSource(n.source)}{n.pubDate ? " \u00b7 " + newsAgo(n.pubDate, now) : ""}</div>
-                <div style={{ fontSize:top ? 16 : 14, fontWeight:800, color:c.text1, lineHeight:1.4 }}>{n.title}</div>
-                {n.summary ? <div style={{ fontSize:13, color:c.text2, lineHeight:1.6, marginTop:6 }}>{n.summary}</div> : null}
-                {n.link ? (
-                  <a href={n.link} target="_blank" rel="noopener noreferrer" style={{ display:"inline-block", marginTop:8, fontSize:12, fontWeight:800, color:c.blue, textDecoration:"none" }}>
-                    Read full story{n.source ? " on " + shortSource(n.source) : ""} &#8599;
-                  </a>
-                ) : null}
-              </div>
-            );
+            var k = (n.link || n.title) + i;
+            var src = shortSource(n.source);
+            var time = n.pubDate ? newsAgo(n.pubDate, now) : "";
+            var q = n.sym ? quotes[n.sym] : null;
+            if(i == 0){
+              return (
+                <TopStoryCard key={k} n={n} source={src} time={time} quote={q} onStock={toStock}>
+                  {n.summary ? <div style={{ fontSize:13, color:c.text2, lineHeight:1.6, marginTop:8 }}>{n.summary}</div> : null}
+                  {n.link ? (
+                    <a href={n.link} target="_blank" rel="noopener noreferrer" style={{ display:"inline-block", marginTop:8, fontSize:12, fontWeight:800, color:c.blue, textDecoration:"none" }}>
+                      Read full story{src ? " on " + src : ""} &#8599;
+                    </a>
+                  ) : null}
+                </TopStoryCard>
+              );
+            }
+            return <NewsListCard key={k} n={n} source={src} time={time} quote={q} onStock={toStock} onTap={function(){ bringUp(n); }}/>;
           })}
         </div>
       </div>

@@ -2,7 +2,7 @@
 // The two scheduled market posts that go to the Make.com webhook (SOCIAL_WEBHOOK_URL), which then
 // posts to the linked platforms (Telegram, Instagram, LinkedIn):
 //   * 9:10 AM IST  "Pre-Market Update": GIFT NIFTY, global markets, FII / DII net flows and the
-//                  NIFTY 50 pivot levels worked out from yesterday's high, low and close.
+//                  NIFTY 50 pivot levels worked out from the last full session's high, low and close.
 //   * 9:30 AM to 3:30 PM IST, every hour  "Hourly Market Movers": the 3 biggest % gainers and the
 //                  3 biggest % losers among NIFTY 50 stocks at that hour, with price, % move and
 //                  volume pace (today's volume so far vs the 20-day average, scaled to the time of day).
@@ -229,7 +229,7 @@ export function premarketCaptions(pm){
   var flows = "FII net " + crore(pm.fii) + " | DII net " + crore(pm.dii) + (pm.flowDate ? " (" + pm.flowDate + ")" : "");
   var tags = ["#Nifty50", "#GiftNifty", "#StockMarketIndia", "#PreMarket", "#BreakoutPro"];
   var title = "Pre-Market Update " + pm.dateLabel + ": " + gift;
-  var lvText = lv ? "NIFTY 50 pivot levels (from yesterday's high, low, close): " + levelsLine(lv) : "";
+  var lvText = lv ? "NIFTY 50 pivot levels (from the " + pm.nifty.date + " high, low, close): " + levelsLine(lv) : "";
   var en = ["[PRE-MARKET UPDATE] 9:10 AM | " + pm.dateLabel, gift, glob.length ? "Global markets: " + glob.join(", ") : "", flows, lvText,
     CTA_EN, DISCLAIMER_EN, tags.join(" ")].filter(Boolean).join("\n\n");
   var te = [PRE_TE + " | " + pm.dateLabel, gift, glob.length ? glob.join(", ") : "", flows, lv ? LEVELS_TE + ": " + levelsLine(lv) : "",

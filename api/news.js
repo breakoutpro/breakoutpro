@@ -8,7 +8,7 @@
 //                                   headlines about ONE stock only: Google News RSS search for the
 //                                   company, plus the market feeds, kept only when the headline names
 //                                   the stock (symbol or company name).
-// GET /api/news?logo=TCS             the stock's logo (its company site's home-screen icon, else Google's
+// GET /api/news?logo=TCS             the stock's logo (the large icon its company site declares, else Google's
 //                                   or DuckDuckGo's public site-icon service), read on the server and
 //                                   CDN-cached a week. &why=1 lists what each source answered.
 //                                   404 when the stock has no known site or the icon is missing or too
@@ -49,15 +49,52 @@ function icoWidth(b){
   return b[6] == 0 ? 256 : b[6];
 }
 
-// Where a company's icon is looked for, best first: the site's own home-screen icon (large),
-// then Google's and DuckDuckGo's public site-icon services.
-function logoSources(domain){
-  return [
+// Where a company's icon is looked for, best first: the large icon the company's own home page
+// declares (apple-touch-icon or a sized icon), the site's /apple-touch-icon.png, then Google's and
+// DuckDuckGo's public site-icon services (often only 16 px, so they come last).
+function logoSources(domain, declared){
+  return (declared ? [declared] : []).concat([
     "https://www." + domain + "/apple-touch-icon.png",
-    "https://" + domain + "/apple-touch-icon.png",
     "https://www.google.com/s2/favicons?sz=128&domain=" + encodeURIComponent(domain),
     "https://icons.duckduckgo.com/ip3/" + domain + ".ico"
-  ];
+  ]);
+}
+
+// Pure: the best icon a home page's HTML declares, as an absolute https URL, or "".
+export function declaredIcon(html, base){
+  if(typeof html != "string") return "";
+  var links = html.match(/<link\b[^>]*>/gi) || [];
+  var best = "", bestScore = 0;
+  links.forEach(function(t){
+    var rel = (/\srel\s*=\s*["']([^"']+)["']/i.exec(t) || [])[1] || "";
+    var href = (/\shref\s*=\s*["']([^"']+)["']/i.exec(t) || [])[1] || "";
+    if(!href || !/icon/i.test(rel) || /mask-icon/i.test(rel)) return;
+    if(/\.svg(\?|$)/i.test(href)) return;
+    var sizes = (/\ssizes\s*=\s*["']([^"']+)["']/i.exec(t) || [])[1] || "";
+    var px = parseInt(sizes, 10) || (/apple-touch-icon/i.test(rel) ? 180 : 16);
+    if(px < 48) return;
+    var abs = "";
+    try{ abs = new URL(href.replace(/&amp;/g, "&"), base).href; }catch(e){ return; }
+    if(!/^https:\/\//i.test(abs)) return;
+    if(px > bestScore){ best = abs; bestScore = px; }
+  });
+  return best;
+}
+
+async function homeIcon(domain){
+  var ctl = typeof AbortController != "undefined" ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 4000) : null;
+  try{
+    var base = "https://www." + domain + "/";
+    var r = await fetch(base, { redirect:"follow", headers:{ "User-Agent":"Mozilla/5.0 (compatible; BreakoutProLogo/1.0)", "Accept":"text/html" }, signal:ctl ? ctl.signal : undefined });
+    if(!r || !r.ok) return "";
+    var html = (await r.text()).slice(0, 400000);
+    return declaredIcon(html, r.url || base);
+  }catch(e){
+    return "";
+  }finally{
+    if(timer) clearTimeout(timer);
+  }
 }
 
 async function tryLogo(url){
@@ -86,7 +123,8 @@ async function tryLogo(url){
 async function sendLogo(res, sym, why){
   var domain = logoDomain(sym);
   if(!domain) return noLogo(res, why ? ["no site for " + sym] : null);
-  var srcs = logoSources(domain), tried = [];
+  var declared = await homeIcon(domain);
+  var srcs = logoSources(domain, declared), tried = declared ? [] : ["home page: no large icon declared"];
   for(var i = 0; i < srcs.length; i++){
     var got = await tryLogo(srcs[i]);
     if(got.ok){

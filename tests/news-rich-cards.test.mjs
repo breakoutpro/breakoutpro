@@ -77,3 +77,11 @@ test("News screen and Reader use the rich cards; badge opens Range Intelligence"
   assert.ok(app.indexOf("bp_open_stock") > 0 && cards.indexOf("bp_open_stock") > 0);
   [news, reader, cards].forEach(function(f){ assert.ok(f.indexOf("===") < 0 && f.indexOf("!==") < 0); });
 });
+
+test("logo: the largest icon a company home page declares wins; tiny and svg icons are skipped", async function(){
+  var m = await import("../api/news.js");
+  var html = "<link rel=\"icon\" href=\"/f16.png\" sizes=\"16x16\"><link rel=\"apple-touch-icon\" href=\"/content/a.png\"><link rel=\"icon\" sizes=\"192x192\" href=\"https://cdn.x.com/i192.png\"><link rel=\"mask-icon\" href=\"/m.svg\">";
+  assert.equal(m.declaredIcon(html, "https://www.x.com/"), "https://cdn.x.com/i192.png");
+  assert.equal(m.declaredIcon("<link rel=\"apple-touch-icon\" href=\"/content/a.png\">", "https://www.x.com/"), "https://www.x.com/content/a.png");
+  assert.equal(m.declaredIcon("<link rel=\"shortcut icon\" href=\"/favicon.ico\">", "https://www.x.com/"), "");
+});

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
-import { StockRow, SectorDetail, fmtPrice, fmtPct } from "./MarketsUI";
+import { SectorDetail, fmtPrice, fmtPct } from "./MarketsUI";
 import IndexFullPage from "./IndexFullPage";
 import MarketsTop from "./MarketsTop";
 import { t, useLang } from "../i18n/translations";
@@ -9,6 +9,9 @@ import { useQuotes } from "../market/useQuotes";
 import QuoteBadge from "../market/QuoteBadge";
 import { useStockSearch, INDEX_ITEMS } from "../market/instruments";
 import { useScannerData } from "./home/hooks/useScannerData";
+import TopSecurities from "../components/TopSecurities";
+import QuoteRow from "../components/flat/QuoteRow";
+import { quoteSubtitle, istClock } from "../market/sectorOf";
 
 // BreakoutPro - Markets tab. Every number on this screen is real:
 //  - Stocks: the NIFTY 50 constituents the scanner returns (/api/scanner-data, real daily candles),
@@ -18,7 +21,12 @@ import { useScannerData } from "./home/hooks/useScannerData";
 //  - Indices: live quotes for the index keys the server supports.
 //  - Sectors, 52-week and volume: computed by /api/scanner-data from real daily candles.
 // Circuit limits and delivery % have no data source in this app, so those tabs were removed.
+// Dec 24 (his ask, Investing.com look): Top Securities strip on top, plain underline tabs, and flat
+// divider-line rows (QuoteRow) instead of rounded boxes: bold name + "time | NSE &bull; sector" left,
+// bold tabular price + green / red change right. A tap opens Range Intelligence.
 // Rules: no backtick, no triple-equals, ASCII only.
+
+var IDX_SHORT = { NIFTY:"NIFTY 50", BANKNIFTY:"BANK NIFTY", FINNIFTY:"FIN NIFTY", SENSEX:"SENSEX", MIDCAP:"MIDCAP SELECT", VIX:"INDIA VIX" };
 
 function Unavailable(props){
   var TH=useTheme().c;
@@ -62,8 +70,8 @@ export default function MarketsScreen(props) {
   // Stock rows: live quote first; otherwise the scanner's last daily close (labelled), never a made-up price.
   var stockRows = movers.map(function(m){
     var q = quotes[m.sym];
-    if(q && q.price!=null) return { sym:m.sym, name:m.fno?"F&O":"", price:q.price, chgPct:q.changePct, q:q };
-    return { sym:m.sym, name:m.fno?"F&O":"", price:m.ltp, chgPct:m.chgPct, q:null, note:t("mk.close_of","Close")+" "+(m.date||"") };
+    if(q && q.price!=null) return { sym:m.sym, name:m.fno?"F&O":"", fno:m.fno, price:q.price, chg:q.change, chgPct:q.changePct, q:q };
+    return { sym:m.sym, name:m.fno?"F&O":"", fno:m.fno, price:m.ltp, chgPct:m.chgPct, q:null, note:t("mk.close_of","Close")+" "+(m.date||"") };
   }).sort(function(a,b){
     if(sort=="pct") return (b.chgPct==null?-999:b.chgPct)-(a.chgPct==null?-999:a.chgPct);
     return (b.price||0)-(a.price||0);
@@ -108,23 +116,24 @@ export default function MarketsScreen(props) {
 
   return (
     <div style={{background:DB,minHeight:"100%",paddingBottom:80,fontFamily:"Inter,Arial,sans-serif"}}>
-      <div style={{background:CB,padding:D.on?"8px 16px":"8px 10px",borderBottom:"1px solid "+BD}}>
-        <div style={{display:"flex",alignItems:"center",gap:8,background:"rgba(255,255,255,0.04)",border:"1px solid "+BD,borderRadius:9,padding:D.on?"6px 12px":"8px 12px",marginBottom:D.on?8:12}}>
+      <TopSecurities setTab={props.setTab} flat={D.on} onIndex={function(){ setSearch(""); setActiveTab("indices"); }}/>
+      <div style={{background:DB,padding:D.on?"10px 16px 0":"10px 12px 0",borderBottom:"1px solid "+BD}}>
+        <div style={{display:"flex",alignItems:"center",gap:8,background:TH.card2,border:"1px solid "+TH.border2,borderRadius:6,padding:"8px 12px",marginBottom:4}}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={T2} strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input style={{flex:1,background:"none",border:"none",outline:"none",fontSize:12,color:T1,fontFamily:"inherit"}} placeholder={t("mk.search_all","Search any NSE stock")+(srch.count?" ("+srch.count.toLocaleString("en-IN")+")":"")} value={search} onChange={function(e){setSearch(e.target.value);}}/>
           {search?<button onClick={function(){setSearch("");}} style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:12}}>X</button>:null}
         </div>
         {!search?(
-          <div style={{display:"flex",gap:8,overflowX:"auto"}}>
+          <div style={{display:"flex",gap:2,overflowX:"auto",alignItems:"stretch",scrollbarWidth:"none"}}>
             {TABS.map(function(tb){
               var act=activeTab==tb.id;
-              return <button key={tb.id} onClick={function(){setActiveTab(tb.id);}} style={{background:act?TH.accent:"rgba(255,255,255,0.06)",border:"1px solid "+(act?TH.accent:BD),borderRadius:20,padding:"4px 12px",color:act?"#fff":T2,fontSize:12,fontWeight:act?700:500,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>{tb.label}</button>;
+              return <button key={tb.id} onClick={function(){setActiveTab(tb.id);}} style={{background:"none",border:"none",borderBottom:"2.5px solid "+(act?T1:"transparent"),padding:"10px 10px 9px",color:act?T1:T3,fontSize:14,fontWeight:act?800:600,cursor:"pointer",fontFamily:"inherit",flexShrink:0,whiteSpace:"nowrap"}}>{tb.label}</button>;
             })}
-            {props.setTab?<button onClick={function(){props.setTab("commodity");}} style={{background:"rgba(255,255,255,0.06)",border:"1px solid "+BD,borderRadius:20,padding:"4px 12px",color:T2,fontSize:12,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>{t("mk.tab.commodities")} &#8250;</button>:null}
+            {props.setTab?<button onClick={function(){props.setTab("commodity");}} style={{background:"none",border:"none",borderBottom:"2.5px solid transparent",padding:"10px 10px 9px",color:T3,fontSize:14,fontWeight:600,cursor:"pointer",fontFamily:"inherit",flexShrink:0,whiteSpace:"nowrap"}}>{t("mk.tab.commodities")} &#8250;</button>:null}
             <div style={{flex:1}}></div>
             {activeTab=="stocks"?[["pct",t("mk.sort.pct")],["ltp",t("mk.sort.ltp")]].map(function(s){
               var act=sort==s[0];
-              return <button key={s[0]} onClick={function(){setSort(s[0]);}} style={{background:act?TH.blueSoft:"rgba(255,255,255,0.06)",border:"1px solid "+(act?TH.accent:BD),borderRadius:20,padding:"4px 12px",color:act?BLUE:T2,fontSize:12,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>{s[1]}</button>;
+              return <button key={s[0]} onClick={function(){setSort(s[0]);}} style={{background:"none",border:"none",padding:"10px 6px 9px",color:act?BLUE:T3,fontSize:12.5,fontWeight:act?800:600,cursor:"pointer",fontFamily:"inherit",flexShrink:0,whiteSpace:"nowrap"}}>{s[1]}</button>;
             }):null}
           </div>
         ):null}
@@ -133,7 +142,7 @@ export default function MarketsScreen(props) {
       {/* SEARCH: full NSE instrument list */}
       {search?(
         <div style={{margin:D.on?"8px 16px 0":"8px 10px 0"}}>
-          <div style={{background:CB,borderRadius:D.on?12:16,border:"1px solid "+BD,overflow:"hidden"}}>
+          <div style={{borderTop:"1px solid "+BD}}>
             {srch.hits.length==0?(
               <Unavailable loading={!srch.ready&&!srch.failed} text={srch.failed?t("mk.list_unavail","Stock list unavailable right now. Indices can still be searched."):t("mk.no_stocks")}/>
             ):srch.hits.map(function(h){
@@ -157,12 +166,14 @@ export default function MarketsScreen(props) {
 
       {/* STOCKS: NIFTY 50 constituents */}
       {!search&&activeTab=="stocks"?(
-        <div style={{margin:D.on?"8px 16px 0":"8px 10px 0"}}>
-          <div style={Object.assign({background:CB,borderRadius:D.on?12:16,border:"1px solid "+BD,overflow:"hidden"}, D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(min(100%, 440px), 1fr))"} : {})}>
+        <div style={{margin:D.on?"4px 16px 0":"4px 0 0"}}>
+          <div data-testid="markets-flat-list" style={Object.assign({borderTop:"1px solid "+BD}, D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(min(100%, 440px), 1fr))",columnGap:24} : {})}>
             {stockRows.length==0?(
               <Unavailable loading={scanLoading}/>
             ):stockRows.map(function(s){
-              return <StockRow key={s.sym} s={s} onClick={function(){openStock(s);}}/>;
+              var sub = quoteSubtitle(s.q ? s.q.asOf : null, s.sym);
+              return <QuoteRow key={s.sym} name={s.sym} tag={s.fno?"F&O":null} time={sub.time || s.note || ""} venue={sub.venue} live={!!(s.q && s.q.status=="LIVE")}
+                price={s.price} change={s.chg} pct={s.chgPct} onClick={function(){openStock(s);}}/>;
             })}
           </div>
         </div>
@@ -170,37 +181,27 @@ export default function MarketsScreen(props) {
 
       {/* INDICES */}
       {!search&&activeTab=="indices"?(
-        <div style={{padding:D.on?"12px 16px":"8px 10px"}}>
+        <div style={{padding:D.on?"4px 16px":"4px 0"}}>
+          <div style={{borderTop:"1px solid "+BD}}>
           {INDEX_ITEMS.map(function(ix){
             var q=quotes[ix.sym];
             var has=q&&q.price!=null;
             var pct=has?q.changePct:null;
-            var col=pct==null?T2:(pct>=0?TH.up:TH.down);
-            return (
-              <div key={ix.sym} style={{background:CB,border:"1px solid "+BD,borderRadius:14,padding:"12px 16px",marginBottom:8,cursor:has?"pointer":"default",display:"flex",alignItems:"center",gap:12}} onClick={function(){ if(has) setSelIdx({label:ix.name,key:ix.sym,ltp:q.price,up:(pct||0)>=0,pct:pct!=null?parseFloat(pct.toFixed(2)):0}); }}>
-                <div style={{flex:1}}>
-                  <div style={{fontSize:12,fontWeight:700,color:T1}}>{ix.sym}</div>
-                  <div style={{fontSize:11,color:T3}}>{ix.name}</div>
-                </div>
-                <div style={{textAlign:"right"}}>
-                  <div style={{fontSize:16,fontWeight:900,fontFamily:"inherit",color:has?col:T3}}>{has?fmtPrice(q.price):"--"}</div>
-                  {pct!=null?<div style={{fontSize:12,fontWeight:700,color:col}}>{fmtPct(pct)}</div>:null}
-                  <QuoteBadge quote={q} compact={true} size={10}/>
-                </div>
-              </div>
-            );
+            return <QuoteRow key={ix.sym} name={IDX_SHORT[ix.sym] || ix.sym} time={has?istClock(q.asOf):""} venue={has?(ix.sym=="SENSEX"?"BSE":"NSE")+" \u2022 Index":"Waiting for feed"} live={!!(q && q.status=="LIVE")} invert={ix.sym=="VIX"}
+              price={has?q.price:null} change={has?q.change:null} pct={pct} onClick={has?function(){ setSelIdx({label:ix.name,key:ix.sym,ltp:q.price,up:(pct||0)>=0,pct:pct!=null?parseFloat(pct.toFixed(2)):0}); }:undefined}/>;
           })}
+          </div>
         </div>
       ):null}
 
       {/* SECTORS: NSE sector indices (scanner, real daily candles) */}
       {!search&&activeTab=="sectors"?(
         <div style={{padding:D.on?"12px 16px":"8px 10px"}}>
-          {(scan.sectors||[]).length==0?<div style={{background:CB,border:"1px solid "+BD,borderRadius:16}}><Unavailable loading={scanLoading}/></div>:null}
+          {(scan.sectors||[]).length==0?<Unavailable loading={scanLoading}/>:null}
           {(scan.sectors||[]).slice().sort(function(a,b){ return b.chgPct-a.chgPct; }).map(function(s){
             var up=s.chgPct>=0;
             return (
-              <div key={s.sym} style={{background:CB,border:"1px solid "+BD,borderRadius:14,padding:"10px 16px",marginBottom:8,display:"flex",alignItems:"center",gap:12,cursor:"pointer"}} onClick={function(){setSelSector(s);}}>
+              <div key={s.sym} style={{borderBottom:"1px solid "+TH.border2,padding:"11px 14px",display:"flex",alignItems:"center",gap:12,cursor:"pointer"}} onClick={function(){setSelSector(s);}}>
                 <div style={{flex:1}}>
                   <div style={{fontSize:14,fontWeight:700,color:T1}}>NIFTY {s.sym}</div>
                   <div style={{fontSize:11,color:T3,marginTop:2}}>1W {fmtPct(s.chg1w)} &#183; 1M {fmtPct(s.chg1m)}</div>
@@ -218,9 +219,9 @@ export default function MarketsScreen(props) {
       {!search&&activeTab=="52w"?(
         <div style={{padding:D.on?"12px 16px":"8px 10px"}}>
           <div style={{fontSize:12,fontWeight:700,color:TH.up,letterSpacing:0.8,marginBottom:8}}>{t("mk.52w_high")}</div>
-          <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,overflow:"hidden",marginBottom:16}}>{W52List({rows:nearHigh,high:true})}</div>
+          <div style={{borderTop:"1px solid "+BD,marginBottom:16}}>{W52List({rows:nearHigh,high:true})}</div>
           <div style={{fontSize:12,fontWeight:700,color:TH.down,letterSpacing:0.8,marginBottom:8}}>{t("mk.52w_low")}</div>
-          <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,overflow:"hidden",marginBottom:8}}>{W52List({rows:nearLow,high:false})}</div>
+          <div style={{borderTop:"1px solid "+BD,marginBottom:8}}>{W52List({rows:nearLow,high:false})}</div>
           {dataDate?<div style={{fontSize:11,color:T3}}>{t("mk.52w_close","From daily candles. Close of")} {dataDate}</div>:null}
         </div>
       ):null}
@@ -229,7 +230,7 @@ export default function MarketsScreen(props) {
       {!search&&activeTab=="volume"?(
         <div style={{padding:D.on?"12px 16px":"8px 10px"}}>
           <div style={{fontSize:12,fontWeight:700,color:T3,letterSpacing:0.8,marginBottom:8}}>{t("mk.vol_ratio_head","VOLUME VS 15-SESSION AVERAGE")}</div>
-          <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,overflow:"hidden",marginBottom:8}}>
+          <div style={{borderTop:"1px solid "+BD,marginBottom:8}}>
             {volLeaders.length==0?<Unavailable loading={scanLoading}/>:volLeaders.map(function(s,i){
               var barW = Math.round((s.volRatio/volLeaders[0].volRatio)*100);
               var col = s.chgPct==null?T2:(s.chgPct>=0?TH.up:TH.down);

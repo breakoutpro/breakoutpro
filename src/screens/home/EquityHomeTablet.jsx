@@ -6,5 +6,5 @@ import ProHomeTerminal from "./ProHomeTerminal";
 // Rules: no backtick, no triple-equals, ASCII.
 
 export default function EquityHomeTablet(props){
-  return <ProHomeTerminal variant="tablet" setTab={props.setTab} onScalp={props.onScalp} onStock={props.onStock} onOptions={props.onOptions} user={props.user} onLogin={props.onLogin} isPrem={props.isPrem} isAdmin={props.isAdmin} onMenu={props.onMenu}/>;
+  return <ProHomeTerminal variant="tablet" news={props.news} setTab={props.setTab} onScalp={props.onScalp} onStock={props.onStock} onOptions={props.onOptions} user={props.user} onLogin={props.onLogin} isPrem={props.isPrem} isAdmin={props.isAdmin} onMenu={props.onMenu}/>;
 }

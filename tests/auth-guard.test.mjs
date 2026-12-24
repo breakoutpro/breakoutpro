@@ -44,9 +44,11 @@ test("landing shows the real features as tiles that open login (Dec 18: short an
 test("phone headers: the market status is a dot next to the logo, the ticker bar is the index strip", function(){
   var bar = read("src/components/TickerBar.jsx");
   assert.ok(bar.indexOf("<MarketStatusDot") < 0 && bar.indexOf("<IndexStrip") > 0);
+  // Dec 24 (his ask): phone Home = Top Securities strip; the app shell draws the black header.
   var mob = read("src/screens/home/EquityHomeMobile.jsx");
-  assert.ok(mob.indexOf("<TickerBar") > 0);
-  assert.ok(mob.indexOf("<BrandLogo") < mob.indexOf("<MarketStatusDot") && mob.indexOf("<MarketStatusDot") < mob.indexOf('aria-label="Search"'), "dot sits right after the logo");
+  assert.ok(mob.indexOf("<TopSecurities") > 0 && mob.indexOf("<TickerBar") < 0);
+  var gh = read("src/components/GlobalHeader.jsx");
+  assert.ok(gh.indexOf("<BrandLogo") < gh.indexOf("<MarketStatusDot"), "laptop: dot sits right after the logo");
   var top = read("src/components/TopBar.jsx");
   assert.ok(top.indexOf("<TickerBar") > 0 && top.indexOf("<MarketStatusDot") < 0);
 });

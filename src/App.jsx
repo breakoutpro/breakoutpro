@@ -17,9 +17,10 @@ import DisclaimerTicker from "./components/DisclaimerTicker";
 // BUILD FIX: ExpiryAlertPopup import removed - "./components/ExpiryAlertPopup"
 // does not resolve on the deploying branch (Vercel build error). Component
 // had zero other consumers (confirmed), safe to remove.
-import TopBar from "./components/TopBar";
 import MainNav from "./components/MainNav";
 import GlobalHeader from "./components/GlobalHeader";
+import AppHeader, { ThemeSwitch } from "./components/AppHeader";
+import BottomNav from "./components/BottomNav";
 // Portfolio tab: bundled with the app (no lazy file), so it opens instantly (Dec 23 audit).
 import PortfolioTracker from "./screens/portfolio/PortfolioTracker";
 import { MORE_ITEMS } from "./components/MainNav";
@@ -678,10 +679,16 @@ function AppInner() {
   var appColumn = (
     <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
       <div ref={colScrollRef} style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
-        {/* Dec 21: Scalper Mode on phone / tablet hides the logo bar, ticker and tabs; it draws its own 44px bar (Back, stock tabs, + Add). */}
-        {!isDesktop && !full && tab!="home"&&tab!="alerts"&&tab!="scan"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <TopBar isPrem={isPrem} trialDays={trialDays} setTab={setTab} user={user} onLogin={function(){openLogin(null);}} onMenu={function(){setSidebar(true);}} onSub={function(){setTab("sub");}}/> : null}
-        {/* Dec 18: ONE top navigation row on phone / tablet after login (no bottom bar). Home draws its own under its header. */}
-        {!isDesktop && showMainNav(user) && tab!="home" && !full ? <MainNav variant="row" tab={tab} setTab={setTab} isAdmin={isAdmin} onMore={function(){setSidebar(true);}}/> : null}
+        {/* Dec 24 (his ask, Bloomberg / Investing.com look): phone / tablet = the clean black header
+            (logo | bell, search, orange Get Pro) and, after login, the tab row Home | Markets | Scanner |
+            Options | FII/DII | News, both pinned at the top while the page scrolls. Screens with their own
+            Back bar (Alerts, Guardian, Search, ...) keep it. Full-screen views (Scalper, stock view) hide both. */}
+        {!isDesktop && !full ? (
+          <div style={{position:"sticky",top:0,zIndex:40}}>
+            {tab!="alerts"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <AppHeader user={user} isPrem={isPrem || isAdmin} setTab={setTab} onLogin={function(){openLogin(null);}}/> : null}
+            {showMainNav(user) ? <MainNav variant="row" tab={tab} setTab={setTab} isAdmin={isAdmin} onMore={isMobile ? null : function(){setSidebar(true);}}/> : null}
+          </div>
+        ) : null}
         {/* Dec 23: full-screen views without their own bar get the shared 44px Back bar. */}
         {full && !full.own ? <FullScreenBar title={full.title} onBack={function(){goBack("home");}}/> : null}
         {/* SAFETY PATCH: PatternAlertBanner removed with its fake data source. */}
@@ -691,6 +698,8 @@ function AppInner() {
       {/* BUILD FIX: ExpiryAlertPopup render removed with its import above. */}
       {/* No alert-permission banner on open: alerts ask for permission from Settings and the Watchlist Bot. */}
       <DisclaimerTicker wrap={!isDesktop && tab=="scalper"}/>
+      {/* Dec 24 (his ask): the phone's fixed 5-icon bottom bar, after login. */}
+      {isMobile && showMainNav(user) && !full ? <BottomNav tab={tab} setTab={setTab} onMore={function(){setSidebar(true);}}/> : null}
       {sidebar?(
         <div style={{position:"absolute",top:0,left:0,right:0,bottom:0,zIndex:200,display:"flex"}}>
           <div style={{width:260,background:theme.c.card,borderRight:"1px solid "+theme.c.border,display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
@@ -713,6 +722,13 @@ function AppInner() {
               )}
             </div>
             <div style={{flex:1,overflowY:"auto",overflowX:"hidden",padding:"8px 0"}}>
+              {/* Dec 24: quick places that left the top row and the Home tool cards. */}
+              <div style={{display:"flex",flexWrap:"wrap",gap:6,padding:"6px 16px 10px",borderBottom:"1px solid "+theme.c.border2,marginBottom:4}}>
+                {[["portfolio","Portfolio"],["scalper","Scalper Mode"],["voice","Voice Co-Pilot"]].map(function(q){
+                  return <button key={q[0]} type="button" onClick={function(){ setTab(q[0]); setSidebar(false); }} style={{background:"none",border:"1px solid "+theme.c.border,borderRadius:6,padding:"6px 10px",fontSize:12,fontWeight:700,color:theme.c.text1,cursor:"pointer",fontFamily:"inherit"}}>{q[1]}</button>;
+                })}
+                <span style={{display:"inline-flex",alignItems:"center",gap:4,border:"1px solid "+theme.c.border,borderRadius:6,paddingRight:8}}><ThemeSwitch color={theme.c.text1}/><span style={{fontSize:12,fontWeight:700,color:theme.c.text1}}>Theme</span></span>
+              </div>
               {navItems.map(function(item){
                 var act=tab==item.id;
                 return (
@@ -747,7 +763,7 @@ function AppInner() {
   function onSelectStock(s){ setSelectedStock(s); openRange(s); }
   return (
     <div style={{width:"100%",height:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif",overflow:"hidden"}}>
-      {full ? null : <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} isAdmin={isAdmin} onLogout={logout} onLogin={function(){openLogin(null);}}/>}
+      {full ? null : <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} isAdmin={isAdmin} isPrem={isPrem || isAdmin} onLogout={logout} onLogin={function(){openLogin(null);}}/>}
       <div style={{flex:1,width:"100%",maxWidth:noShellCap?"none":shellMax,margin:noShellCap?0:"0 auto",display:"grid",gridTemplateColumns:showRightPanel?"minmax(0, 1fr) "+rightW+"px":"minmax(0, 1fr)",gap:shellGap,padding:(shellPad/2)+"px "+shellPad+"px",boxSizing:"border-box",minHeight:0}}>
         <div ref={shellScrollRef} style={{minWidth:0,height:"100%",overflowY:"auto",overflowX:"hidden",background:theme.c.bg}}>
           <div style={{zoom:isTvClass?zoomLevel:undefined,width:"100%"}}>

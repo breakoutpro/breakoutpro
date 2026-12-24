@@ -26,22 +26,22 @@ test("Light is the default theme (Dec 23); soft charcoal Dark is still selectabl
   assert.equal(THEMES.dark.bg, "#12161F");
   var html = read("index.html");
   assert.ok(html.indexOf('name="theme-color" content="#FFFFFF"') >= 0);
-  var hdr = read("src/components/GlobalHeader.jsx");
-  assert.ok(hdr.indexOf('theme.setTheme(isDark ? "light" : "dark")') >= 0, "header toggle still switches to Dark");
+  var hdr = read("src/components/GlobalHeader.jsx") + read("src/components/AppHeader.jsx");
+  assert.ok(hdr.indexOf("<ThemeSwitch/>") >= 0 && hdr.indexOf('theme.setTheme(dark ? "light" : "dark")') >= 0, "header toggle still switches to Dark");
 });
 
 test("before login Home is the clean landing page; the pro workspace needs a login", function(){
   var hub = read("src/screens/home/HomeHub.jsx");
   var gate = hub.indexOf("if(!props.user) return <HomeLanding");
   assert.ok(gate > 0, "HomeHub shows HomeLanding when signed out");
-  assert.ok(gate < hub.indexOf("<HomeFeatureGrid"), "landing returns before the workspace");
+  assert.ok(gate < hub.indexOf("<HomeEditorial"), "landing returns before the workspace");
   var land = read("src/screens/home/HomeLanding.jsx");
   ["landing-hero", "props.onLogin", "<LandingFeatureGrid", "<LandingWhy"].forEach(function(s){ assert.ok(land.indexOf(s) >= 0, s); });
   ["landing-cta", "HomeFeatureGrid", "HomeDailyBanner", "TickerBar", "MarketNewsTicker"].forEach(function(s){ assert.ok(land.indexOf(s) < 0, "Dec 18: landing must not show " + s); });
   var mob = read("src/screens/home/EquityHomeMobile.jsx");
-  assert.ok(mob.indexOf("{!guest ? <TickerBar") > 0 && mob.indexOf("{!guest ? <MarketNewsTicker") > 0, "phone: ticker and news after login only");
+  assert.ok(mob.indexOf("{!guest ? <TopSecurities") > 0, "phone: market strip after login only");
   var pro = read("src/screens/home/ProHomeTerminal.jsx");
-  assert.ok(pro.indexOf("{props.user ? <IndexStrip") > 0 && pro.indexOf("{props.user ? <MarketNewsTicker") > 0, "laptop: ticker and news after login only");
+  assert.ok(pro.indexOf("{!guest ? <TopSecurities") > 0, "laptop: market strip after login only");
   assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("onLogin={props.onLogin}/>") > 0);
   assert.ok(read("src/screens/home/EquityHomeMobile.jsx").indexOf("onLogin={props.onLogin}/>") > 0);
 });
@@ -65,8 +65,8 @@ test("phones: radar signal tags sit on their own line and the header cannot over
   // Dec 18: tags always get their own full-width line, so the 360 button never sits on them.
   assert.ok(radar.indexOf('gridColumn:"1 / -1"') > 0);
   assert.ok(radar.indexOf("{tags}") > 0);
-  var mob = read("src/screens/home/EquityHomeMobile.jsx");
-  assert.ok(mob.indexOf('flex:"1 1 auto",overflow:"hidden"') > 0 && mob.indexOf("gap:2,flexShrink:0") > 0);
+  var hdr = read("src/components/AppHeader.jsx");
+  assert.ok(hdr.indexOf('justifyContent:"space-between"') > 0 && hdr.indexOf("gap:2,flexShrink:0") > 0, "phone header: right icons never shrink");
 });
 
 test("ticker points always agree with the % change", function(){

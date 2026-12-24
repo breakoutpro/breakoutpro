@@ -1,12 +1,8 @@
 import { useTheme } from "../../theme/ThemeProvider";
 import { useSharedMood } from "../../state/sharedMood";
 import { useMarketMood } from "../../hooks/useMarketMood";
-import MarketStatusDot from "../../components/MarketStatusDot";
-import AuthButton from "../../components/AuthButton";
-import IndexStrip from "../../components/IndexStrip";
-import MarketNewsTicker from "../../components/MarketNewsTicker";
+import TopSecurities from "../../components/TopSecurities";
 import HomeHub from "./HomeHub";
-import MainNav from "../../components/MainNav";
 
 // BreakoutPro - ProHomeTerminal.jsx
 // ONE shared Home for Tablet / Laptop / Desktop (the EquityHome* wrappers
@@ -39,21 +35,16 @@ function OwnFeed(props){
 
 function Terminal(props){
   var c = useTheme().c;
-  var tablet = props.variant=="tablet";
   var setTab = props.setTab || function(){};
   var mm = props.mm;
+  var guest = !props.user;
 
+  // Dec 24 (his ask, Bloomberg India look): the header and tab row live in the app shell. Home =
+  // Top Securities strip, then the editorial feed (HomeHub: news 65% | signal rows 35% on laptop).
   return (
-    <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:"6px 10px 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
-      {/* Dec 18: ONE nav row. Laptop / desktop: it is in the top header. Tablet: drawn here. */}
-      {props.user && tablet ? <div style={{marginBottom:8}}><MainNav variant="row" tab="home" setTab={setTab} isAdmin={props.isAdmin} onMore={props.onMenu}/></div> : null}
-      <div style={{display:"flex",gap:8,marginBottom:6,alignItems:"stretch",justifyContent:"flex-end",minWidth:0}}>
-        {props.user ? <IndexStrip mm={mm} slim={true} setTab={setTab}/> : null}
-        {tablet && !props.user && props.onLogin ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><AuthButton height={28} fontSize={11} onClick={props.onLogin}/></div> : null}
-        {tablet && props.user ? <div style={{display:"flex",alignItems:"center",gap:6,flexShrink:0}}><MarketStatusDot/></div> : null}
-      </div>
-      {props.user ? <MarketNewsTicker radius={6} mb={8}/> : null}
-      <HomeHub variant={props.variant} mm={mm} setTab={setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
+    <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:guest ? "6px 10px 12px" : "0 0 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
+      {!guest ? <TopSecurities setTab={setTab} flat={true}/> : null}
+      <HomeHub variant={props.variant} mm={mm} news={props.news} setTab={setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
     </div>
   );
 }

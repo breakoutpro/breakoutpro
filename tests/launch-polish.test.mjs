@@ -48,17 +48,12 @@ test("3 or more passes -> no fallback rows; nothing up at all -> empty", functio
   assert.ok(EMPTY_TEXT.indexOf("passes all") < 0);
 });
 
-test("Home cards: launch titles, LIVE and TOP 10 badges, no code tags, no grey footnotes", function(){
-  var radar = read("src/screens/home/HomeBreakoutRadar.jsx");
-  var swing = read("src/screens/home/HomeSwingCard.jsx");
+test("Home rows: launch titles kept, borderless rows, no code tags (Dec 24)", function(){
+  var rows = read("src/screens/home/HomeSignalRows.jsx");
   var hub = read("src/screens/home/HomeHub.jsx");
-  assert.ok(hub.indexOf('title="Live Breakout Signals"') > 0);
-  assert.ok(radar.indexOf("badge={<LiveBadge/>}") > 0 && radar.indexOf('code="RDR"') < 0 && radar.indexOf("radarNote") < 0);
-  assert.ok(swing.indexOf('title="Bullish Swing Picks"') > 0 && swing.indexOf('<CountBadge text="TOP 10"/>') > 0);
-  assert.ok(swing.indexOf('code="SWG"') < 0 && swing.indexOf("Gainers only, top 10") < 0 && swing.indexOf("swingPicks(") > 0);
-  assert.ok(radar.indexOf("export default memo(") > 0 && swing.indexOf("export default memo(") > 0);
-  var ui = read("src/screens/home/HomeUi.jsx");
-  assert.ok(ui.indexOf("export function LiveBadge") > 0 && ui.indexOf("bp-pulse") > 0 && ui.indexOf("CLOSED") > 0);
+  assert.ok(rows.indexOf('title="Live Breakout Signals"') > 0 && rows.indexOf('title="Bullish Swing Picks"') > 0);
+  assert.ok(rows.indexOf('code="RDR"') < 0 && rows.indexOf('code="SWG"') < 0 && rows.indexOf("swingPicks(") > 0);
+  assert.ok(rows.indexOf("export default memo(") > 0);
   assert.ok(hub.indexOf("NIFTY 50 stocks") < 0);
 });
 

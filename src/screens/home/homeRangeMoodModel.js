@@ -120,6 +120,26 @@ export function fmtLevel(v){
   return Math.round(v).toLocaleString("en-IN");
 }
 
+// Dec 24 live check (9:20 AM): NIFTY 25,435 sat inside a tested support band centred at 25,511, and
+// the next tested support was 22,276, 3,000 points away. So a tested level counts by price, not by
+// which list found it (a broken support is the resistance overhead, a cleared resistance is the
+// floor): resistance = the nearest tested level above the price, support = the nearest below;
+// with none on a side, the 3-month high / low. Pure, for tests.
+// levels: [{ level }]; returns { res, resKind, sup, supKind } (kind "level" | "edge" | null).
+export function pickLevels(levels, ltp, high3m, low3m){
+  var res = null, sup = null;
+  (levels || []).forEach(function(x){
+    var v = x && isNum(x.level) ? x.level : null;
+    if(v == null) return;
+    if(v > ltp && (res == null || v < res)) res = v;
+    if(v < ltp && (sup == null || v > sup)) sup = v;
+  });
+  var out = { res:res, resKind:res != null ? "level" : null, sup:sup, supKind:sup != null ? "level" : null };
+  if(out.res == null && isNum(high3m) && high3m > ltp){ out.res = high3m; out.resKind = "edge"; }
+  if(out.sup == null && isNum(low3m) && low3m < ltp){ out.sup = low3m; out.supKind = "edge"; }
+  return out;
+}
+
 // NIFTY range card model, or null when there is no real data.
 // data: the market store payload ({ indices, directionHistory }).
 // Returns { state, ltp, res, resPts, resKind, sup, supPts, supKind, pos } where state is
@@ -136,19 +156,18 @@ export function niftyRange(data){
   var m = analyzeRange(candles, ltp);
   if(!m || !m.ok) return null;
 
-  // Nearest tested level on each side of the price; else the 3-month high / low.
-  var res = null, resKind = null, sup = null, supKind = null;
-  (m.resistance || []).forEach(function(x){ if(x.level > ltp && (res == null || x.level < res)) res = x.level; });
-  (m.support || []).forEach(function(x){ if(x.level < ltp && (sup == null || x.level > sup)) sup = x.level; });
-  if(res != null) resKind = "level"; else if(m.high > ltp){ res = m.high; resKind = "edge"; }
-  if(sup != null) supKind = "level"; else if(m.low < ltp){ sup = m.low; supKind = "edge"; }
+  var lv = pickLevels((m.resistance || []).concat(m.support || []), ltp, m.high, m.low);
+  var res = lv.res, resKind = lv.resKind, sup = lv.sup, supKind = lv.supKind;
 
   var state;
   if(res == null) state = "above_high";
   else if(sup == null) state = "below_low";
-  else if(((res - ltp) / ltp) * 100 <= NEAR_LEVEL_PCT) state = "near_res";
-  else if(((ltp - sup) / ltp) * 100 <= NEAR_LEVEL_PCT) state = "near_sup";
-  else state = "in_range";
+  else {
+    var dr = ((res - ltp) / ltp) * 100, ds = ((ltp - sup) / ltp) * 100;
+    if(ds <= NEAR_LEVEL_PCT && ds <= dr) state = "near_sup";
+    else if(dr <= NEAR_LEVEL_PCT) state = "near_res";
+    else state = "in_range";
+  }
 
   // Bar: support .. resistance; outside the 3-month box the bar is the box and the dot sits at its end.
   var lo = sup != null ? sup : m.low, hi = res != null ? res : m.high;

@@ -137,7 +137,7 @@ function globalItem(out, def, data, now){
 // macro.usdinr (Yahoo INR=X). Same item shape as the strip; unavailable when the feed sent nothing.
 export function usdInrItem(data, now){
   var out = { key:"USDINR", label:"USD/INR", route:null, kind:"fx", state:"unavailable",
-              value:null, chgPct:null, chgAbs:null, dir:"neutral", asOf:null, digits:4 };
+              value:null, chgPct:null, chgAbs:null, dir:"neutral", asOf:null };
   var q = data && data.macro ? data.macro.usdinr : null;
   if(!q || !isNum(q.ltp) || q.ltp <= 0) return out;
   out.value = q.ltp;

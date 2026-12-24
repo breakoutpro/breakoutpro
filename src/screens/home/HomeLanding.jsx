@@ -51,7 +51,7 @@ export default function HomeLanding(props){
             {pills.map(function(p){
               return (
                 <span key={p[0]} style={{display:"inline-flex",alignItems:"center",gap:7,fontSize:mobile ? 11.5 : 13,fontWeight:800,color:c.text1,background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:mobile ? "7px 10px" : "8px 13px"}}>
-                  <FeatureGlyph id={p[0]} size={mobile ? 16 : 18} color={c.blue} stroke={2}/>{p[1]}
+                  <FeatureGlyph id={p[0]} size={mobile ? 16 : 18} color={BRAND.logoBlue} stroke={2}/>{p[1]}
                 </span>
               );
             })}

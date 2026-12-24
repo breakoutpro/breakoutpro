@@ -121,10 +121,11 @@ export default function LoginScreen(props){
       display:"flex", flexDirection:"column", justifyContent:stacked ? "flex-start" : "center", boxSizing:"border-box" }}>
       <div aria-hidden="true" style={{ position:"absolute", width:420, height:420, borderRadius:"50%", background:c.blueSoft, filter:"blur(40px)", top:-160, left:-140, pointerEvents:"none" }}></div>
       <div style={{ position:"relative" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:stacked ? 14 : 28 }}>
-          <BrandMark size={stacked ? 40 : 56}/>
-          <span style={{ display:"flex", flexDirection:"column", gap:4 }}>
-            <BrandWordmark fontSize={stacked ? 20 : 26}/>
+        {/* Dec 24 (his ask): his blue B, big and in the middle, BREAKOUT PRO beside it. */}
+        <div data-testid="login-logo" style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:stacked ? 12 : 16, marginBottom:stacked ? 14 : 28 }}>
+          <BrandMark size={stacked ? 48 : 76}/>
+          <span style={{ display:"flex", flexDirection:"column", gap:stacked ? 4 : 6 }}>
+            <BrandWordmark fontSize={stacked ? 24 : 34}/>
             <span style={{ fontSize:stacked ? 11 : 13, color:c.text2, fontWeight:600 }}>{BRAND.tagline}</span>
           </span>
         </div>
@@ -136,7 +137,7 @@ export default function LoginScreen(props){
             return (
               <div key={f.id} style={{ display:"flex", alignItems:"center", gap:12 }}>
                 <span style={{ width:stacked ? 28 : 36, height:stacked ? 28 : 36, borderRadius:10, background:c.blueSoft, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                  <FeatureIcon id={f.id} color={c.blue}/>
+                  <FeatureIcon id={f.id} color={BRAND.logoBlue}/>
                 </span>
                 <span style={{ fontSize:stacked ? 13 : 15, fontWeight:700, color:c.text1, lineHeight:1.3 }}>{f.text}</span>
               </div>

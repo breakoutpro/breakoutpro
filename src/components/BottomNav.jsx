@@ -1,8 +1,11 @@
 import { useTheme } from "../theme/ThemeProvider";
+import { moreItemsFor } from "./MainNav";
 
 // BreakoutPro - components/BottomNav.jsx
 // Dec 24 (his ask, like Bloomberg / Investing.com): a clean fixed 5-icon bottom bar on phones,
-// shown after login: Home | Markets | Scanner | Watchlist | More. The active item is dark and
+// shown after login: Home | Markets | Scanner | Watchlist | More.
+// Dec 24 follow-up (his ask): this is the ONLY navigation on phone and tablet (the top tab row is
+// gone). More is marked active on the places it holds (Options, FII/DII, News, Portfolio, tools). The active item is dark and
 // bold, the rest grey. More opens the side menu (the 5 tools, Portfolio and quick actions).
 // props: tab, setTab, onMore
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -11,8 +14,8 @@ export var BOTTOM_NAV = [
   { id:"home", label:"Home", match:["home"] },
   { id:"markets", label:"Markets", match:["markets", "indices", "heatmap", "sector", "globalmarketspro", "global"] },
   { id:"scan", label:"Scanner", match:["scan", "scanner", "breakoutscan", "signals"] },
-  { id:"watchlist", label:"Watchlist", match:["watchlist", "smartwatch", "portfolio"] },
-  { id:"more", label:"More", match:[] }
+  { id:"watchlist", label:"Watchlist", match:["watchlist", "smartwatch"] },
+  { id:"more", label:"More", match:moreItemsFor().map(function(m){ return m.id; }).concat(["fiidiipro", "oi", "optsellhub", "more"]) }
 ];
 
 export var BOTTOM_NAV_H = 58;

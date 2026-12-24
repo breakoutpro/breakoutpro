@@ -1,7 +1,14 @@
-import { useRef, useCallback } from "react";
+import { useRef, useCallback, useMemo } from "react";
 import { useScannerData } from "./hooks/useScannerData";
+import { useMarketNews } from "../../state/liveFeeds";
+import { useWatchlist } from "../../hooks/useWatchlist";
+import { parseItems } from "../../hooks/newsParse";
+import { findInstrument } from "../../market/instruments";
+import { homeNewsGroups, watchStocks } from "./homeNewsModel";
+import { useWatchNews } from "./useWatchNews";
 import HomeLanding from "./HomeLanding";
-import HomeEditorial from "./HomeEditorial";
+import HomeNews from "./HomeNews";
+import HomeQuickLinks from "./HomeQuickLinks";
 import HomeSignalRows from "./HomeSignalRows";
 
 // BreakoutPro - home/HomeHub.jsx
@@ -14,6 +21,11 @@ import HomeSignalRows from "./HomeSignalRows";
 //     2 HomeSignalRows: Live Breakout Signals and Bullish Swing Picks as borderless rows
 //       (a row opens Range Intelligence; the heads link to Scanner, Swing and Scalper Mode)
 //   Phone / tablet: one column. Laptop / desktop: news 65% | rows 35%.
+//   Dec 24 follow-up (his ask):
+//     - one slim row Options | FII/DII | News on top (those left the top tab row)
+//     - news is personal: Watchlist News > NIFTY / BANKNIFTY > Results Today, from the Indian
+//       market feed (/api/news?scope=india) plus the watchlist stocks' own news; no global or
+//       crypto stories. No headline in any group -> no news section at all.
 //   The header, tab row and Top Securities strip sit above (app shell + layout files).
 // Breakout Pro is analysis and education, not a brokerage: no order
 // buttons, no buy / sell wording. The two row titles "Live Breakout Signals" and "Bullish Swing
@@ -42,15 +54,30 @@ function Workspace(props){
   var goTab = useCallback(function(t){ if(pr.current.setTab) pr.current.setTab(t); }, []);
   var scalp = props.onScalp ? function(){ props.onScalp(); } : null;
   var rows = <HomeSignalRows scan={scan} onStock={openRange} setTab={goTab} onScalp={scalp} isPrem={!!(props.isPrem || props.isAdmin)} max={5}/>;
-  var news = <HomeEditorial news={props.news} onStock={props.onStock} setTab={props.setTab} wide={!mobile && props.variant != "tablet"}/>;
-  if(mobile || props.variant == "tablet"){
-    return <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",width:"100%",minWidth:0}}>{news}<div style={{marginTop:6}}>{rows}</div></div>;
+  // Personal news (home/homeNewsModel.js).
+  var feed = useMarketNews();
+  var wl = useWatchlist();
+  var stocks = watchStocks(wl.list);
+  var watchFeed = useWatchNews(stocks);
+  var groups = useMemo(function(){
+    var names = {};
+    stocks.forEach(function(s){ var ins = findInstrument(s); if(ins && ins.name) names[s] = ins.name; });
+    return homeNewsGroups(parseItems({ ok:true, items:feed.items }), watchFeed, wl.list, names, Date.now());
+  }, [feed.items, watchFeed, stocks.join("|")]);
+  var wide = !mobile && props.variant != "tablet";
+  var links = <HomeQuickLinks setTab={props.setTab} wide={wide}/>;
+  var news = groups.length ? <HomeNews groups={groups} onStock={props.onStock} setTab={props.setTab} wide={wide}/> : null;
+  if(!wide){
+    return <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",width:"100%",minWidth:0}}>{links}{news}<div style={{marginTop:6}}>{rows}</div></div>;
   }
-  // Laptop / desktop: news 65% | signal rows 35%, like a Bloomberg front page.
+  // Laptop / desktop: news 65% | signal rows 35%, like a Bloomberg front page (rows full width when no news).
   return (
-    <div data-testid="home-hub" style={{display:"grid",gridTemplateColumns:"minmax(0, 65fr) minmax(320px, 35fr)",gap:28,padding:"14px 20px 0",width:"100%",boxSizing:"border-box",alignItems:"start"}}>
-      {news}
-      <div style={{minWidth:0}}>{rows}</div>
+    <div style={{width:"100%",minWidth:0}}>
+      {links}
+      <div data-testid="home-hub" style={{display:"grid",gridTemplateColumns:news ? "minmax(0, 65fr) minmax(320px, 35fr)" : "minmax(0, 1fr)",gap:28,padding:"14px 20px 0",width:"100%",boxSizing:"border-box",alignItems:"start"}}>
+        {news}
+        <div style={{minWidth:0}}>{rows}</div>
+      </div>
     </div>
   );
 }

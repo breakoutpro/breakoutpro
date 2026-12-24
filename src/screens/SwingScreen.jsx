@@ -105,7 +105,7 @@ export default function SwingScreen(props){
           </table>
         </div>
       ) : null}
-      <div style={{fontSize:11,color:c.text3,marginTop:12}}>Filter results from daily data. Data only, not advice. Not SEBI registered, educational only.</div>
+      <div style={{fontSize:11,color:c.text3,marginTop:12}}>Filter results from daily data. Data only, not advice.</div>
     </div>
   );
 }

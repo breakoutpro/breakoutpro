@@ -34,7 +34,7 @@ test("before login Home is the clean landing page; the pro workspace needs a log
   var hub = read("src/screens/home/HomeHub.jsx");
   var gate = hub.indexOf("if(!props.user) return <HomeLanding");
   assert.ok(gate > 0, "HomeHub shows HomeLanding when signed out");
-  assert.ok(gate < hub.indexOf("<HomeEditorial"), "landing returns before the workspace");
+  assert.ok(gate < hub.indexOf("<HomeNews"), "landing returns before the workspace");
   var land = read("src/screens/home/HomeLanding.jsx");
   ["landing-hero", "props.onLogin", "<LandingFeatureGrid", "<LandingWhy"].forEach(function(s){ assert.ok(land.indexOf(s) >= 0, s); });
   ["landing-cta", "HomeFeatureGrid", "HomeDailyBanner", "TickerBar", "MarketNewsTicker"].forEach(function(s){ assert.ok(land.indexOf(s) < 0, "Dec 18: landing must not show " + s); });

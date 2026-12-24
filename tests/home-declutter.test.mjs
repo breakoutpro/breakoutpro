@@ -65,10 +65,10 @@ test("one Scalper entry: navigation only, none on Home or the mobile top bar", f
     var s = read(f);
     assert.ok(!/Launch Scalper|Scalper &#9889;|HomeModePills|onScalp\(/.test(s), f);
   });
-  // Dec 24 (his ask): the tab row is Home / Markets / Scanner / Options / FII/DII / News (+ More);
-  // Portfolio sits in More.
+  // Dec 24 follow-up (his ask): the one nav = Home / Markets / Scanner / Watchlist / More, like the
+  // phone's bottom bar; Options, FII / DII, News and Portfolio sit in More.
   var bar = read("src/components/MainNav.jsx");
-  ["\"Home\"", "\"Markets\"", "\"Scanner\"", "\"Options\"", "\"FII/DII\"", "\"News\"", "\"Portfolio\"", "More \\u25BE"].forEach(function(l){ assert.ok(bar.indexOf(l) >= 0, "main nav " + l); });
+  ["\"Home\"", "\"Markets\"", "\"Scanner\"", "\"Watchlist\"", "\"Options\"", "\"FII / DII\"", "\"News\"", "\"Portfolio\"", "More \\u25BE"].forEach(function(l){ assert.ok(bar.indexOf(l) >= 0, "main nav " + l); });
   assert.ok(bar.indexOf("Scalper &#9889;") < 0);
   var app = read("src/App.jsx");
   assert.ok(app.indexOf("Scalper Mode") >= 0, "Scalper Mode is still one tap away in the menus");
@@ -85,8 +85,8 @@ test("Home: Top Securities + editorial feed after login, no price tables (Dec 24
     assert.ok(s.indexOf("SEBI-registered") < 0, f + " repeats the disclaimer");
   });
   var hub = read("src/screens/home/HomeHub.jsx");
-  // Dec 24 (his ask): featured story + news rows, then the borderless signal / swing rows.
-  ["<HomeEditorial", "<HomeSignalRows"].forEach(function(n){ assert.ok(hub.indexOf(n) >= 0, "HomeHub needs " + n); });
+  // Dec 24 (his ask): Options / FII-DII / News links, personal news groups, signal / swing rows.
+  ["<HomeQuickLinks", "<HomeNews", "<HomeSignalRows"].forEach(function(n){ assert.ok(hub.indexOf(n) >= 0, "HomeHub needs " + n); });
   assert.ok(hub.indexOf("HomeDailyBanner") < 0, "no banner on Home");
   ["<HomeIntelHeader", "<HomeOptionsPulse", "<HomeVoiceCopilot", "<HomeQuickTiles", "<HomeTraderDesk", "<HomeFeatureGrid", "<HomeMarketPulse"].forEach(function(n){
     assert.ok(hub.indexOf(n) < 0, "Home stays clean, no " + n);
@@ -96,7 +96,7 @@ test("Home: Top Securities + editorial feed after login, no price tables (Dec 24
   ["id:\"practice\"", "id:\"heatrotation\"", "id:\"calendar\"", "id:\"calculators\"", "id:\"account\""].forEach(function(m){
     assert.ok(more.indexOf(m) >= 0, "secondary tool in the More menu: " + m);
   });
-  assert.ok(read("src/App.jsx").indexOf("var navItems=MORE_ITEMS.map(") > 0, "phone side menu = the same 5");
+  assert.ok(read("src/App.jsx").indexOf("var navItems=moreItemsFor().map(") > 0, "phone side menu = the same More list as the laptop");
   var pulse = read("src/screens/home/HomeMarketPulse.jsx") + read("src/screens/home/homePulseModel.js");
   assert.ok(!/Bullish|Bearish|\bbuy\b|\bsell\b|signal|prediction/i.test(pulse.replace(/no Bullish \/ Bearish|no buy \/ sell|Bullish \/ Bearish/g, "")), "AI Market Pulse keeps data-only wording");
   var app0 = read("src/App.jsx");
@@ -139,7 +139,9 @@ test("new Home files follow the repo rules", function(){
 test("Dec 18: ONE top nav row on laptop and phone, no duplicate bars", function(){
   var app = read("src/App.jsx");
   assert.ok(read("src/components/GlobalHeader.jsx").indexOf('<MainNav variant="header"') > 0, "laptop header has the one nav row");
-  assert.ok(app.indexOf('<MainNav variant="row"') > 0, "phone / tablet screens have the one nav row");
+  // Dec 24 follow-up (his ask): phone / tablet have no top tab row; the bottom bar is the one nav.
+  assert.ok(app.indexOf('<MainNav variant="row"') < 0, "no top tab row on phone / tablet");
+  assert.ok(app.indexOf("!isDesktop && showMainNav(user) && !full ? <BottomNav") > 0, "phone / tablet use the one bottom bar");
   assert.ok(app.indexOf("<TabBar") < 0 && app.indexOf("<SectionTabs") < 0, "no bottom bar, no second tab row");
   assert.ok(app.indexOf('{label:"Markets",id:"markets"') < 0 && app.indexOf('{label:"Market Pulse",id:"markets"}') < 0, "Markets is not repeated in the menus");
   ["src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx"].forEach(function(f){

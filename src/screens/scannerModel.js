@@ -142,7 +142,7 @@ export function matrixRows(feed){
     var chips = {};
     sig.forEach(function(x){ chips[x.chip] = true; });
     return { sym:m.sym, ltp:m.ltp, chgPct:m.chgPct, volRatio:m.volRatio, rsi14:m.rsi14, signals:sig, chips:chips,
-      mini:Array.isArray(m.mini) ? m.mini : null, candleTag:m.candleTag || null };
+      mini:Array.isArray(m.mini) ? m.mini : null, candleTag:m.candleTag || null, date:m.date || null };
   });
   rows.sort(function(a, b){
     if(b.signals.length != a.signals.length) return b.signals.length - a.signals.length;

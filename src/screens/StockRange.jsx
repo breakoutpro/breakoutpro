@@ -165,7 +165,7 @@ export default function StockRange(props){
         {chart ? <div style={{ marginTop:10 }}><ScalperChart symbol={sym} height={360}/></div> : null}
       </div> : null}
 
-      <div style={{ fontSize:10, color:c.text3, textAlign:"center", lineHeight:1.5, padding:"0 8px" }}>Educational only. Not SEBI registered. Not investment advice. Past price data, the decision is yours.</div>
+      {/* Dec 24 (his ask): the SEBI line lives only in the app footer. */}
 
       <UpgradeModal open={modal} symbol={sym} onClose={function(){ setModal(false); }} onPlans={function(){ setModal(false); if(props.setTab) props.setTab("sub"); }}/>
     </div>

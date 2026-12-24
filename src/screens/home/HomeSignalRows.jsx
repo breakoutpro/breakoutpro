@@ -7,6 +7,7 @@ import { homeMovers } from "./homePulseModel";
 import { swingPicks, swingTags, swingView, EMPTY_TEXT } from "./swingModel.js";
 import QuoteRow, { FlatHead } from "../../components/flat/QuoteRow";
 import { quoteSubtitle } from "../../market/sectorOf";
+import { useLiveRows } from "../../market/useLiveRows";
 
 // BreakoutPro - home/HomeSignalRows.jsx
 // Dec 24 (his ask, Bloomberg / Investing.com look): Live Breakout Signals and Bullish Swing Picks
@@ -15,7 +16,9 @@ import { quoteSubtitle } from "../../market/sectorOf";
 //   right: bold price, green / red % change under it
 // A tap opens Range Intelligence. The section head links to the full Scanner / Swing screen
 // (and Scalper Mode). Free plan: Swing shows ranks 1-2 and one plain locked line to the plans.
-// DATA: the shared /api/scanner-data store (scan) and the mid-cap list; nothing is invented.
+// DATA: the shared /api/scanner-data store (scan) and the mid-cap list pick the rows; Dec 24 (his ask)
+// the price and % change come from the ONE live quote store (market/useLiveRows.js) with
+// "Live 09:42" / "Close 23 Dec" beside it, the same number as Scanner and Watchlist. Nothing is invented.
 // Filter results only (data, not a call).
 // props: scan, onStock(sym), setTab, onScalp, isPrem, max
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -43,11 +46,13 @@ function HomeSignalRows(props){
   var go = props.setTab || function(){};
   var open = props.onStock || function(){};
   var max = props.max || 5;
-  var sig = useMemo(function(){ return homeMovers(scan, max); }, [scan.rows, scan.movers, scan.levels, scan.state, max]);
+  var day = scan.movers && scan.movers[0] ? scan.movers[0].date : null;
+  var sig = useLiveRows(useMemo(function(){
+    return homeMovers(scan, max).map(function(r){ return Object.assign({ date:day }, r); });
+  }, [scan.rows, scan.movers, scan.levels, scan.state, max]));
   var top = useMemo(function(){ return swingPicks(scan.movers, mid.movers); }, [scan.movers, mid.movers]);
   var view = swingView(top, !!props.isPrem);
-  var swing = view.open.slice(0, max);
-  var at = scan.fetchedAt || null;
+  var swing = useLiveRows(useMemo(function(){ return view.open.slice(0, max); }, [top, props.isPrem, max]));
 
   function reason(x){
     if(x.k == "res") return { t:tx.res, col:c.up };
@@ -58,9 +63,9 @@ function HomeSignalRows(props){
     return { t:tx.cpr, col:c.text2 };
   }
   function row(r, words){
-    var sub = quoteSubtitle(at, r.sym);
-    return <QuoteRow key={r.sym} testid="home-signal-row" name={r.sym} tag={r.cap == "mid" ? "MID" : null} time={sub.time} venue={sub.venue} live={!!at && Date.now() - at < 15 * 60000}
-      price={r.ltp} pct={r.chgPct} onClick={function(){ open(r.sym); }} extra={<Words items={words}/>}/>;
+    var sub = quoteSubtitle(null, r.sym);
+    return <QuoteRow key={r.sym} testid="home-signal-row" name={r.sym} tag={r.cap == "mid" ? "MID" : null} time={r.stamp} venue={sub.venue} live={!!r.live}
+      price={r.ltp} change={r.change} pct={r.chgPct} onClick={function(){ open(r.sym); }} extra={<Words items={words}/>}/>;
   }
 
   var sigBody;

@@ -12,6 +12,7 @@ import { useScannerData } from "./home/hooks/useScannerData";
 import TopSecurities from "../components/TopSecurities";
 import QuoteRow from "../components/flat/QuoteRow";
 import { quoteSubtitle, istClock } from "../market/sectorOf";
+import { mergeLive, priceStamp } from "../market/priceStamp";
 
 // BreakoutPro - Markets tab. Every number on this screen is real:
 //  - Stocks: the NIFTY 50 constituents the scanner returns (/api/scanner-data, real daily candles),
@@ -70,8 +71,9 @@ export default function MarketsScreen(props) {
   // Stock rows: live quote first; otherwise the scanner's last daily close (labelled), never a made-up price.
   var stockRows = movers.map(function(m){
     var q = quotes[m.sym];
-    if(q && q.price!=null) return { sym:m.sym, name:m.fno?"F&O":"", fno:m.fno, price:q.price, chg:q.change, chgPct:q.changePct, q:q };
-    return { sym:m.sym, name:m.fno?"F&O":"", fno:m.fno, price:m.ltp, chgPct:m.chgPct, q:null, note:t("mk.close_of","Close")+" "+(m.date||"") };
+    var lr = mergeLive([m], quotes)[0];
+    if(q && q.price!=null) return { sym:m.sym, name:m.fno?"F&O":"", fno:m.fno, price:q.price, chg:q.change, chgPct:q.changePct, q:q, note:lr.stamp };
+    return { sym:m.sym, name:m.fno?"F&O":"", fno:m.fno, price:m.ltp, chgPct:m.chgPct, q:null, note:lr.stamp };
   }).sort(function(a,b){
     if(sort=="pct") return (b.chgPct==null?-999:b.chgPct)-(a.chgPct==null?-999:a.chgPct);
     return (b.price||0)-(a.price||0);
@@ -171,8 +173,8 @@ export default function MarketsScreen(props) {
             {stockRows.length==0?(
               <Unavailable loading={scanLoading}/>
             ):stockRows.map(function(s){
-              var sub = quoteSubtitle(s.q ? s.q.asOf : null, s.sym);
-              return <QuoteRow key={s.sym} name={s.sym} tag={s.fno?"F&O":null} time={sub.time || s.note || ""} venue={sub.venue} live={!!(s.q && s.q.status=="LIVE")}
+              var sub = quoteSubtitle(null, s.sym);
+              return <QuoteRow key={s.sym} name={s.sym} tag={s.fno?"F&O":null} time={s.note || ""} venue={sub.venue} live={!!(s.q && s.q.status=="LIVE")}
                 price={s.price} change={s.chg} pct={s.chgPct} onClick={function(){openStock(s);}}/>;
             })}
           </div>
@@ -187,7 +189,7 @@ export default function MarketsScreen(props) {
             var q=quotes[ix.sym];
             var has=q&&q.price!=null;
             var pct=has?q.changePct:null;
-            return <QuoteRow key={ix.sym} name={IDX_SHORT[ix.sym] || ix.sym} time={has?istClock(q.asOf):""} venue={has?(ix.sym=="SENSEX"?"BSE":"NSE")+" \u2022 Index":"Waiting for feed"} live={!!(q && q.status=="LIVE")} invert={ix.sym=="VIX"}
+            return <QuoteRow key={ix.sym} name={IDX_SHORT[ix.sym] || ix.sym} time={has?priceStamp(q).text:""} venue={has?(ix.sym=="SENSEX"?"BSE":"NSE")+" \u2022 Index":"Waiting for feed"} live={!!(q && q.status=="LIVE")} invert={ix.sym=="VIX"}
               price={has?q.price:null} change={has?q.change:null} pct={pct} onClick={has?function(){ setSelIdx({label:ix.name,key:ix.sym,ltp:q.price,up:(pct||0)>=0,pct:pct!=null?parseFloat(pct.toFixed(2)):0}); }:undefined}/>;
           })}
           </div>

@@ -18,31 +18,32 @@ import { useTheme } from "../theme/ThemeProvider";
 // props: tab, setTab, variant, onMore, isAdmin, pad / font (header button size, from GlobalHeader)
 // Rules: no backtick, no triple-equals, ASCII only, theme via useTheme().
 
+// Dec 24 follow-up (his ask: "paina tabs, kindha tabs rendu" was confusing): ONE set of places
+// everywhere, the same as the phone's bottom bar: Home | Markets | Scanner | Watchlist | More.
+// Phone and tablet show only the bottom bar (BottomNav.jsx); laptop shows these in the header row.
+// Options, FII/DII and News moved into More (and sit as quick links on Home).
 export var MAIN_NAV = [
   { id:"home", label:"Home", match:["home"] },
   { id:"markets", label:"Markets", match:["markets", "indices", "heatmap", "sector", "rotation", "globalmarketspro", "global"] },
   { id:"scan", label:"Scanner", match:["scan", "scanner", "breakoutscan", "signals"] },
-  { id:"optionsintelpro", label:"Options", match:["optionsintelpro", "oi", "optsellhub"] },
-  { id:"fiidii", label:"FII/DII", match:["fiidii", "fiidiipro"] },
-  { id:"news", label:"News", match:["news"] }
+  { id:"watchlist", label:"Watchlist", match:["watchlist", "smartwatch"] }
 ];
 
-// Extra places in the More menu next to the 5 tools (Portfolio left the top row on Dec 24).
+// Places in the More menu before the 5 tools: the three that left the top row, and Portfolio.
 export var MORE_EXTRA = [
+  { label:"Options", id:"optionsintelpro", sub:"OI buildup, payoff and Max Pain in one place" },
+  { label:"FII / DII", id:"fiidii", sub:"Daily cash flows of FIIs and DIIs" },
+  { label:"News", id:"news", sub:"Indian market headlines with Good / Bad filter" },
   { label:"Portfolio", id:"portfolio", sub:"Your holdings with live prices" }
 ];
 
-// Secondary tools behind "More" (laptop dropdown; the phone side menu lists the same five).
-// Dec 23 audit (his ask): only 5 clear tools, each a workspace with its parts as tabs
-// (screens/Workspaces.jsx). Everything else that used to sit here is still one tap away:
-// Watchlist in Portfolio, Voice and Alerts in the header, Momentum in Scanner, Learn,
-// AI Chat, Pro Trader Desk and the rest under Settings & Subscription > All tools.
 export var MORE_ITEMS = [
   { label:"Paper Trading & Journal", id:"practice", sub:"Practice trades and your trade log in one place" },
   { label:"Market Heatmap & Sector Rotation", id:"heatrotation", sub:"Who is moving, and which sectors lead" },
   { label:"Economic Calendar & Corporate Actions", id:"calendar", sub:"Results, RBI and Fed dates, dividends" },
   { label:"Trading Calculators", id:"calculators", sub:"Position size, brokerage and margin" },
-  { label:"Settings & Subscription", id:"account", sub:"Preferences, plan and all tools" }
+  { label:"Settings & Subscription", id:"account", sub:"Preferences, plan and all tools" },
+  { label:"Disclaimer", id:"disclaimer", sub:"Full SEBI disclaimer" }
 ];
 
 export function moreItemsFor(){

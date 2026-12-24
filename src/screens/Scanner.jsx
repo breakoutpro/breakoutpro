@@ -9,6 +9,7 @@ import MiniCandles from "../components/MiniCandles";
 import { ScannerProLock, AddStockBox } from "./scanner/ScannerParts";
 import QuoteRow from "../components/flat/QuoteRow";
 import { quoteSubtitle } from "../market/sectorOf";
+import { useLiveRows } from "../market/useLiveRows";
 
 // BreakoutPro - Scanner.jsx
 // "Live Scanner Results" (Dec 23, his ask):
@@ -18,9 +19,13 @@ import { quoteSubtitle } from "../market/sectorOf";
 //    "My Custom Scan" (state/customScan.js) and is scanned at once.
 //  - Clean cards: mini candles + pattern tag, Volume, RSI, at most 2 filter
 //    tags. The disclaimer lives only in the app footer.
-// DATA: the shared live scanner store (/api/scanner-data, daily candles) - the
-// same fetch Home uses, so prices and % change match Home exactly. Custom
-// stocks use /api/scanner-data?symbols=. No demo stocks, no simulated values.
+// DATA: the shared live scanner store (/api/scanner-data, daily candles) for the
+// candles, RSI, volume and filters. Dec 24 (his ask: one live price): the price and
+// % change come from the ONE live quote store (market/useLiveRows.js), the same
+// number Home and Watchlist show, with "Live 09:42" / "Close 23 Dec" beside it.
+// The daily candles can be a session behind (the provider adds the day's bar late),
+// so their close is used only when the quote store has no price, labelled with its
+// own date. Custom stocks use /api/scanner-data?symbols=. No demo stocks, no simulated values.
 // Tapping a stock opens Range Intelligence (props.onStock). Analysis only.
 // Rules: no backtick, no triple-equals, ASCII only.
 
@@ -58,11 +63,11 @@ function LiveScanner(props){
 
   // Dec 22 (speed): the 50-stock matrix is rebuilt only when the scan data
   // or the chosen filters change, not on every re-render.
-  var all = useMemo(function(){ return matrixRows(scan); }, [scan]);
-  var mine = useMemo(function(){
+  var all = useLiveRows(useMemo(function(){ return matrixRows(scan); }, [scan]));
+  var mine = useLiveRows(useMemo(function(){
     var keep = custom.movers.filter(function(m){ return custom.list.indexOf(m.sym) >= 0; });
     return matrixRows({ movers:keep, results:custom.results });
-  }, [custom.movers, custom.results, custom.list]);
+  }, [custom.movers, custom.results, custom.list]));
   var isMine = view == "custom";
   var base = isMine ? mine : all;
   var matched = useMemo(function(){ return filterMatrix(base, sel, mode); }, [base, sel, mode]);
@@ -140,7 +145,7 @@ function LiveScanner(props){
                   style={{ display:"grid", gridTemplateColumns:cols, gap:10, alignItems:"center", padding:"9px 12px", borderBottom:"1px solid " + (c.border2 || c.border), cursor:"pointer", fontSize:13, fontVariantNumeric:"tabular-nums" }}>
                   <span style={{ color:c.text3, fontWeight:800 }}>{i + 1}</span>
                   <span style={{ fontWeight:800, display:"flex", alignItems:"center" }}>{r.sym}{x(r.sym)}</span>
-                  <span style={{ textAlign:"right" }}>{fmt(r.ltp, 2)}</span>
+                  <span style={{ textAlign:"right", lineHeight:1.2 }}>{fmt(r.ltp, 2)}{r.stamp ? <span data-testid="price-stamp" style={{ display:"block", fontSize:10, fontWeight:700, color:r.live ? c.up : c.text3, whiteSpace:"nowrap" }}>{r.stamp}</span> : null}</span>
                   <span style={{ textAlign:"right", fontWeight:800, color:g.color }}>{g.text}</span>
                   <span style={{ textAlign:"right", color:r.volRatio >= 1.5 ? c.warn : c.text2 }}>{fmt(r.volRatio, 1)}</span>
                   <span style={{ textAlign:"right", color:c.text2 }}>{fmt(r.rsi14, 0)}</span>
@@ -157,11 +162,11 @@ function LiveScanner(props){
         {rows.length && mobile ? (
           <div data-testid="scanner-flat-list" style={{ borderTop:"1px solid " + c.border, margin:"0 -12px" }}>
             {rows.map(function(r){
-              var sub = quoteSubtitle(scan.fetchedAt || null, r.sym);
+              var sub = quoteSubtitle(null, r.sym);
               var words = r.signals.slice(0, MAX_TAGS);
               return (
-                <QuoteRow key={r.sym} name={r.sym} time={sub.time} venue={sub.venue} live={!!scan.fetchedAt && Date.now() - scan.fetchedAt < 15 * 60000}
-                  price={r.ltp} pct={r.chgPct} onClick={function(){ open(r.sym); }}
+                <QuoteRow key={r.sym} name={r.sym} time={r.stamp} venue={sub.venue} live={!!r.live}
+                  price={r.ltp} change={r.change} pct={r.chgPct} onClick={function(){ open(r.sym); }}
                   extra={
                     <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                       <MiniCandles mini={r.mini} tag={r.candleTag}/>

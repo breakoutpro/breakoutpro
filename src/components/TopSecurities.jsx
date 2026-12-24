@@ -5,6 +5,16 @@ import { useGiftNifty } from "../hooks/useGiftNifty";
 import { useIndexSparks, sparkPoints } from "../hooks/useIndexSparks";
 import { orderedIndexItems } from "./IndexStrip";
 import { formatTickerValue } from "../state/marketTickerModel";
+import { closeSessionDay, dayLabel } from "../market/priceStamp";
+
+// Dec 24 (his ask): "Live \u2022 09:42" / "Close \u2022 23 Dec" beside the prices, from the NIFTY item.
+export function stripStamp(it, now){
+  if(!it || it.value == null) return "";
+  if(it.state == "live") return "Live \u2022 " + (it.asOf || "");
+  if(it.state == "closed") return "Close \u2022 " + dayLabel(closeSessionDay(now));
+  if(it.state == "delayed" || it.state == "lastconfirmed") return "Delayed \u2022 " + (it.asOf || "");
+  return "";
+}
 
 // BreakoutPro - components/TopSecurities.jsx
 // Dec 24 (his ask, Bloomberg India look): the "Top Securities" strip under the tab bar on Home
@@ -37,12 +47,16 @@ export default function TopSecurities(props){
   var failed = mm && (mm.status == "error" || mm.status == "offline") && !mm.data;
   var items = topSecurityItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed, gift:gift });
   var go = props.setTab || function(){};
+  var stamp = stripStamp(items.filter(function(x){ return x.key == "NIFTY"; })[0], now);
   var cardBg = dark ? "#232B3B" : "#14181F";
   var cardBd = dark ? "1px solid #33405A" : "1px solid #14181F";
 
   return (
     <section data-testid="top-securities" aria-label="Top Securities" style={{background:c.bg,padding:props.flat ? "10px 0 12px" : "12px 0 14px",borderBottom:props.flat ? "1px solid " + c.border : "6px solid " + (dark ? "#0D1118" : "#EEF1F5")}}>
-      <div style={{fontSize:15,fontWeight:900,color:c.text1,padding:"0 14px 10px",letterSpacing:-0.1}}>Top Securities</div>
+      <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10,padding:"0 14px 10px"}}>
+        <span style={{fontSize:15,fontWeight:900,color:c.text1,letterSpacing:-0.1}}>Top Securities</span>
+        {stamp ? <span data-testid="top-sec-stamp" style={{fontSize:11.5,fontWeight:700,color:stamp.charAt(0) == "L" ? c.up : c.text3,whiteSpace:"nowrap"}}>{stamp}</span> : null}
+      </div>
       <div style={{display:"flex",gap:10,overflowX:"auto",padding:"0 14px",scrollbarWidth:"none",WebkitOverflowScrolling:"touch"}}>
         {items.map(function(it){
           var has = it.value != null && it.state != "unavailable" && it.state != "loading";

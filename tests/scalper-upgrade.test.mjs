@@ -88,8 +88,8 @@ test("phone Scalper Mode: app chrome hidden, 44px bar, one 38px chart row, indic
   var app = read("src/App.jsx");
   // Dec 23: Scalper is one of the full-screen views (FULL_SCREEN in App.jsx).
   assert.match(app, /scalper:\{ own:true \}/, "Scalper is a full-screen view");
-  assert.match(app, /!isDesktop && !full && tab!="home"/, "TopBar (logo + ticker) hidden in full-screen views on phone");
-  assert.match(app, /tab!="home" && !full \? <MainNav/, "Home / Markets tabs hidden in full-screen views on phone");
+  assert.match(app, /\{!isDesktop && !full \? \(/, "header and tab row hidden in full-screen views on phone");
+  assert.match(app, /isMobile && showMainNav\(user\) && !full \? <BottomNav/, "bottom bar hidden in full-screen views on phone");
   var s = read("src/screens/ScalperMode.jsx");
   assert.match(s, /data-testid="scalper-topbar" style=\{\{ height:44,/);
   assert.match(s, /aria-label="Back"/); assert.match(s, />\+ Add<\/button>/);

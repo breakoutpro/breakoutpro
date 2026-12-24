@@ -7,6 +7,8 @@ import { useCustomScan } from "../state/customScan";
 import { MATRIX_CHIPS, matrixRows, filterMatrix, chipCounts, topGainers, byGain, TOP_N } from "./scannerModel";
 import MiniCandles from "../components/MiniCandles";
 import { ScannerProLock, AddStockBox } from "./scanner/ScannerParts";
+import QuoteRow from "../components/flat/QuoteRow";
+import { quoteSubtitle } from "../market/sectorOf";
 
 // BreakoutPro - Scanner.jsx
 // "Live Scanner Results" (Dec 23, his ask):
@@ -127,15 +129,15 @@ function LiveScanner(props){
         </div> : null}
 
         {rows.length && !mobile ? (
-          <div style={{ background:c.card, border:"1px solid " + c.border, borderRadius:8, overflow:"hidden" }}>
-            <div style={{ display:"grid", gridTemplateColumns:cols, gap:10, padding:"7px 12px", fontSize:10, fontWeight:800, color:c.text3, borderBottom:"1px solid " + c.border, position:"sticky", top:0, background:c.card }}>
+          <div data-testid="scanner-flat-table" style={{ borderTop:"1px solid " + c.border }}>
+            <div style={{ display:"grid", gridTemplateColumns:cols, gap:10, padding:"8px 12px", fontSize:10.5, fontWeight:800, color:c.text3, borderBottom:"1px solid " + c.border, position:"sticky", top:0, background:c.bg, letterSpacing:0.4 }}>
               <span>#</span><span>SYMBOL</span><span style={{ textAlign:"right" }}>LTP</span><span style={{ textAlign:"right" }}>% CHG</span><span style={{ textAlign:"right" }}>VOL x</span><span style={{ textAlign:"right" }}>RSI</span><span>CANDLE</span><span>FILTERS</span>
             </div>
             {rows.map(function(r, i){
               var g = chg(r);
               return (
                 <div key={r.sym} role="button" tabIndex={0} onClick={function(){ open(r.sym); }} onKeyDown={function(e){ if(e.key == "Enter") open(r.sym); }}
-                  style={{ display:"grid", gridTemplateColumns:cols, gap:10, alignItems:"center", padding:"6px 12px", borderBottom:"1px solid " + c.border, cursor:"pointer", fontSize:12, fontVariantNumeric:"tabular-nums" }}>
+                  style={{ display:"grid", gridTemplateColumns:cols, gap:10, alignItems:"center", padding:"9px 12px", borderBottom:"1px solid " + (c.border2 || c.border), cursor:"pointer", fontSize:13, fontVariantNumeric:"tabular-nums" }}>
                   <span style={{ color:c.text3, fontWeight:800 }}>{i + 1}</span>
                   <span style={{ fontWeight:800, display:"flex", alignItems:"center" }}>{r.sym}{x(r.sym)}</span>
                   <span style={{ textAlign:"right" }}>{fmt(r.ltp, 2)}</span>
@@ -150,24 +152,23 @@ function LiveScanner(props){
           </div>
         ) : null}
 
+        {/* Dec 24 (his ask, Investing.com look): flat divider-line rows on phones, no card boxes.
+            Left: bold symbol, scan time | NSE &bull; sector, then candle + filter words. Right: price and % change. */}
         {rows.length && mobile ? (
-          <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-            {rows.map(function(r, i){
-              var g = chg(r);
+          <div data-testid="scanner-flat-list" style={{ borderTop:"1px solid " + c.border, margin:"0 -12px" }}>
+            {rows.map(function(r){
+              var sub = quoteSubtitle(scan.fetchedAt || null, r.sym);
+              var words = r.signals.slice(0, MAX_TAGS);
               return (
-                <div key={r.sym} onClick={function(){ open(r.sym); }} style={{ background:c.card, border:"1px solid " + c.border, borderRadius:8, padding:"8px 10px", cursor:"pointer" }}>
-                  <div style={{ display:"flex", alignItems:"baseline", gap:8, fontVariantNumeric:"tabular-nums" }}>
-                    <span style={{ fontSize:11, fontWeight:800, color:c.text3, minWidth:16 }}>{i + 1}</span>
-                    <span style={{ fontSize:13, fontWeight:800, flex:1, minWidth:0, overflowWrap:"anywhere" }}>{r.sym}{x(r.sym)}</span>
-                    <span style={{ fontSize:12, fontWeight:700 }}>{fmt(r.ltp, 2)}</span>
-                    <span style={{ fontSize:12, fontWeight:800, color:g.color, minWidth:58, textAlign:"right" }}>{g.text}</span>
-                  </div>
-                  <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:4, flexWrap:"wrap" }}>
-                    <MiniCandles mini={r.mini} tag={r.candleTag}/>
-                    <span style={{ fontSize:10, color:c.text3 }}>Vol {fmt(r.volRatio, 1)}x &bull; RSI {fmt(r.rsi14, 0)}</span>
-                    {r.signals.length ? <span style={{ display:"flex", gap:4, flexWrap:"wrap", marginLeft:"auto" }}>{tags(r)}</span> : null}
-                  </div>
-                </div>
+                <QuoteRow key={r.sym} name={r.sym} time={sub.time} venue={sub.venue} live={!!scan.fetchedAt && Date.now() - scan.fetchedAt < 15 * 60000}
+                  price={r.ltp} pct={r.chgPct} onClick={function(){ open(r.sym); }}
+                  extra={
+                    <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                      <MiniCandles mini={r.mini} tag={r.candleTag}/>
+                      {words.map(function(w, i){ return <span key={i} style={{ fontSize:11.5, fontWeight:700, color:w.tone == "up" ? c.up : (w.tone == "down" ? c.down : c.warn), whiteSpace:"nowrap" }}>{w.label}</span>; })}
+                      {isMine ? x(r.sym) : null}
+                    </div>
+                  }/>
               );
             })}
           </div>

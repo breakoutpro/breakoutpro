@@ -65,43 +65,32 @@ test("one Scalper entry: navigation only, none on Home or the mobile top bar", f
     var s = read(f);
     assert.ok(!/Launch Scalper|Scalper &#9889;|HomeModePills|onScalp\(/.test(s), f);
   });
-  // Dec 18: ONE top nav row (no bottom bar): Home / Markets / Scanner /
-  // Options / FII/DII / News / Portfolio / More.
+  // Dec 24 (his ask): the tab row is Home / Markets / Scanner / Options / FII/DII / News (+ More);
+  // Portfolio sits in More.
   var bar = read("src/components/MainNav.jsx");
-  ["\"Home\"", "\"Markets\"", "\"Scanner\"", "\"Options\"", "\"FII/DII\"", "\"News\"", "\"Portfolio\"", "More &#9662;"].forEach(function(l){ assert.ok(bar.indexOf(l) >= 0, "main nav " + l); });
+  ["\"Home\"", "\"Markets\"", "\"Scanner\"", "\"Options\"", "\"FII/DII\"", "\"News\"", "\"Portfolio\"", "More \\u25BE"].forEach(function(l){ assert.ok(bar.indexOf(l) >= 0, "main nav " + l); });
   assert.ok(bar.indexOf("Scalper &#9889;") < 0);
   var app = read("src/App.jsx");
   assert.ok(app.indexOf("Scalper Mode") >= 0, "Scalper Mode is still one tap away in the menus");
   assert.ok(app.indexOf("background:BLUE,border:\"1px solid \"+BLUE,boxShadow") < 0, "no oversized Scalper pill");
 });
 
-test("Home: strip + news after login, a feature grid, no price tables (Dec 18)", function(){
+test("Home: Top Securities + editorial feed after login, no price tables (Dec 24)", function(){
   ["src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx"].forEach(function(f){
     var s = read(f);
-    ["MarketNewsTicker", "HomeHub"].forEach(function(n){
+    ["TopSecurities", "HomeHub"].forEach(function(n){
       assert.ok(s.indexOf("<" + n) >= 0, f + " needs " + n);
     });
-    assert.ok(s.indexOf("<IndexStrip mm={mm} slim={true}") >= 0 || s.indexOf("<TickerBar mm={mm}") >= 0, f + " uses the slim strip (directly or inside TickerBar)");
-    assert.ok(!/<HomeSetupsTable|<HomeGainLose|<HomeCprCard|<HomeOptionsMini|<HomeSectorStrip|<HomeNiftyHeatmap|QUICK_CHIPS/.test(s), f + " still has the old price tables or heatmaps");
+    assert.ok(!/<HomeSetupsTable|<HomeGainLose|<HomeCprCard|<HomeOptionsMini|<HomeSectorStrip|<HomeNiftyHeatmap|QUICK_CHIPS|<MarketNewsTicker|<HomeFeatureGrid/.test(s), f + " still has old Home blocks");
     assert.ok(s.indexOf("SEBI-registered") < 0, f + " repeats the disclaimer");
   });
   var hub = read("src/screens/home/HomeHub.jsx");
-  // Dec 18 (his ask): 4 core tools, then live movers | AI Market Pulse. The
-  // Daily Market Banner has its own admin-only screen, not on Home.
-  ["<HomeFeatureGrid", "<HomeBreakoutRadar", "<HomeMarketPulse"].forEach(function(n){
-    assert.ok(hub.indexOf(n) >= 0, "HomeHub needs " + n);
-  });
-  assert.ok(hub.indexOf("<HomeFeatureGrid") < hub.indexOf("<HomeBreakoutRadar"), "tools, then live view");
+  // Dec 24 (his ask): featured story + news rows, then the borderless signal / swing rows.
+  ["<HomeEditorial", "<HomeSignalRows"].forEach(function(n){ assert.ok(hub.indexOf(n) >= 0, "HomeHub needs " + n); });
   assert.ok(hub.indexOf("HomeDailyBanner") < 0, "no banner on Home");
-  ["<HomeIntelHeader", "<HomeOptionsPulse", "<HomeVoiceCopilot", "<HomeQuickTiles", "<HomeTraderDesk"].forEach(function(n){
+  ["<HomeIntelHeader", "<HomeOptionsPulse", "<HomeVoiceCopilot", "<HomeQuickTiles", "<HomeTraderDesk", "<HomeFeatureGrid", "<HomeMarketPulse"].forEach(function(n){
     assert.ok(hub.indexOf(n) < 0, "Home stays clean, no " + n);
   });
-  var grid = read("src/screens/home/HomeFeatureGrid.jsx");
-  assert.equal((grid.match(/\{ id:"/g) || []).length, 3, "exactly 3 core tools (Live Scanner card removed, Dec 18 round 5)");
-  assert.ok(grid.indexOf("repeat(\" + HOME_FEATURES.length + \", minmax(0, 1fr))") >= 0, "one row of tools");
-  assert.ok(!/Chartink|Sensibull|Opstra|StockEdge|Moneycontrol|TradingView|Varsity|Zerodha/.test(grid), "tiles show Breakout Pro's own names only");
-  ["\"scalper\"", "\"smartwatch\"", "\"optionsintelpro\"", "onOptions"].forEach(function(r){ assert.ok(grid.indexOf(r) >= 0, "tile route " + r); });
-  assert.ok(grid.indexOf("\"chart\"") < 0, "no separate Charts card: charts are inside Scalper Mode");
   // Dec 23 audit: More (laptop dropdown and phone side menu) = the same 5 workspaces.
   var more = read("src/components/MainNav.jsx");
   ["id:\"practice\"", "id:\"heatrotation\"", "id:\"calendar\"", "id:\"calculators\"", "id:\"account\""].forEach(function(m){
@@ -112,7 +101,7 @@ test("Home: strip + news after login, a feature grid, no price tables (Dec 18)",
   assert.ok(!/Bullish|Bearish|\bbuy\b|\bsell\b|signal|prediction/i.test(pulse.replace(/no Bullish \/ Bearish|no buy \/ sell|Bullish \/ Bearish/g, "")), "AI Market Pulse keeps data-only wording");
   var app0 = read("src/App.jsx");
   var ws0 = read("src/screens/Workspaces.jsx");
-  (grid.match(/tab:"([a-z]+)"/g) || []).forEach(function(m){ var id = m.slice(5, -1); if(id != "options") assert.ok(app0.indexOf("tab==\"" + id + "\"") >= 0 || ws0.indexOf(id + ":[") >= 0, id + " renders a screen"); });
+  ["scalper", "voice", "portfolio"].forEach(function(id){ assert.ok(app0.indexOf("tab==\"" + id + "\"") >= 0 || ws0.indexOf(id + ":[") >= 0, id + " renders a screen"); });
   assert.ok(read("src/App.jsx").indexOf("smartwatch:\"Login to use the Smart Watchlist Bot\"") >= 0);
   assert.ok(read("src/screens/MarketHeatmapLive.jsx").indexOf("<HomeNiftyHeatmap") >= 0, "heatmap lives in More");
   assert.ok(read("src/App.jsx").indexOf("<MarketHeatmapLive onStock={openRange}/>") >= 0);
@@ -157,7 +146,7 @@ test("Dec 18: ONE top nav row on laptop and phone, no duplicate bars", function(
     var s = read(f);
     assert.ok(s.indexOf("<SectionTabs") < 0, f + " has no second tab row");
   });
-  assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("props.user && tablet ? <div style={{marginBottom:8}}><MainNav") > 0, "laptop Home draws no extra row");
+  assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("<MainNav") < 0, "Home draws no extra row (the app shell draws the one tab row)");
 });
 
 test("Dec 18: breaking news shows one headline at a time, every 10 seconds", function(){
@@ -199,16 +188,13 @@ test("Dec 18 round 5 + Dec 22: breaking news shows the full headline with a 10s 
   assert.ok(s.indexOf("height:32,") < 0, "bar is no longer fixed to one line");
 });
 
-test("Dec 18 round 5: Home = 3 tools, pulse strip, movers | swing with top 2 each", function(){
+test("Dec 24: Home = editorial news, then Live Breakout Signals and Bullish Swing Picks rows", function(){
   var hub = read("src/screens/home/HomeHub.jsx");
-  var a = hub.indexOf("<HomeFeatureGrid"), b = hub.indexOf("<HomeMarketPulse"), c1 = hub.indexOf("<HomeBreakoutRadar"), d = hub.indexOf("<HomeSwingCard");
-  assert.ok(a > 0 && a < b && b < c1 && c1 < d, "tools, pulse strip, then the two cards");
-  assert.ok(hub.indexOf("max={2}") > 0 && (hub.match(/max=\{2\}/g) || []).length == 2, "top 2 stocks in each card");
-  assert.ok(hub.indexOf('"repeat(2, minmax(0, 1fr))"') > 0, "two equal columns");
-  var radar = read("src/screens/home/HomeBreakoutRadar.jsx");
-  assert.ok(radar.indexOf("onClick={props.fill ? function(){ go(\"scan\"); } : undefined}") > 0, "card opens the full scanner");
-  var swing = read("src/screens/home/HomeSwingCard.jsx");
-  assert.ok(swing.indexOf("go(\"swing\")") > 0 && swing.indexOf("View All") > 0, "View All opens the swing table");
+  assert.ok(hub.indexOf("minmax(0, 65fr) minmax(320px, 35fr)") > 0, "laptop: news 65% | rows 35%");
+  var rows = read("src/screens/home/HomeSignalRows.jsx");
+  assert.ok(rows.indexOf("Live Breakout Signals") > 0 && rows.indexOf("Bullish Swing Picks") > 0);
+  assert.ok(rows.indexOf('go("scan")') > 0 && rows.indexOf('go("swing")') > 0 && rows.indexOf('go("sub")') > 0, "heads open Scanner / Swing, lock line opens plans");
+  assert.ok(rows.indexOf("borderRadius") < 0, "borderless rows, no card box");
   assert.ok(read("src/App.jsx").indexOf("tab==\"swing\"") > 0, "swing screen is routed");
 });
 

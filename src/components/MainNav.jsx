@@ -6,7 +6,11 @@ import { useTheme } from "../theme/ThemeProvider";
 // the two bars that showed the same places twice ("Home, Markets, Scanner,
 // Options, Portfolio, More" in the header and "Overview, Indices, FII/DII,
 // Options, News" under it) and the phone's bottom bar.
-// Order: Home | Markets | Scanner | Options | FII/DII | News | Portfolio | More
+// Order: Home | Markets | Scanner | Options | FII/DII | News | More
+// Dec 24 (his ask, Bloomberg India look): exactly Home | Markets | Scanner | Options | FII/DII |
+// News in a clean white (Light) / charcoal (Dark) tab row: bold dark active label with an underline,
+// grey inactive labels, no pill boxes. Portfolio moved into More (laptop dropdown, phone menu);
+// the phone's 5-icon bottom bar (BottomNav.jsx) carries Watchlist and More.
 //  - variant "header": laptop / desktop, inside the top header; More opens a
 //    dropdown with the secondary tools.
 //  - variant "row": phone / tablet, a slim row under the header that scrolls
@@ -20,8 +24,12 @@ export var MAIN_NAV = [
   { id:"scan", label:"Scanner", match:["scan", "scanner", "breakoutscan", "signals"] },
   { id:"optionsintelpro", label:"Options", match:["optionsintelpro", "oi", "optsellhub"] },
   { id:"fiidii", label:"FII/DII", match:["fiidii", "fiidiipro"] },
-  { id:"news", label:"News", match:["news"] },
-  { id:"portfolio", label:"Portfolio", match:["portfolio"] }
+  { id:"news", label:"News", match:["news"] }
+];
+
+// Extra places in the More menu next to the 5 tools (Portfolio left the top row on Dec 24).
+export var MORE_EXTRA = [
+  { label:"Portfolio", id:"portfolio", sub:"Your holdings with live prices" }
 ];
 
 // Secondary tools behind "More" (laptop dropdown; the phone side menu lists the same five).
@@ -38,7 +46,7 @@ export var MORE_ITEMS = [
 ];
 
 export function moreItemsFor(){
-  return MORE_ITEMS.slice();
+  return MORE_EXTRA.concat(MORE_ITEMS);
 }
 
 export function navActive(item, tab){ return item.match.indexOf(tab || "home") >= 0; }
@@ -49,25 +57,32 @@ export default function MainNav(props){
   var setTab = props.setTab || function(){};
   var header = props.variant == "header";
   var [moreOpen, setMoreOpen] = useState(false);
-  var pad = props.pad || "7px 10px";
-  var font = props.font || 13;
-  var moreAct = MORE_ITEMS.some(function(m){ return m.id == tab; });
-
-  if(header){
+  var font = props.font || (header ? 14 : 14.5);
+  var all = moreItemsFor();
+  var moreAct = all.some(function(m){ return m.id == tab; });
+  // header = laptop / desktop tab row (More opens a dropdown); row = phone / tablet (More opens
+  // the side menu through props.onMore, or is left out when the bottom bar carries More).
+  function tabBtn(id, label, act, onClick, extra){
     return (
-      <nav data-testid="main-nav" aria-label="Main" style={{display:"flex",alignItems:"center",gap:2,flexShrink:0}}>
-        {MAIN_NAV.map(function(n){
-          var act = navActive(n, tab);
-          return <button key={n.id} type="button" aria-current={act ? "page" : undefined} onClick={function(){ setTab(n.id); }}
-            style={{background:act ? c.blueSoft : "none",border:"none",borderRadius:8,padding:pad,cursor:"pointer",color:act ? c.blue : c.text2,fontSize:font,fontWeight:act ? 800 : 600,fontFamily:"inherit",whiteSpace:"nowrap"}}>{n.label}</button>;
-        })}
-        <div style={{position:"relative"}}>
-          <button type="button" onClick={function(){ setMoreOpen(function(p){ return !p; }); }} onBlur={function(){ setTimeout(function(){ setMoreOpen(false); }, 150); }}
-            aria-haspopup="menu" aria-expanded={moreOpen}
-            style={{background:moreAct ? c.blueSoft : "none",border:"none",borderRadius:8,padding:pad,cursor:"pointer",color:moreAct ? c.blue : c.text2,fontSize:font,fontWeight:moreAct ? 800 : 600,fontFamily:"inherit",whiteSpace:"nowrap"}}>More &#9662;</button>
+      <button key={id} type="button" aria-current={act ? "page" : undefined} onClick={onClick} {...(extra || {})}
+        style={{flex:"0 0 auto",background:"none",border:"none",borderBottom:"2.5px solid " + (act ? c.text1 : "transparent"),marginBottom:-1,padding:header ? "11px 14px 10px" : "12px 11px 10px",
+          cursor:"pointer",fontFamily:"inherit",fontSize:font,fontWeight:act ? 800 : 600,color:act ? c.text1 : c.text3,whiteSpace:"nowrap",letterSpacing:-0.1}}>{label}</button>
+    );
+  }
+  return (
+    <nav data-testid="main-nav" aria-label="Main" style={{display:"flex",alignItems:"stretch",gap:header ? 4 : 0,overflowX:header ? "visible" : "auto",scrollbarWidth:"none",WebkitOverflowScrolling:"touch",
+      borderBottom:"1px solid " + c.border,background:c.bg,padding:header ? "0 " + (props.padX || 16) + "px" : "0 4px",boxSizing:"border-box",flexShrink:0,position:"relative"}}>
+      {MAIN_NAV.map(function(n){
+        var act = navActive(n, tab);
+        return tabBtn(n.id, n.label, act, function(){ if(!act || header) setTab(n.id); });
+      })}
+      {header ? (
+        <div style={{position:"relative",display:"flex"}}>
+          {tabBtn("more", "More \u25BE", moreAct, function(){ setMoreOpen(function(p){ return !p; }); },
+            { onBlur:function(){ setTimeout(function(){ setMoreOpen(false); }, 150); }, "aria-haspopup":"menu", "aria-expanded":moreOpen })}
           {moreOpen ? (
-            <div role="menu" style={{position:"absolute",top:"130%",right:0,width:300,background:c.card,border:"1px solid " + c.border,borderRadius:10,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.25)",padding:"4px 0"}}>
-              {moreItemsFor().map(function(n){
+            <div role="menu" style={{position:"absolute",top:"100%",left:0,width:300,background:c.card,border:"1px solid " + c.border,borderRadius:8,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.25)",padding:"4px 0"}}>
+              {all.map(function(n){
                 var on = tab == n.id;
                 return <button key={n.id} type="button" role="menuitem" onMouseDown={function(){ setTab(n.id); }}
                   style={{width:"100%",boxSizing:"border-box",background:on ? c.blueSoft : "none",border:"none",textAlign:"left",padding:"9px 14px",cursor:"pointer",fontFamily:"inherit",display:"block"}}>
@@ -78,25 +93,8 @@ export default function MainNav(props){
             </div>
           ) : null}
         </div>
-      </nav>
-    );
-  }
-
-  return (
-    <nav data-testid="main-nav" aria-label="Main" style={{display:"flex",alignItems:"stretch",gap:2,overflowX:"auto",scrollbarWidth:"none",WebkitOverflowScrolling:"touch",borderBottom:"1px solid " + c.border,background:c.bg,padding:"0 6px",boxSizing:"border-box",flexShrink:0}}>
-      {MAIN_NAV.map(function(n){
-        var act = navActive(n, tab);
-        return (
-          <button key={n.id} type="button" aria-current={act ? "page" : undefined} onClick={function(){ if(!act) setTab(n.id); }}
-            style={{flex:"0 0 auto",background:"none",border:"none",borderBottom:"2px solid " + (act ? c.blue : "transparent"),marginBottom:-1,padding:"10px 9px 9px",cursor:act ? "default" : "pointer",fontFamily:"inherit",fontSize:13.5,fontWeight:act ? 800 : 600,color:act ? c.blue : c.text2,whiteSpace:"nowrap"}}>
-            {n.label}
-          </button>
-        );
-      })}
-      {props.onMore ? (
-        <button type="button" onClick={props.onMore}
-          style={{flex:"0 0 auto",background:"none",border:"none",borderBottom:"2px solid transparent",marginBottom:-1,padding:"10px 9px 9px",cursor:"pointer",fontFamily:"inherit",fontSize:13.5,fontWeight:600,color:c.text2,whiteSpace:"nowrap"}}>More &#9662;</button>
       ) : null}
+      {!header && props.onMore ? tabBtn("more", "More \u25BE", moreAct, props.onMore) : null}
     </nav>
   );
 }

@@ -30,6 +30,7 @@ export function pctText(q){
 }
 
 var CLAMP2 = { display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden" };
+var CLAMP3 = { display:"-webkit-box", WebkitLineClamp:3, WebkitBoxOrient:"vertical", overflow:"hidden" };
 
 export function StockLogo(props){
   var c = useTheme().c;
@@ -58,8 +59,8 @@ export function StockBadge(props){
   return (
     <button type="button" data-testid="news-stock-badge" title={"Open " + props.sym + " in Range Intelligence"}
       onClick={function(e){ e.stopPropagation(); if(props.onOpen) props.onOpen(); openStock(props.sym, props.onStock); }}
-      style={{ display:"inline-flex", alignItems:"center", gap:6, maxWidth:"100%", background:c.card2 || "rgba(255,255,255,0.05)", border:"1px solid " + c.border,
-        borderRadius:999, padding:"3px 9px 3px 4px", cursor:"pointer", fontFamily:"inherit", minHeight:26 }}>
+      style={{ display:"inline-flex", alignItems:"center", gap:6, maxWidth:"100%", background:c.card2 || "rgba(255,255,255,0.05)", border:"none",
+        borderRadius:999, padding:"3px 10px 3px 4px", cursor:"pointer", fontFamily:"inherit", minHeight:26 }}>
       <StockLogo sym={props.sym} size={18}/>
       <span style={{ fontSize:11, fontWeight:900, color:c.text1, whiteSpace:"nowrap" }}>{props.sym}</span>
       {pct ? <span style={{ fontSize:11, fontWeight:800, color:up ? c.up : c.down, whiteSpace:"nowrap", fontVariantNumeric:"tabular-nums" }}>{pct}</span> : null}
@@ -96,10 +97,10 @@ function Meta(props){
   var bits = [props.source, props.time].filter(function(x){ return x; });
   if(!bits.length && !props.extra) return null;
   return (
-    <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:6, minWidth:0 }}>
-      <span style={{ flex:1, minWidth:0, fontSize:11, color:c.text3, fontWeight:600, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
-        {props.source ? <span style={{ color:c.blue, fontWeight:800 }}>{props.source}</span> : null}
-        {props.source && props.time ? " \u00b7 " : ""}{props.time || ""}
+    <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:props.top || 6, minWidth:0 }}>
+      <span style={{ flex:1, minWidth:0, fontSize:12.5, color:c.text3, fontWeight:500, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
+        {props.time || ""}{props.source && props.time ? " \u00b7 " : ""}
+        {props.source ? <span style={{ color:c.text2, fontWeight:700 }}>{props.source}</span> : null}
       </span>
       {props.extra || null}
     </div>
@@ -111,39 +112,42 @@ function tapProps(onTap){
   return { role:"button", tabIndex:0, onClick:onTap, onKeyDown:function(e){ if(e.key == "Enter") onTap(); } };
 }
 
+// Dec 24 (his ask, Bloomberg India look): no card boxes. A story is photo + time + bold headline +
+// stock pill on the page itself, with one thin divider line under it.
 // props: n {title, image, sym, source}, time, quote, onStock, onTap, onOpen, extra, children, wide
 export function TopStoryCard(props){
   var c = useTheme().c;
   var n = props.n || {};
   return (
-    <div data-testid="news-top-story" style={{ background:c.card, border:"1px solid " + c.border, borderRadius:12, overflow:"hidden", marginBottom:12 }}>
+    <div data-testid="news-top-story" style={{ borderBottom:"1px solid " + c.border, paddingBottom:14, marginBottom:4 }}>
       <div {...tapProps(props.onTap)} style={{ cursor:props.onTap ? "pointer" : "default" }}>
-        <NewsPhoto src={n.image} sym={n.sym} source={props.source || n.source} big={true} eager={true} ratio="16 / 9" h={props.wide ? 280 : undefined}/>
-        <div style={{ padding:"12px 14px 4px" }}>
-          {n.sym ? <div style={{ marginBottom:8 }}><StockBadge sym={n.sym} quote={props.quote} onStock={props.onStock} onOpen={props.onOpen}/></div> : null}
-          <div style={Object.assign({ fontSize:props.wide ? 19 : 17, fontWeight:900, color:c.text1, lineHeight:1.35 }, CLAMP2)}>{n.title}</div>
-        </div>
+        <NewsPhoto src={n.image} sym={n.sym} source={props.source || n.source} big={true} eager={true} ratio="16 / 9" h={props.wide ? 300 : undefined} radius={2}/>
+        <Meta source={props.source || n.source} time={props.time} extra={props.extra} top={10}/>
+        <div style={Object.assign({ fontSize:props.wide ? 27 : 23, fontWeight:900, color:c.text1, lineHeight:1.18, letterSpacing:-0.5, marginTop:6 }, CLAMP3)}>{n.title}</div>
       </div>
-      <div style={{ padding:"0 14px 12px" }}>
-        <Meta source={props.source || n.source} time={props.time} extra={props.extra}/>
-        {props.children || null}
-      </div>
+      {n.sym ? <div style={{ marginTop:10 }}><StockBadge sym={n.sym} quote={props.quote} onStock={props.onStock} onOpen={props.onOpen}/></div> : null}
+      {props.children || null}
     </div>
   );
 }
 
+// Flat news row: headline, time and stock pill on the left, a square photo on the right.
 export function NewsListCard(props){
   var c = useTheme().c;
   var n = props.n || {};
-  var tw = props.wide ? 132 : 104, th = props.wide ? 92 : 78;
+  var sq = props.wide ? 96 : 80;
   return (
-    <div data-testid="news-list-card" style={{ background:c.card, border:"1px solid " + c.border, borderRadius:12, overflow:"hidden", marginBottom:10 }}>
-      <div {...tapProps(props.onTap)} style={{ display:"flex", gap:12, padding:10, alignItems:"flex-start", cursor:props.onTap ? "pointer" : "default" }}>
-        <NewsPhoto src={n.image} sym={n.sym} source={props.source || n.source} w={tw} h={th} radius={8}/>
+    <div data-testid="news-list-card" style={{ borderBottom:"1px solid " + c.border2 }}>
+      <div style={{ display:"flex", gap:14, padding:"14px 0", alignItems:"flex-start" }}>
         <div style={{ flex:1, minWidth:0 }}>
-          {n.sym ? <div style={{ marginBottom:6 }}><StockBadge sym={n.sym} quote={props.quote} onStock={props.onStock} onOpen={props.onOpen}/></div> : null}
-          <div style={Object.assign({ fontSize:14, fontWeight:800, color:c.text1, lineHeight:1.35 }, CLAMP2)}>{n.title}</div>
-          <Meta source={props.source || n.source} time={props.time} extra={props.extra}/>
+          <div {...tapProps(props.onTap)} style={{ cursor:props.onTap ? "pointer" : "default" }}>
+            <div style={Object.assign({ fontSize:props.wide ? 16.5 : 15.5, fontWeight:800, color:c.text1, lineHeight:1.3, letterSpacing:-0.2 }, CLAMP3)}>{n.title}</div>
+            <Meta source={props.source || n.source} time={props.time} extra={props.extra}/>
+          </div>
+          {n.sym ? <div style={{ marginTop:8 }}><StockBadge sym={n.sym} quote={props.quote} onStock={props.onStock} onOpen={props.onOpen}/></div> : null}
+        </div>
+        <div {...tapProps(props.onTap)} style={{ cursor:props.onTap ? "pointer" : "default", flexShrink:0 }}>
+          <NewsPhoto src={n.image} sym={n.sym} source={props.source || n.source} w={sq} h={sq} radius={4}/>
         </div>
       </div>
       {props.children || null}

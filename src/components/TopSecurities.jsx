@@ -1,0 +1,73 @@
+import { useState, useEffect } from "react";
+import { useTheme } from "../theme/ThemeProvider";
+import { useMarketData } from "../state/MarketDataContext.jsx";
+import { useGiftNifty } from "../hooks/useGiftNifty";
+import { useIndexSparks, sparkPoints } from "../hooks/useIndexSparks";
+import { orderedIndexItems } from "./IndexStrip";
+import { formatTickerValue } from "../state/marketTickerModel";
+
+// BreakoutPro - components/TopSecurities.jsx
+// Dec 24 (his ask, Bloomberg India look): the "Top Securities" strip under the tab bar on Home
+// and Markets. Four sleek dark mini cards: NIFTY 50, SENSEX, BANK NIFTY, GIFT NIFTY, each with
+// price, a triangle and the % change, and a mini sparkline of the latest session (15-min closes).
+// Values: the ONE app-wide market store (MarketDataContext) through the same ticker model as the
+// rest of the app, so the price matches every other screen. GIFT NIFTY: its own NSE IX feed;
+// "No feed" when no live source answers. An index with no value yet shows "--", never a number
+// that is not real. The cards stay dark in Light and Dark mode, like the Bloomberg app.
+// props: setTab, onIndex(key) (optional; default opens the item's route), flat (desktop: no band)
+// Rules: no backtick, no triple-equals, ASCII only.
+
+var KEYS = ["NIFTY", "SENSEX", "BANKNIFTY", "GIFT"];
+var SPARK_KEYS = ["NIFTY", "SENSEX", "BANKNIFTY"];
+var UP = "#2BD06B", DOWN = "#FF5A5A";
+
+export function topSecurityItems(data, opts){
+  var all = orderedIndexItems(data, opts);
+  return KEYS.map(function(k){ return all.filter(function(it){ return it.key == k; })[0]; }).filter(function(x){ return x; });
+}
+
+export default function TopSecurities(props){
+  var c = useTheme().c;
+  var dark = c.scheme == "dark";
+  var mm = useMarketData();
+  var gift = useGiftNifty();
+  var sparks = useIndexSparks(SPARK_KEYS);
+  var [now, setNow] = useState(Date.now());
+  useEffect(function(){ var id = setInterval(function(){ setNow(Date.now()); }, 15000); return function(){ clearInterval(id); }; }, []);
+  var failed = mm && (mm.status == "error" || mm.status == "offline") && !mm.data;
+  var items = topSecurityItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed, gift:gift });
+  var go = props.setTab || function(){};
+  var cardBg = dark ? "#232B3B" : "#14181F";
+  var cardBd = dark ? "1px solid #33405A" : "1px solid #14181F";
+
+  return (
+    <section data-testid="top-securities" aria-label="Top Securities" style={{background:c.bg,padding:props.flat ? "10px 0 12px" : "12px 0 14px",borderBottom:props.flat ? "1px solid " + c.border : "6px solid " + (dark ? "#0D1118" : "#EEF1F5")}}>
+      <div style={{fontSize:15,fontWeight:900,color:c.text1,padding:"0 14px 10px",letterSpacing:-0.1}}>Top Securities</div>
+      <div style={{display:"flex",gap:10,overflowX:"auto",padding:"0 14px",scrollbarWidth:"none",WebkitOverflowScrolling:"touch"}}>
+        {items.map(function(it){
+          var has = it.value != null && it.state != "unavailable" && it.state != "loading";
+          var pct = has && typeof it.chgPct == "number" && isFinite(it.chgPct) ? it.chgPct : null;
+          var up = pct != null && pct > 0, down = pct != null && pct < 0;
+          var col = up ? UP : (down ? DOWN : "#AEB7C6");
+          var val = has ? formatTickerValue(it.value) : (it.key == "GIFT" ? "No feed" : "--");
+          var pts = sparkPoints(sparks[it.key], 132, 26);
+          var tap = props.onIndex ? function(){ props.onIndex(it.key); } : (it.route ? function(){ go(it.route); } : null);
+          return (
+            <button key={it.key} type="button" data-testid={"top-sec-" + it.key} onClick={tap || undefined} title={it.label}
+              style={{flex:"0 0 auto",width:props.flat ? 188 : 164,textAlign:"left",background:cardBg,border:cardBd,borderRadius:10,padding:"9px 12px 8px",cursor:tap ? "pointer" : "default",fontFamily:"inherit",color:"#FFFFFF",boxSizing:"border-box"}}>
+              <div style={{fontSize:13,fontWeight:800,color:"#FFFFFF",whiteSpace:"nowrap"}}>{it.label}</div>
+              <div style={{display:"flex",alignItems:"baseline",gap:6,marginTop:3,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>
+                <span style={{fontSize:14.5,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6"}}>{val}</span>
+                {pct != null ? <span style={{fontSize:12.5,fontWeight:800,color:col}}>{up ? "\u25B2" : (down ? "\u25BC" : "")}{Math.abs(pct).toFixed(2)}%</span> : null}
+              </div>
+              <svg width="100%" height="26" viewBox="0 0 132 26" preserveAspectRatio="none" aria-hidden="true" style={{display:"block",marginTop:5}}>
+                {pts ? <polyline points={pts} fill="none" stroke={col} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+                  : <line x1="0" y1="13" x2="132" y2="13" stroke="#3A4558" strokeWidth="1" strokeDasharray="3 4"/>}
+              </svg>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

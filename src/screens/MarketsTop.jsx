@@ -90,30 +90,17 @@ export default function MarketsTop(props){
       {LIVE_TOOLS.length && props.onTool ? (
         <div style={{display:"flex",gap:6,overflowX:"auto",padding:"8px 0 6px",marginBottom:D.on?4:6}}>
           {LIVE_TOOLS.map(function(x){
-            return <button key={x.id} onClick={function(){ props.onTool(x.id); }} style={{flexShrink:0,background:CARD,border:"1px solid "+BD,borderRadius:8,padding:"7px 12px",color:T1,fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{x.label}</button>;
+            return <button key={x.id} onClick={function(){ props.onTool(x.id); }} style={{flexShrink:0,background:"none",border:"1px solid "+BD,borderRadius:4,padding:"6px 11px",color:T1,fontSize:12.5,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{x.label}</button>;
           })}
         </div>
       ) : null}
 
-      {/* INDEX STRIP - compact horizontal scroll (laptop and desktop) */}
-      {D.on ? <div style={{display:"flex",gap:8,overflowX:"auto",paddingBottom:4,marginBottom:10}}>
-        {strip.map(function(x){
-          return (
-            <div key={x.key} onClick={function(){openIdx(x.key);}} style={{background:CARD,border:"1px solid "+BD,borderRadius:D.on?12:16,padding:"8px 12px",minWidth:108,flexShrink:0,cursor:"pointer"}}>
-              <div style={{fontSize:12,color:T2,fontWeight:600,marginBottom:4}}>{x.name}</div>
-              <div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"inherit"}}>{x.val}</div>
-              <div style={{fontSize:12,fontWeight:700,color:x.noDir?T2:(x.up?UP:DOWN),marginTop:4,minHeight:16}}>{x.chg}</div>
-              <QuoteBadge quote={x.q} compact={true} size={10}/>
-            </div>
-          );
-        })}
-      </div> : null}
-
+      {/* Dec 24: the index cards moved to the Top Securities strip above (every width). */}
       <div style={D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 380px), 1fr))",gap:D.gap,marginBottom:D.on?10:16,alignItems:"start"} : null}>
       <div style={{minWidth:0}}>
       {/* MARKET SENTIMENT */}
       <Head>MARKET SENTIMENT</Head>
-      <div style={{background:CARD,border:"1px solid "+BD,borderRadius:10,padding:"8px 12px",marginBottom:D.on?0:10,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+      <div style={{borderTop:"1px solid "+BD,borderBottom:"1px solid "+BD,padding:"10px 2px",marginBottom:D.on?0:10,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
         {mood ? (
           <>
             <span style={{fontSize:14,fontWeight:900,color:moodCol}}>{mood.label}</span>

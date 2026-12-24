@@ -42,7 +42,7 @@ export default function BrandLogo(props){
       <BrandMark size={s}/>
       {props.compact ? null : (
         <span style={{display:"flex",flexDirection:"column",gap:Math.max(3, Math.round(fs * 0.22)),minWidth:0}}>
-          <BrandWordmark fontSize={fs}/>
+          <BrandWordmark fontSize={fs} color={props.textColor}/>
           {props.tagline ? <span style={{fontSize:Math.max(9, Math.round(fs * 0.36)),fontWeight:700,letterSpacing:0.8,textTransform:"uppercase",color:c.text2,whiteSpace:"nowrap"}}>{BRAND.tagline}</span> : null}
         </span>
       )}

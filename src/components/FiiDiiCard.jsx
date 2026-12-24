@@ -48,12 +48,13 @@ export default function FiiDiiCard(props){
         </div>
       </div>
     );
+  }else if(s.state == "unavailable"){
+    // Dec 24 (his rule): no data -> the card is not drawn (no empty box).
+    return null;
   }else{
     body = (
       <div style={{padding:"14px 12px",fontSize:12,color:c.text3,lineHeight:1.5}}>
-        {s.state == "unavailable"
-          ? "Data unavailable. NSE's daily FII / DII report did not answer just now, so no figures are shown."
-          : "Loading NSE's daily FII / DII report..."}
+        Loading NSE's daily FII / DII report...
       </div>
     );
   }

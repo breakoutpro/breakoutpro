@@ -5,6 +5,8 @@ import { useQuotes } from "../market/useQuotes";
 import QuoteBadge from "../market/QuoteBadge";
 import { t } from "../i18n/translations";
 import { useStockSearch, findInstrument } from "../market/instruments";
+import { useResponsive } from "../hooks/useResponsive";
+import { fmtPrice, changeText, changeDir } from "../market/priceFormat.js";
 // SAFETY PATCH: useWatchlistAlerts removed - fabricated candle-based pattern
 // detection was firing real OS notifications on simulated data. See audit.
 
@@ -32,6 +34,8 @@ export default function Watchlist(props) {
   var [search, setSearch] = useState("");
   var [showAdd, setShowAdd] = useState(false);
   var live = useQuotes(list);
+  // Dec 24 (his ask): laptop / desktop rows are 56px tall; the phone keeps its rows.
+  var wide = !useResponsive().isMobile;
   var srch = useStockSearch(search, 25);
   var stocks = list.map(function(sym){
     var base = findInstrument(sym);
@@ -108,26 +112,44 @@ export default function Watchlist(props) {
           </div>
         ):(
           <div>
-            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
-              <span style={{fontSize:12,color:T3}}>{t("md.delay_note", "Each price shows the time it was last updated.")}</span>
-            </div>
+            {/* Dec 24 (his ask): no "Each price shows the time..." line; the stamp sits beside each price. */}
             <div style={{background:CARD,border:"1px solid "+BD,borderRadius:16,overflow:"hidden"}}>
             {stocks.map(function(s){
+              // Dec 24 (his ask): one format everywhere, price then "\u25BC -194.20 (-0.76%)". The shared quote
+              // store opens with the last cached price (labelled Close / Old by its own time) and the live
+              // answer replaces it, so the list never waits on a spinner.
               var q = s.q, has = q && q.price != null;
               var pct = has && q.changePct != null ? q.changePct : null;
-              var dirCol = pct == null ? T2 : (pct > 0 ? UP : (pct < 0 ? DOWN : T2));
+              var chg = has ? changeText(q.change, pct, q.price) : "";
+              var d = has ? changeDir(q.change, pct) : 0;
+              var dirCol = d > 0 ? UP : (d < 0 ? DOWN : T2);
+              var x = <button aria-label={"Remove " + s.sym} onClick={function(){removeStock(s.sym);}} style={{background:"rgba(239,68,68,0.1)",border:"1px solid rgba(239,68,68,0.2)",borderRadius:7,width:24,height:24,color:DOWN,fontSize:12,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>X</button>;
+              if(wide) return (
+                <div key={s.sym} data-testid="watch-row" style={{display:"flex",alignItems:"center",gap:16,height:56,boxSizing:"border-box",padding:"0 16px",borderBottom:"1px solid "+BD}}>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{fontSize:14,fontWeight:800,color:T1,whiteSpace:"nowrap"}}>{s.sym}</div>
+                    <div style={{fontSize:12,color:T3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{s.sect}</div>
+                  </div>
+                  {has ? <QuoteBadge quote={q} compact={true} size={11}/> : null}
+                  <div style={{textAlign:"right",minWidth:170,fontVariantNumeric:"tabular-nums"}}>
+                    <div style={{fontSize:14,fontWeight:800,color:has?T1:T3}}>{has ? fmtPrice(q.price) : "--"}</div>
+                    {chg ? <div style={{fontSize:12.5,fontWeight:700,color:dirCol,whiteSpace:"nowrap"}}>{chg}</div> : null}
+                  </div>
+                  {x}
+                </div>
+              );
               return (
-                <div key={s.sym} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",borderBottom:"1px solid "+BD}}>
+                <div key={s.sym} data-testid="watch-row" style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",borderBottom:"1px solid "+BD}}>
                   <div style={{flex:1}}>
                     <div style={{fontSize:12,fontWeight:700,color:T1}}>{s.sym}</div>
                     <div style={{fontSize:12,color:T3}}>{s.sect}</div>
                   </div>
                   <div style={{textAlign:"right",minWidth:96}}>
-                    <div style={{fontFamily:"inherit",fontSize:12,fontWeight:800,color:has?T1:T3}}>{has ? q.price.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}) : "--"}</div>
-                    <div style={{fontSize:12,fontWeight:700,color:dirCol}}>{pct == null ? "" : (pct > 0 ? "+" : "") + pct.toFixed(2) + "%"}</div>
-                    <QuoteBadge quote={q} compact={true} size={10}/>
+                    <div style={{fontFamily:"inherit",fontSize:12,fontWeight:800,color:has?T1:T3}}>{has ? fmtPrice(q.price) : "--"}</div>
+                    <div style={{fontSize:12,fontWeight:700,color:dirCol,whiteSpace:"nowrap"}}>{chg}</div>
+                    {has ? <QuoteBadge quote={q} compact={true} size={10}/> : null}
                   </div>
-                  <button onClick={function(){removeStock(s.sym);}} style={{background:"rgba(239,68,68,0.1)",border:"1px solid rgba(239,68,68,0.2)",borderRadius:7,width:24,height:24,color:DOWN,fontSize:12,cursor:"pointer",fontFamily:"inherit",flexShrink:0}}>X</button>
+                  {x}
                 </div>
               );
             })}

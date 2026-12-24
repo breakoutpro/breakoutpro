@@ -12,6 +12,9 @@
 
 import { classifyQuote, canonicalSymbol, STATUS } from "./marketData.js";
 
+export var CACHE_KEY = "bp_quotes_v1";
+export var CACHE_MAX_AGE_MS = 4 * 24 * 60 * 60 * 1000;
+export var CACHE_MAX_SYMBOLS = 400;
 export var CLIENT = { CHUNK:150, MIN_GAP_MS:8000, OPEN_POLL_MS:15000, CLOSED_POLL_MS:120000, TIMEOUT_MS:10000, BACKOFF:[3000, 8000, 20000, 60000] };
 
 // Pure: re-label a stored quote against the current clock.
@@ -29,6 +32,25 @@ export function createQuoteStore(deps){
   var getNow = deps.now || function(){ return Date.now(); };
   var f = deps.fetchImpl || (typeof fetch != "undefined" ? fetch.bind(typeof window != "undefined" ? window : undefined) : null);
   var quotes = {};            // symbol -> normalized quote from the server
+  // Dec 24 (his ask): the last good quotes are kept on the phone / PC (deps.storage, localStorage
+  // in the app) so a screen opens with the cached price at once, labelled by its own time (Close /
+  // Old), and the live answer replaces it a moment later. Only real server quotes are kept, for at
+  // most CACHE_MAX_AGE_MS; nothing is invented.
+  var storage = deps.storage || null;
+  try{
+    var saved = storage ? JSON.parse(storage.getItem(CACHE_KEY) || "null") : null;
+    if(saved && saved.quotes && typeof saved.quotes == "object" && getNow() - (saved.at || 0) < CACHE_MAX_AGE_MS){
+      Object.keys(saved.quotes).forEach(function(k){ var q = saved.quotes[k]; if(q && q.price != null) quotes[k] = q; });
+    }
+  }catch(e){}
+  function persist(){
+    if(!storage) return;
+    try{
+      var keep = {}, n = 0;
+      Object.keys(quotes).forEach(function(k){ if(n < CACHE_MAX_SYMBOLS && quotes[k] && quotes[k].price != null){ keep[k] = quotes[k]; n++; } });
+      storage.setItem(CACHE_KEY, JSON.stringify({ at:getNow(), quotes:keep }));
+    }catch(e){}
+  }
   var wanted = {};            // symbol -> number of subscribers asking for it
   var listeners = [];
   var info = { status:"idle", lastOkAt:null, lastTriedAt:null, failures:0, session:null };
@@ -69,7 +91,7 @@ export function createQuoteStore(deps){
         });
         if(r.data.session) info.session = r.data.session;
       });
-      if(anyOk){ info.status = "ok"; info.lastOkAt = getNow(); info.failures = 0; }
+      if(anyOk){ info.status = "ok"; info.lastOkAt = getNow(); info.failures = 0; persist(); }
       else { info.failures++; info.status = info.lastOkAt != null ? "stale" : "unavailable"; }
       inflight = null;
       emit();
@@ -114,4 +136,5 @@ export function createQuoteStore(deps){
   };
 }
 
-export var sharedStore = createQuoteStore();
+function browserStorage(){ try{ return typeof localStorage != "undefined" ? localStorage : null; }catch(e){ return null; } }
+export var sharedStore = createQuoteStore({ storage:browserStorage() });

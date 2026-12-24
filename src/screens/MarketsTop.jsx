@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { changeText } from "../market/priceFormat.js";
 import { INDEX_STRIP } from "./MarketsTopData";
 import { IndexDetailPage, VIXDetailPage } from "./MarketsTopDetail";
 import FiiDiiCard from "../components/FiiDiiCard";
@@ -28,7 +29,7 @@ var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472";
 
 // Sources: index strip - shared quote store (useQuotes) + GIFT NIFTY feed (useGiftNifty);
 // sentiment - the one shared market-mood result (deterministic score); global markets - the
-// same shared feed (/api/market-mood-data global group). No answer shows "Data unavailable".
+// same shared feed (/api/market-mood-data global group). Dec 24 (his rule): no answer -> that section is hidden.
 function fmtIdx(v){ return v.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function isNum(v){ return typeof v == "number" && isFinite(v); }
 function fmtPctS(p){ return isNum(p) ? (p>0?"+":"")+p.toFixed(2)+"%" : ""; }
@@ -99,7 +100,7 @@ export default function MarketsTop(props){
       <div style={D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 380px), 1fr))",gap:D.gap,marginBottom:D.on?10:16,alignItems:"start"} : null}>
       <div style={{minWidth:0}}>
       {/* MARKET SENTIMENT */}
-      <Head>MARKET SENTIMENT</Head>
+      {mood || moodLoading ? <><Head>MARKET SENTIMENT</Head>
       <div style={{borderTop:"1px solid "+BD,borderBottom:"1px solid "+BD,padding:"10px 2px",marginBottom:D.on?0:10,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
         {mood ? (
           <>
@@ -108,8 +109,8 @@ export default function MarketsTop(props){
             <span style={{fontSize:12,fontWeight:800,color:BLUE}}>{mood.stage}</span>
             <span style={{fontSize:12,color:T3}}>Confidence {mood.confidence}</span>
           </>
-        ) : <span style={{fontSize:12,color:T2}}>{moodLoading?"Loading...":"Waiting for the market feed"}</span>}
-      </div>
+        ) : <span style={{fontSize:12,color:T2}}>Loading...</span>}
+      </div></> : null}
 
       </div>
       {/* FII / DII daily activity - NSE daily report, empty state when unavailable */}
@@ -117,21 +118,21 @@ export default function MarketsTop(props){
 
       </div>
       {/* GLOBAL MARKETS */}
-      <Head>GLOBAL MARKETS</Head>
+      {globalItems.length || moodLoading ? <Head>GLOBAL MARKETS</Head> : null}
       {globalItems.length ? (
-      <div style={D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(92px, 1fr))",gap:8,marginBottom:8} : {display:"flex",gap:8,overflowX:"auto",paddingBottom:8,marginBottom:8}}>
+      <div style={D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(150px, 1fr))",gap:8,marginBottom:8} : {display:"flex",gap:8,overflowX:"auto",paddingBottom:8,marginBottom:8}}>
         {globalItems.map(function(x){
           var gp = isNum(x.chgPct) ? x.chgPct : null;
           return (
             <div key={x.name} style={{background:CARD2,border:"1px solid "+BD,borderRadius:D.on?12:16,padding:"8px 12px",minWidth:D.on?0:96,flexShrink:0}}>
               <div style={{fontSize:12,color:T2,marginBottom:4}}>{x.name}</div>
               <div style={{fontSize:14,fontWeight:800,color:T1,fontFamily:"inherit"}}>{isNum(x.ltp) ? x.ltp.toLocaleString("en-IN",{maximumFractionDigits:2}) : "--"}</div>
-              <div style={{fontSize:12,fontWeight:700,color:gp==null?T2:(gp>=0?UP:DOWN),marginTop:4}}>{fmtPctS(gp)}</div>
+              <div style={{fontSize:12,fontWeight:700,color:gp==null?T2:(gp>=0?UP:DOWN),marginTop:4,whiteSpace:"nowrap"}}>{changeText(x.chg,gp,x.ltp)}</div>
             </div>
           );
         })}
       </div>
-      ) : <div style={{fontSize:12,color:T2,padding:"4px 0 8px"}}>{moodLoading?"Loading...":"Data unavailable"}</div>}
+      ) : (moodLoading ? <div style={{fontSize:12,color:T2,padding:"4px 0 8px"}}>Loading...</div> : null)}
 
     </div>
   );

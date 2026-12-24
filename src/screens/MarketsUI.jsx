@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { changeText } from "../market/priceFormat.js";
 import { useTheme } from "../theme/ThemeProvider";
 import { useDensity } from "../theme/density";
 import QuoteBadge from "../market/QuoteBadge";
@@ -11,6 +12,10 @@ export function fmtPrice(v){
   if(v==null || !isFinite(v)) return "--";
   return v.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
+// Dec 24 (his ask): one format everywhere: "\u25BC -194.20 (-0.76%)" (points worked out from the
+// price when the feed sent only the %).
+export function fmtChg(change, pct, price){ return changeText(change, pct, price); }
+
 export function fmtPct(v){
   if(v==null || !isFinite(v)) return "--";
   return (v>0?"+":"")+v.toFixed(2)+"%";
@@ -39,7 +44,7 @@ function StockRow(props) {
       </div>
       <div style={{textAlign:"right",minWidth:96}}>
         <div style={{fontFamily:"inherit",fontSize:12,fontWeight:800,color:s.price==null?T3:T1}}>{s.price==null?"--":fmtPrice(s.price)}</div>
-        <div style={{fontSize:12,fontWeight:700,color:col}}>{pct==null?"":fmtPct(pct)}</div>
+        <div style={{fontSize:12,fontWeight:700,color:col,whiteSpace:"nowrap"}}>{fmtChg(s.chg,pct,s.price)}</div>
         {s.q ? <QuoteBadge quote={s.q} compact={true} size={10}/> : (s.note ? <div style={{fontSize:10,color:T3}}>{s.note}</div> : null)}
       </div>
       <span style={{color:T2,fontSize:14}}>&#8250;</span>
@@ -75,16 +80,16 @@ function SectorDetail(props) {
         <BackBtn onClick={props.onBack}/>
         <div style={{flex:1}}>
           <div style={{fontSize:16,fontWeight:900,color:T1}}>NIFTY {s.sym}</div>
-          <div style={{fontSize:12,color:T2}}>{d?(d.scanned+" of "+d.universe+" stocks with data"):(st.loading?"Loading...":"Data unavailable")}</div>
+          <div style={{fontSize:12,color:T2}}>{d?(d.scanned+" of "+d.universe+" stocks with data"):(st.loading?"Loading...":"")}</div>
         </div>
         {idxPct!=null?(
-          <div style={{fontSize:14,fontWeight:900,color:up?TH.up:TH.down}}>{fmtPct(idxPct)}</div>
+          <div style={{fontSize:14,fontWeight:900,color:up?TH.up:TH.down,whiteSpace:"nowrap"}}>{fmtChg(d&&d.index?d.index.chg:null,idxPct,d&&d.index?d.index.ltp:null)}</div>
         ):null}
       </div>
       <div style={{padding:16}}>
         <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,overflow:"hidden",marginBottom:12}}>
           {rows.length==0?(
-            <div style={{padding:24,textAlign:"center",color:T2,fontSize:12}}>{st.loading?"Loading sector stocks...":"Data unavailable for this sector right now."}</div>
+            st.loading?<div style={{padding:24,textAlign:"center",color:T2,fontSize:12}}>Loading sector stocks...</div>:null
           ):rows.map(function(r){
             var col=r.chgPct==null?T2:(r.chgPct>0?TH.up:(r.chgPct<0?TH.down:T2));
             return (
@@ -95,7 +100,7 @@ function SectorDetail(props) {
                 </div>
                 <div style={{textAlign:"right",minWidth:90}}>
                   <div style={{fontFamily:"inherit",fontSize:12,fontWeight:700,color:T1}}>{fmtPrice(r.ltp)}</div>
-                  <div style={{fontSize:12,fontWeight:700,color:col}}>{fmtPct(r.chgPct)}</div>
+                  <div style={{fontSize:12,fontWeight:700,color:col,whiteSpace:"nowrap"}}>{fmtChg(r.chg,r.chgPct,r.ltp)}</div>
                 </div>
               </div>
             );

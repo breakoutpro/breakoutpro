@@ -1,10 +1,11 @@
 import { useTheme } from "../../theme/ThemeProvider";
+import { changeText } from "../../market/priceFormat.js";
 
 // BreakoutPro - components/flat/QuoteRow.jsx
 // Dec 24 (his ask): Investing.com-style flat quote row. No card box: one thin divider line
 // under each row.
 //   left : bold name (+ optional tiny tag), then a small clock icon, time and "NSE &bull; IT"
-//   right: bold tabular price, then the green / red change "+19.00 (+0.07%)" under it
+//   right: bold tabular price, then the green / red change "\u25B2 +19.00 (+0.07%)" under it
 // The clock icon is green while the quote is live and red when the market is closed or the
 // price is a close. A missing price shows "--" (never a made-up number).
 // props: name, tag, time, venue, live, price, change, pct, onClick, extra (third line), invert
@@ -19,12 +20,10 @@ export function fmtPx(v, d){
   return v.toLocaleString("en-IN", { minimumFractionDigits:dd, maximumFractionDigits:dd });
 }
 
-// "+19.00 (+0.07%)", "+0.07%" (no points) or "" when there is no real change.
-export function chgLine(change, pct){
-  var p = fin(pct) ? (pct > 0 ? "+" : "") + pct.toFixed(2) + "%" : null;
-  var a = fin(change) ? (change > 0 ? "+" : "") + change.toLocaleString("en-IN", { minimumFractionDigits:2, maximumFractionDigits:2 }) : null;
-  if(a && p) return a + " (" + p + ")";
-  return p || a || "";
+// Dec 24 (his ask, one format everywhere): "\u25B2 +19.00 (+0.07%)", "\u25BC -194.20 (-0.76%)", or ""
+// when there is no real change. Points missing from the feed are worked out from price and %.
+export function chgLine(change, pct, price){
+  return changeText(change, pct, price);
 }
 
 export function ClockIcon(props){
@@ -41,7 +40,7 @@ export default function QuoteRow(props){
   var dir = fin(props.pct) ? props.pct : (fin(props.change) ? props.change : 0);
   if(props.invert) dir = -dir;
   var col = dir > 0 ? c.up : (dir < 0 ? c.down : c.text2);
-  var line = chgLine(props.change, props.pct);
+  var line = chgLine(props.change, props.pct, props.price);
   var dense = !!props.dense;
   var sub = [props.time, props.venue].filter(function(x){ return x; }).join(" | ");
   var tap = props.onClick;

@@ -49,7 +49,7 @@ test("custom stock list: any NSE symbol, clean, no duplicates, capped", function
 test("server scans custom symbols with the same rows as the main scan", function(){
   var api = read("api/scanner-data.js");
   assert.ok(api.indexOf("searchParams.get(\"symbols\")") > 0);
-  assert.ok(api.indexOf("var mv = mover(list[i], data[i]);") > 0 && api.indexOf("missing.push(list[i])") > 0);
+  assert.ok(api.indexOf("var mv = mover(list[i], data[i], true);") > 0 && api.indexOf("missing.push(list[i])") > 0);
   assert.ok(api.indexOf("import { parseSymbols } from \"../src/utils/scanSymbols.js\";") > 0);
 });
 

@@ -11,6 +11,7 @@ import QuoteRow from "../components/flat/QuoteRow";
 import { changeText, changeDir } from "../market/priceFormat.js";
 import { quoteSubtitle } from "../market/sectorOf";
 import { useLiveRows } from "../market/useLiveRows";
+import { useLiveScan, useLiveCustom } from "../market/useLiveScan";
 
 // BreakoutPro - Scanner.jsx
 // "Live Scanner Results" (Dec 23, his ask):
@@ -22,11 +23,10 @@ import { useLiveRows } from "../market/useLiveRows";
 //    tags. The disclaimer lives only in the app footer.
 // DATA: the shared live scanner store (/api/scanner-data, daily candles) for the
 // candles, RSI, volume and filters. Dec 24 (his ask: one live price): the price and
-// % change come from the ONE live quote store (market/useLiveRows.js), the same
+// % change (and the tags, market/liveScan.js) come from the ONE live quote store, the same
 // number Home and Watchlist show, with "Live 09:42" / "Close 23 Dec" beside it.
-// The daily candles can be a session behind (the provider adds the day's bar late),
-// so their close is used only when the quote store has no price, labelled with its
-// own date. Custom stocks use /api/scanner-data?symbols=. No demo stocks, no simulated values.
+// The daily close is used only when the quote store has no price, labelled with its date.
+// Custom stocks use /api/scanner-data?symbols=. No demo stocks, no simulated values.
 // Tapping a stock opens Range Intelligence (props.onStock). Analysis only.
 // Rules: no backtick, no triple-equals, ASCII only.
 
@@ -54,8 +54,9 @@ export default function ScannerScreen(props){
 function LiveScanner(props){
   var c = useTheme().c;
   var mobile = props.mobile;
-  var scan = useLiveScanner();
+  var scan = useLiveScan(useLiveScanner());
   var custom = useCustomScan(true);
+  var customLive = useLiveCustom(custom);
   var [view, setView] = useState("top");
   var [sel, setSel] = useState([]);
   var [mode, setMode] = useState("any");
@@ -66,9 +67,9 @@ function LiveScanner(props){
   // or the chosen filters change, not on every re-render.
   var all = useLiveRows(useMemo(function(){ return matrixRows(scan); }, [scan]));
   var mine = useLiveRows(useMemo(function(){
-    var keep = custom.movers.filter(function(m){ return custom.list.indexOf(m.sym) >= 0; });
-    return matrixRows({ movers:keep, results:custom.results });
-  }, [custom.movers, custom.results, custom.list]));
+    var keep = customLive.movers.filter(function(m){ return custom.list.indexOf(m.sym) >= 0; });
+    return matrixRows({ movers:keep, results:customLive.rows });
+  }, [customLive, custom.list]));
   var isMine = view == "custom";
   var base = isMine ? mine : all;
   var matched = useMemo(function(){ return filterMatrix(base, sel, mode); }, [base, sel, mode]);

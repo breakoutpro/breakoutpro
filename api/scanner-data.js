@@ -31,6 +31,9 @@ import { parseSymbols } from "../src/utils/scanSymbols.js";
 //            mid and small cap lists (_lib/momentumUniverse.js), each stock
 //            scored 0-100 from daily candles + market headlines
 //            (_lib/momentumScore.js), ranked best first inside each group.
+//  Dec 24: movers (main scan and ?symbols=) also carry "tail" (last 30 daily candles as
+//            [open, high, low, close, volume]) and "rsiAvg" (Wilder averages), so the browser
+//            re-works tags from the live quote with today's candle (src/market/liveScan.js).
 //  breadth - advancing / declining / unchanged count over "movers" (the
 //            scanned NIFTY 50 stocks, NOT the whole exchange). The stock
 //            lists behind it are in "movers" (sorted by the client).
@@ -227,8 +230,36 @@ function rsi(closes, n){
   return r2(100 - 100/(1 + g/l));
 }
 
+// Wilder RSI(14) averages [avgGain, avgLoss] after the latest close and after the close before it,
+// so the browser can roll RSI forward with the live price (src/market/liveScan.js). Null without data.
+function rsiAvgs(closes, n){
+  n = n || 14;
+  if(closes.length < n + 2) return null;
+  var g = 0, l = 0;
+  for(var i=1;i<=n;i++){ var d = closes[i]-closes[i-1]; if(d > 0) g += d; else l -= d; }
+  g = g / n; l = l / n;
+  var pg = g, pl = l;
+  for(var j=n+1;j<closes.length;j++){
+    pg = g; pl = l;
+    var dd = closes[j]-closes[j-1];
+    g = (g*(n-1) + (dd > 0 ? dd : 0)) / n;
+    l = (l*(n-1) + (dd < 0 ? -dd : 0)) / n;
+  }
+  return { last:[Math.round(g*10000)/10000, Math.round(l*10000)/10000], prev:[Math.round(pg*10000)/10000, Math.round(pl*10000)/10000] };
+}
+
+// Dec 24 (his ask: Scanner tags must match the live price): the last TAIL_N real daily candles as
+// [open, high, low, close, volume]. The browser rebuilds today's candle from the live quote on top of
+// these, so a tag ("Below 15D Low", candle pattern, volume x) is worked out from the same price that
+// is shown beside it, even when the provider has not added today's daily bar yet.
+var TAIL_N = 30;
+function tailOf(candles){
+  return candles.slice(-TAIL_N).map(function(c){ return [r2(c.open!=null ? c.open : c.close), r2(c.high), r2(c.low), r2(c.close), c.volume || 0]; });
+}
+
 // One row per stock with real candles. Nothing here is estimated.
-function mover(sym, candles){
+// withTail: add tail (last 30 candles) and rsiAvg for the live re-check in the browser.
+function mover(sym, candles, withTail){
   if(!candles || candles.length < 6) return null;
   var today = candles[candles.length-1];
   var prev = candles[candles.length-2];
@@ -269,7 +300,9 @@ function mover(sym, candles){
     high52: r2(hi52), low52: r2(lo52),
     days: yr.length,
     mini: miniCandles(ohlc, 5),
-    candleTag: latestCandleTag(ohlc)
+    candleTag: latestCandleTag(ohlc),
+    tail: withTail ? tailOf(candles) : undefined,
+    rsiAvg: withTail ? rsiAvgs(closes, 14) : undefined
   };
 }
 
@@ -350,7 +383,7 @@ async function customResponse(list){
   var data = await Promise.all(list.map(function(s){ return fetchCandles(s + ".NS"); }));
   var movers = [], results = [], missing = [];
   for(var i=0;i<list.length;i++){
-    var mv = mover(list[i], data[i]);
+    var mv = mover(list[i], data[i], true);
     if(!mv){ missing.push(list[i]); continue; }
     mv.custom = true;
     movers.push(mv);
@@ -458,7 +491,7 @@ export default async function handler(req){
       if(c) results.push(c);
       var lv = priorDay(WATCHLIST[i], WATCHLIST[i], "stock", stockData[i]);
       if(lv) levels.push(lv);
-      var mv = mover(WATCHLIST[i], stockData[i]);
+      var mv = mover(WATCHLIST[i], stockData[i], true);
       if(mv){
         mv.cap = "large";
         movers.push(mv);

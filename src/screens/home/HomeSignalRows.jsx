@@ -22,7 +22,7 @@ import { useLiveRows } from "../../market/useLiveRows";
 // Filter results only (data, not a call).
 // Dec 24 (his rule): no rows -> that section (heading, View all, Scalper link) is hidden; both empty
 // -> nothing is drawn, not even the footnote.
-// props: scan, onStock(sym), setTab, onScalp, isPrem, max
+// props: scan, onStock(sym), setTab, onScalp, isPrem, max, skip (symbols shown in Today's Breakouts)
 // Rules: no backtick, no triple-equals, ASCII only.
 
 function Words(props){
@@ -50,8 +50,11 @@ function HomeSignalRows(props){
   var max = props.max || 5;
   var day = scan.movers && scan.movers[0] ? scan.movers[0].date : null;
   var sig = useLiveRows(useMemo(function(){
-    return homeMovers(scan, max).map(function(r){ return Object.assign({ date:day }, r); });
-  }, [scan.rows, scan.movers, scan.levels, scan.state, max]));
+    // Dec 24: stocks already listed in Today's Breakouts (props.skip) are not repeated here.
+    var skip = props.skip || [];
+    var src = skip.length ? Object.assign({}, scan, { rows:(scan.rows || []).filter(function(r){ return r && skip.indexOf(r.sym) < 0; }) }) : scan;
+    return homeMovers(src, max).map(function(r){ return Object.assign({ date:day }, r); });
+  }, [scan.rows, scan.movers, scan.levels, scan.state, max, (props.skip || []).join("|")]));
   var top = useMemo(function(){ return swingPicks(scan.movers, mid.movers); }, [scan.movers, mid.movers]);
   var view = swingView(top, !!props.isPrem);
   var swing = useLiveRows(useMemo(function(){ return view.open.slice(0, max); }, [top, props.isPrem, max]));

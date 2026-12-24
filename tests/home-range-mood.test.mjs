@@ -79,3 +79,13 @@ test("Home draws the row right under Top Securities on phone and laptop, signed 
   assert.ok(row.indexOf("if(!range && !mood) return null") >= 0);
   assert.ok(row.indexOf("Data unavailable") < 0 && row.indexOf("\"--\"") < 0);
 });
+
+test("Home rows (his rule): a section with no rows is hidden, heading, View all and Scalper link included", function(){
+  var rows = read("src/screens/home/HomeSignalRows.jsx");
+  assert.ok(rows.indexOf("if(!showSig && !showSwing) return null") > 0, "both empty -> nothing");
+  assert.ok(rows.indexOf("{showSig ? <section data-testid=\"home-breakout-rows\"") > 0, "signals section only with rows");
+  assert.ok(rows.indexOf("{showSwing ? <section data-testid=\"home-swing-rows\"") > 0, "swing section only with rows");
+  assert.ok(rows.indexOf("Data unavailable") < 0 && rows.indexOf("tx.na") < 0, "no Data unavailable line");
+  var scalp = rows.indexOf("home-scalper-link"), sigOpen = rows.indexOf("{showSig ? <section"), sigClose = rows.indexOf("</section> : null}");
+  assert.ok(scalp > sigOpen && scalp < sigClose, "Scalper link lives inside the signals section");
+});

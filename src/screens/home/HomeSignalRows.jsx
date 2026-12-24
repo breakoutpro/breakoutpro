@@ -4,7 +4,7 @@ import { useLang } from "../../i18n/translations";
 import { useMidcapMovers } from "../../state/liveFeeds";
 import { hubText } from "./homeHubLang";
 import { homeMovers } from "./homePulseModel";
-import { swingPicks, swingTags, swingView, EMPTY_TEXT } from "./swingModel.js";
+import { swingPicks, swingTags, swingView } from "./swingModel.js";
 import QuoteRow, { FlatHead } from "../../components/flat/QuoteRow";
 import { quoteSubtitle } from "../../market/sectorOf";
 import { useLiveRows } from "../../market/useLiveRows";
@@ -20,6 +20,8 @@ import { useLiveRows } from "../../market/useLiveRows";
 // the price and % change come from the ONE live quote store (market/useLiveRows.js) with
 // "Live 09:42" / "Close 23 Dec" beside it, the same number as Scanner and Watchlist. Nothing is invented.
 // Filter results only (data, not a call).
+// Dec 24 (his rule): no rows -> that section (heading, View all, Scalper link) is hidden; both empty
+// -> nothing is drawn, not even the footnote.
 // props: scan, onStock(sym), setTab, onScalp, isPrem, max
 // Rules: no backtick, no triple-equals, ASCII only.
 
@@ -68,33 +70,32 @@ function HomeSignalRows(props){
       price={r.ltp} change={r.change} pct={r.chgPct} onClick={function(){ open(r.sym); }} extra={<Words items={words}/>}/>;
   }
 
-  var sigBody;
+  // Dec 24 (his rule): a section with no rows is not drawn at all (heading, View all and the
+  // Scalper link go with it); only the first load shows a short "Loading" line.
+  var sigBody = null;
   if(scan.state == "loading" && !sig.length) sigBody = <Note>{tx.loading}</Note>;
-  else if(scan.state != "ok" && !sig.length) sigBody = <Note>{tx.na}</Note>;
-  else if(!sig.length) sigBody = <Note>{tx.noRadar}</Note>;
-  else sigBody = sig.map(function(r){ return row(r, (r.reasons || []).slice(0, 2).map(reason)); });
+  else if(sig.length) sigBody = sig.map(function(r){ return row(r, (r.reasons || []).slice(0, 2).map(reason)); });
 
   var loading = scan.state == "loading" && mid.state == "loading";
-  var failed = scan.state != "ok" && mid.state != "ok";
-  var swBody;
+  var swBody = null;
   if(loading && !swing.length) swBody = <Note>Loading swing filters...</Note>;
-  else if(failed && !swing.length) swBody = <Note>Data unavailable</Note>;
-  else if(!swing.length) swBody = <Note>{EMPTY_TEXT}</Note>;
-  else swBody = swing.map(function(r){ return row(r, swingTags(r).slice(0, 2).map(function(t){ return { t:t.t, col:t.k == "gainer" ? c.text2 : c.blue }; })); });
+  else if(swing.length) swBody = swing.map(function(r){ return row(r, swingTags(r).slice(0, 2).map(function(t){ return { t:t.t, col:t.k == "gainer" ? c.text2 : c.blue }; })); });
+  var showSig = !!sigBody, showSwing = !!swBody || !!view.locked;
+  if(!showSig && !showSwing) return null;
 
   var links = [{ label:"View all", onClick:function(){ go("scan"); } }];
 
   return (
     <div data-testid="home-signal-rows" style={{minWidth:0}}>
-      <section data-testid="home-breakout-rows" aria-label="Live Breakout Signals">
+      {showSig ? <section data-testid="home-breakout-rows" aria-label="Live Breakout Signals">
         <FlatHead title="Live Breakout Signals" rule={true} links={links}/>
         {sigBody}
         {props.onScalp ? (
           <button type="button" data-testid="home-scalper-link" onClick={function(){ props.onScalp(); }}
             style={{display:"block",width:"100%",textAlign:"left",padding:"11px 14px",background:"none",border:"none",borderBottom:"1px solid " + c.border2,color:c.blue,fontSize:13,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>Open Scalper Mode &#8250;</button>
         ) : null}
-      </section>
-      <section data-testid="home-swing-rows" aria-label="Bullish Swing Picks" style={{marginTop:10}}>
+      </section> : null}
+      {showSwing ? <section data-testid="home-swing-rows" aria-label="Bullish Swing Picks" style={{marginTop:showSig ? 10 : 0}}>
         <FlatHead title="Bullish Swing Picks" rule={true} links={[{ label:"View all", onClick:function(){ go("swing"); } }]}/>
         {swBody}
         {view.locked ? (
@@ -105,7 +106,7 @@ function HomeSignalRows(props){
             <span style={{color:"#FF7A1A",fontWeight:800,whiteSpace:"nowrap"}}>Get Pro &#8250;</span>
           </button>
         ) : null}
-      </section>
+      </section> : null}
       <div style={{fontSize:11,color:c.text3,padding:"8px 14px 0"}}>Filter results from daily candles. Data only, not advice.</div>
     </div>
   );

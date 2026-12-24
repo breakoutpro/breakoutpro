@@ -50,7 +50,7 @@ test("landing text exists in English, Telugu and Hindi", function(){
   var en = landingText("en"), te = landingText("te"), hi = landingText("hi");
   assert.equal(en.cta, "Login / Get Started Free");
   assert.notEqual(te.cta, en.cta);
-  assert.notEqual(hi.title, en.title);
+  assert.notEqual(hi.why, en.why);
   Object.keys(en).forEach(function(k){ assert.ok(te[k] && hi[k], k); });
 });
 

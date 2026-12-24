@@ -6,13 +6,13 @@ import { accentParts } from "./homeLandingLang";
 // BreakoutPro - home/HomeLandingSections.jsx
 // Parts of the pre-login landing page (Dec 18 follow-up: short and simple,
 // the same layout on phone and laptop):
-//   LandingFeatureGrid "Powerful features for traders": 8 tiles, one per
-//                      real feature group in the app, one short line each
+//   LandingFeatureGrid 8 tiles, one per real feature group in the app, one
+//                      short line each (Dec 24: no title above them, and they
+//                      sit below the first screen, on scroll)
 //   LandingWhy         "Why traders choose Breakout Pro?" in one wrapped row
 // Wording is data-only (not SEBI registered): no buy / sell, signal, tip,
 // prediction, profit or guaranteed words, no app store badges, no community
-// or webinar claims. A tile tap opens the login (tools need login); the
-// only Login button is the one in the header.
+// or webinar claims. A tile tap opens the login (tools need login).
 // Rules: no backtick, no triple-equals, ASCII only.
 
 // Feature names and descriptions stay English in every language.
@@ -53,7 +53,7 @@ export function LandingFeatureGrid(props){
   var cols = mobile ? 2 : (props.tablet ? 3 : 4);
   return (
     <div>
-      <LandingTitle text={props.title} mobile={mobile}/>
+      {props.title ? <LandingTitle text={props.title} mobile={mobile}/> : null}
       <div data-testid="landing-features" style={{display:"grid",gridTemplateColumns:"repeat(" + cols + ", minmax(0, 1fr))",gap:mobile ? 8 : 12}}>
         {LANDING_FEATURES.map(function(f){
           return (

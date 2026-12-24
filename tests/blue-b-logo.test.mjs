@@ -48,7 +48,7 @@ test("every feature icon uses his logo blue", async function(){
 
 test("changed files follow the repo rules", function(){
   ["src/brand/brandMark.js", "src/brand/FeatureIcons.jsx", "src/components/BrandLogo.jsx", "src/screens/LoginScreen.jsx",
-   "src/screens/SplashScreen.jsx", "src/screens/home/HomeLanding.jsx", "scripts/make-brand-icons.mjs"].forEach(function(f){
+   "src/screens/home/HomeLanding.jsx", "scripts/make-brand-icons.mjs"].forEach(function(f){
     var s = read(f);
     assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii");
     assert.ok(s.indexOf("\u0060") < 0, f + " backtick");

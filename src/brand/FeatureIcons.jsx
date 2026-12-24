@@ -1,18 +1,21 @@
 // BreakoutPro - src/brand/FeatureIcons.jsx
 // Line icons for the Dec 18 concept look (landing page feature list, the
-// "Everything a trader needs" row and the splash). One colour per feature,
-// as in the concept: each icon sits on a tile of its own colour.
+// "Everything a trader needs" row and the splash). All in his logo blue.
 // FeatureTile draws the coloured rounded tile with a white icon.
 // FeatureGlyph draws just the icon in its colour (for the icon row).
 // Rules: no backtick, no triple-equals, ASCII only.
+import { BRAND } from "./brandMark";
 
+// Dec 24 (his ask): every feature icon uses his logo blue (BRAND.logoBlue),
+// the same blue as the B logo. Keys stay so callers keep working.
+var LOGO_BLUE = BRAND.logoBlue;
 export var FEATURE_COLORS = {
-  scanners:"#2F7BFF", options:"#8B5CF6", ai:"#22A55A", paper:"#F97316",
-  journal:"#E11D48", alerts:"#EAB308", tools:"#14B8A6",
-  live:"#EF4444", charts:"#22C55E", chain:"#A855F7", fiidii:"#F97316",
-  heatmap:"#22C55E", calendar:"#3B82F6", news:"#F59E0B",
-  scalper:"#F59E0B", guardian:"#0EA5E9",
-  realtime:"#3B82F6", advanced:"#3B82F6", analytics:"#3B82F6", learn:"#3B82F6", check:"#22C55E"
+  scanners:LOGO_BLUE, options:LOGO_BLUE, ai:LOGO_BLUE, paper:LOGO_BLUE,
+  journal:LOGO_BLUE, alerts:LOGO_BLUE, tools:LOGO_BLUE,
+  live:LOGO_BLUE, charts:LOGO_BLUE, chain:LOGO_BLUE, fiidii:LOGO_BLUE,
+  heatmap:LOGO_BLUE, calendar:LOGO_BLUE, news:LOGO_BLUE,
+  scalper:LOGO_BLUE, guardian:LOGO_BLUE,
+  realtime:LOGO_BLUE, advanced:LOGO_BLUE, analytics:LOGO_BLUE, learn:LOGO_BLUE, check:LOGO_BLUE
 };
 
 function paths(id){
@@ -43,7 +46,7 @@ function paths(id){
 }
 
 export function FeatureGlyph(props){
-  var col = props.color || FEATURE_COLORS[props.id] || "#3B82F6";
+  var col = props.color || FEATURE_COLORS[props.id] || LOGO_BLUE;
   var s = props.size || 24;
   return (
     <svg width={s} height={s} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke={col} strokeWidth={props.stroke || 1.8} strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0,display:"block"}}>
@@ -53,7 +56,7 @@ export function FeatureGlyph(props){
 }
 
 export function FeatureTile(props){
-  var col = FEATURE_COLORS[props.id] || "#3B82F6";
+  var col = FEATURE_COLORS[props.id] || LOGO_BLUE;
   var s = props.size || 44;
   return (
     <span aria-hidden="true" style={{width:s,height:s,borderRadius:Math.round(s * 0.24),flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",

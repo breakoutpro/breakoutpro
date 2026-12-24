@@ -64,9 +64,7 @@ export default function SplashScreen(props){
       {/* HERO */}
       <div style={{position:"relative",paddingTop:"16%",textAlign:"center",flexShrink:0}}>
         <div style={{display:"inline-flex",alignItems:"center",gap:12,marginBottom:8}}>
-          <div style={{borderRadius:13,boxShadow:"0 8px 28px rgba(29,91,255,0.45)",lineHeight:0}}>
-            <BrandMark size={54}/>
-          </div>
+          <BrandMark size={54}/>
           <BrandWordmark fontSize={28}/>
         </div>
         <div style={{fontSize:13,color:T2,fontWeight:600,marginBottom:16}}>{BRAND.tagline}</div>

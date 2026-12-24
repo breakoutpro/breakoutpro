@@ -19,7 +19,7 @@
 // network for a newer shell. v2 fixed that at the strategy level, not just
 // by bumping the cache name once - see the fetch handler below.
 
-var SHELL_CACHE = "bp-shell-v5"; // v5 (Dec 19): app icon with BREAKOUT PRO under the blue B
+var SHELL_CACHE = "bp-shell-v6"; // v6 (Dec 24): his blue B logo for favicon and app icons
 var SHELL_ASSETS = [
   "/",
   "/index.html",

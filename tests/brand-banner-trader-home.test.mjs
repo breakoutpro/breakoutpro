@@ -24,7 +24,7 @@ function texts(node, out){
 
 test("one Breakout Pro mark: the app header and the banners draw the same SVG", function(){
   var svg = brandMarkSvg(32);
-  assert.ok(svg.indexOf("<svg") == 0 && svg.indexOf("viewBox='0 0 32 32'") > 0);
+  assert.ok(svg.indexOf("<svg") == 0 && svg.indexOf("viewBox='0 0 118 101.5'") > 0);
   assert.ok(brandMarkDataUri(64).indexOf("data:image/svg+xml") == 0);
   assert.equal(BRAND.name, "Breakout Pro");
   assert.ok(read("src/components/BrandLogo.jsx").indexOf("brandMarkSvg(s)") > 0, "header uses the shared mark");

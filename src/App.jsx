@@ -23,7 +23,8 @@ import AppHeader, { ThemeSwitch } from "./components/AppHeader";
 import BottomNav from "./components/BottomNav";
 // Portfolio tab: bundled with the app (no lazy file), so it opens instantly (Dec 23 audit).
 import PortfolioTracker from "./screens/portfolio/PortfolioTracker";
-import { MORE_ITEMS } from "./components/MainNav";
+import { moreItemsFor } from "./components/MainNav";
+import DisclaimerScreen from "./screens/DisclaimerScreen";
 import Workspace, { WORKSPACES, WORKSPACE_ALIASES } from "./screens/Workspaces";
 import { MicNavButton } from "./voice/CopilotParts";
 import { FirstRunTutorial, OfflineBanner, AlertHistory as AlertHistoryScreen } from "./components/LaunchKit";
@@ -543,14 +544,15 @@ function AppInner() {
   // Side menu = the phone's "More": secondary tools only. Home, Markets,
   // Scanner, Options, FII/DII, News and Portfolio sit in the one top row.
   // Dec 23 audit: the phone side menu = the same 5 tools as the laptop More menu.
-  var navItems=MORE_ITEMS.map(function(m){ return {label:m.label,id:m.id}; });
+  // Dec 24 follow-up: the side menu = More: Options, FII/DII, News, Portfolio, the 5 tools and Disclaimer.
+  var navItems=moreItemsFor().map(function(m){ return {label:m.label,id:m.id}; });
   // Daily Market Banner (Download / Share): admin only, its own menu entry, not on Home.
   // Daily Market Banner (admin only) now sits in Settings & Subscription > All tools.
 
   var hp={news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","mtfcandles","marketmood","breakoutscan","smartwatch","pazones","sector","rotation","banner","swing","momentum","practice","heatrotation","calendar","calculators","account","portfolioanalytics"];
+  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","mtfcandles","marketmood","breakoutscan","smartwatch","pazones","sector","rotation","banner","swing","momentum","practice","heatrotation","calendar","calculators","account","portfolioanalytics","disclaimer"];
 
   var wsAlias = WORKSPACE_ALIASES[tab] || null;
   var wsId = WORKSPACES[tab] ? tab : (wsAlias ? wsAlias[0] : null);
@@ -632,6 +634,7 @@ function AppInner() {
         {tab=="rangeintel" ? <StockRange stock={rangeStock} onBack={function(){goBack(rangeBack || "home");}} isPrem={isPrem || isAdmin} setTab={setTab}/> : null}
         {tab=="mtfcandles" ? <MultiTfStation setTab={setTab} mm={mm}/> : null}
         {tab=="marketmood" ? <MarketMood mm={mm} onClose={function(){goBack("home");}}/> : null}
+        {tab=="disclaimer" ? <DisclaimerScreen onBack={function(){goBack("home");}}/> : null}
         {tab=="breakoutscan" ? <BreakoutScanner onStock={openRange} onBack={function(){goBack("home");}}/> : null}
         {KNOWN_TABS.indexOf(tab)==-1 ? <MoreScreen setTab={setTab}/> : null}
       </Suspense>
@@ -680,13 +683,12 @@ function AppInner() {
     <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
       <div ref={colScrollRef} style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
         {/* Dec 24 (his ask, Bloomberg / Investing.com look): phone / tablet = the clean black header
-            (logo | bell, search, orange Get Pro) and, after login, the tab row Home | Markets | Scanner |
-            Options | FII/DII | News, both pinned at the top while the page scrolls. Screens with their own
-            Back bar (Alerts, Guardian, Search, ...) keep it. Full-screen views (Scalper, stock view) hide both. */}
+            (logo | bell, search, orange Get Pro), pinned at the top while the page scrolls.
+            Dec 24 follow-up (his ask): no tab row up here any more; the bottom bar is the one navigation.
+            Screens with their own Back bar (Alerts, Guardian, Search, ...) keep it. Full-screen views hide it. */}
         {!isDesktop && !full ? (
           <div style={{position:"sticky",top:0,zIndex:40}}>
             {tab!="alerts"&&tab!="guardian"&&tab!="optsell"&&tab!="optsellhub"&&tab!="signals"&&tab!="settings"&&tab!="search" ? <AppHeader user={user} isPrem={isPrem || isAdmin} setTab={setTab} onLogin={function(){openLogin(null);}}/> : null}
-            {showMainNav(user) ? <MainNav variant="row" tab={tab} setTab={setTab} isAdmin={isAdmin} onMore={isMobile ? null : function(){setSidebar(true);}}/> : null}
           </div>
         ) : null}
         {/* Dec 23: full-screen views without their own bar get the shared 44px Back bar. */}
@@ -697,9 +699,9 @@ function AppInner() {
       </div>
       {/* BUILD FIX: ExpiryAlertPopup render removed with its import above. */}
       {/* No alert-permission banner on open: alerts ask for permission from Settings and the Watchlist Bot. */}
-      <DisclaimerTicker wrap={!isDesktop && tab=="scalper"}/>
-      {/* Dec 24 (his ask): the phone's fixed 5-icon bottom bar, after login. */}
-      {isMobile && showMainNav(user) && !full ? <BottomNav tab={tab} setTab={setTab} onMore={function(){setSidebar(true);}}/> : null}
+      <DisclaimerTicker onOpen={function(){setTab("disclaimer");}}/>
+      {/* Dec 24 (his ask): the fixed 5-icon bottom bar, after login: the ONE navigation on phone and tablet. */}
+      {!isDesktop && showMainNav(user) && !full ? <BottomNav tab={tab} setTab={setTab} onMore={function(){setSidebar(true);}}/> : null}
       {sidebar?(
         <div style={{position:"absolute",top:0,left:0,right:0,bottom:0,zIndex:200,display:"flex"}}>
           <div style={{width:260,background:theme.c.card,borderRight:"1px solid "+theme.c.border,display:"flex",flexDirection:"column",boxShadow:"4px 0 24px rgba(0,0,0,0.1)"}}>
@@ -724,7 +726,7 @@ function AppInner() {
             <div style={{flex:1,overflowY:"auto",overflowX:"hidden",padding:"8px 0"}}>
               {/* Dec 24: quick places that left the top row and the Home tool cards. */}
               <div style={{display:"flex",flexWrap:"wrap",gap:6,padding:"6px 16px 10px",borderBottom:"1px solid "+theme.c.border2,marginBottom:4}}>
-                {[["portfolio","Portfolio"],["scalper","Scalper Mode"],["voice","Voice Co-Pilot"]].map(function(q){
+                {[["scalper","Scalper Mode"],["voice","Voice Co-Pilot"]].map(function(q){
                   return <button key={q[0]} type="button" onClick={function(){ setTab(q[0]); setSidebar(false); }} style={{background:"none",border:"1px solid "+theme.c.border,borderRadius:6,padding:"6px 10px",fontSize:12,fontWeight:700,color:theme.c.text1,cursor:"pointer",fontFamily:"inherit"}}>{q[1]}</button>;
                 })}
                 <span style={{display:"inline-flex",alignItems:"center",gap:4,border:"1px solid "+theme.c.border,borderRadius:6,paddingRight:8}}><ThemeSwitch color={theme.c.text1}/><span style={{fontSize:12,fontWeight:700,color:theme.c.text1}}>Theme</span></span>
@@ -739,7 +741,6 @@ function AppInner() {
               })}
             </div>
             <div style={{padding:"16px",borderTop:"1px solid "+theme.c.border2}}>
-              <div style={{fontSize:12,color:theme.c.text3,marginBottom:12,lineHeight:1.6}}>! {DISCLAIMER}</div>
               {user ? <button style={{width:"100%",boxSizing:"border-box",background:"rgba(220,38,38,0.08)",border:"1px solid rgba(220,38,38,0.3)",borderRadius:10,padding:"12px",color:theme.c.down,fontSize:12,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}} onClick={logout}>Logout</button> : null}
             </div>
           </div>

@@ -203,9 +203,7 @@ export default function IndexFullPage(props){
         {/* FII / DII - NSE daily report */}
         <div style={{marginTop:16}}><FiiDiiCard/></div>
 
-        <div style={{background:"rgba(249,115,22,0.06)",border:"1px solid rgba(249,115,22,0.15)",borderRadius:10,padding:12,marginTop:16}}>
-          <div style={{fontSize:12,color:theme.c.warn}}>Educational only. Not SEBI registered. Not investment advice.</div>
-        </div>
+        {/* Dec 24 (his ask): no disclaimer box here; the one footer line covers every page. */}
 
       </div>
     </div>

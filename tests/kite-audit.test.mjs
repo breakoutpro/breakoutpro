@@ -70,8 +70,9 @@ test("Portfolio: bundled (not lazy), live LTP else the typed price", function(){
 test("More menu: exactly 5 tools, the same on phone and laptop; old ids open the right workspace", async function(){
   var nav = read("src/components/MainNav.jsx");
   var items = nav.slice(nav.indexOf("export var MORE_ITEMS"), nav.indexOf("export function moreItemsFor"));
-  assert.equal((items.match(/\{ label:/g) || []).length, 5);
-  ["Paper Trading & Journal", "Market Heatmap & Sector Rotation", "Economic Calendar & Corporate Actions", "Trading Calculators", "Settings & Subscription"].forEach(function(l){ assert.ok(items.indexOf(l) > 0, l); });
+  // Dec 24 (his ask): the 5 tools plus the full Disclaimer page.
+  assert.equal((items.match(/\{ label:/g) || []).length, 6);
+  ["Paper Trading & Journal", "Market Heatmap & Sector Rotation", "Economic Calendar & Corporate Actions", "Trading Calculators", "Settings & Subscription", "Disclaimer"].forEach(function(l){ assert.ok(items.indexOf(l) > 0, l); });
   var ws = read("src/screens/Workspaces.jsx");
   ["paper:[\"practice\"", "journal:[\"practice\"", "marketheatmap:[\"heatrotation\"", "rotation:[\"heatrotation\"", "econcalendar:[\"calendar\"", "settings:[\"account\"", "sub:[\"account\""].forEach(function(a){ assert.ok(ws.indexOf(a) > 0, a); });
 });

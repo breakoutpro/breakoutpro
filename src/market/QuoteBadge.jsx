@@ -6,12 +6,14 @@
 import { useTheme } from "../theme/ThemeProvider";
 import { t, useLang } from "../i18n/translations";
 import { istStamp } from "../state/marketTickerModel";
+import { priceStamp } from "./priceStamp.js";
 
 export function badgeText(q, noTime){
   if(!q || q.price == null || q.status == "UNAVAILABLE") return t("md.unavail", "Unavailable");
-  if(q.status == "LIVE") return t("md.live", "Live");
+  // Dec 24 (his ask): "Live \u2022 09:42" or "Close \u2022 23 Dec" beside every price (market/priceStamp.js).
+  var ps = priceStamp(q);
+  if(ps.kind == "live" || ps.kind == "close") return ps.text;
   if(q.status == "STALE") return t("md.stale", "Stale");
-  if(q.closed) return t("md.closed", "Last close");
   // Dec 23 audit: this line used to run the return even when the delay was unknown, which printed
   // "Updated undefined min ago" under GIFT NIFTY. Minutes only when the delay is known; otherwise
   // the clean "Last update HH:MM" from the quote's own time.
@@ -35,7 +37,8 @@ export default function QuoteBadge(props){
   var c = theme.c, q = props.quote;
   var st = q && q.price != null ? q.status : "UNAVAILABLE";
   var col = st == "LIVE" ? c.blue : (st == "DELAYED" ? c.warn : c.text3);
-  var hm = q && st != "UNAVAILABLE" ? stampOf(q.asOf) : null;
+  var kind = priceStamp(q).kind;
+  var hm = q && st != "UNAVAILABLE" && kind != "live" && kind != "close" ? stampOf(q.asOf) : null;
   var stamp = hm ? t("md.asof", { t:hm }) : "";
   return (
     <span title={t("md.delay_note", "Each price shows the time it was last updated.")}

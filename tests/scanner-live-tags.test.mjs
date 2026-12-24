@@ -90,3 +90,26 @@ test("server sends tail + rsiAvg; Scanner and Home use the live re-check; files 
   assert.ok(home.indexOf("if(!rows.length) return null;") > 0, "no breakouts -> no section");
   assert.ok(!/\b(buy|sell|target|stop ?loss)\b/i.test(home), "data words only");
 });
+
+// Real preview data, Dec 24 2026 14:23 IST (Yahoo daily candles + the same quote). The morning case is
+// replayed by dropping today's bar: the live re-check must give the same tags the full-day scan gives.
+var REAL = {
+  BHARTIARTL:{ tail:[[2059.4,2059.4,2013.8,2053.9,8375891],[2053.7,2069,2040.7,2049,3447757],[2050.6,2055,2021.5,2055,3861537],[2050,2069.1,2033.1,2033.8,6417791],[2033.8,2060.5,2004.7,2030.9,7562417],[2022,2038,1988.2,2000,8144854],[1985.1,2028.1,1980.7,2024,4079179],[2022,2022,1993.3,2016.3,3050770],[2022.9,2044.5,2003.5,2021.2,6209892],[2004.6,2022.1,2002.5,2020.8,3069953],[2023.8,2040,1998.2,2038,3718708],[2033.7,2037,1984,2002.4,16147158],[2006,2022,1991,2016.9,5136735],[2022.9,2022.9,1966.9,1990,7227082],[1990.1,1992.8,1971.7,1990,5043776],[1983,1985,1930.6,1937.2,5244292]],
+    ema20:2030.07, ema50:2010.73, rsi:[8.1189,11.2533],
+    q:{ price:1937.1, changePct:-2.6581593, prevClose:1990, open:1983, high:1985, low:1930.6, volume:5244414 }, server:["breakdown"] },
+  JIOFIN:{ tail:[[219.42,221.18,218.01,218.1,6718976],[218.1,218.68,214.75,216.5,9926012],[216.5,217.55,215,217.4,8365236],[217.11,218.88,214,214.3,9700231],[214.7,218,213.5,215.7,10780348],[214.89,215.89,212.65,212.65,7152688],[211.11,214.25,210.01,213.1,7729310],[213.75,215.24,211.61,212.49,6931664],[214.5,214.5,211,212.45,5550317],[212.4,213.9,210.55,210.55,7929142],[212.26,212.65,208.5,211.2,11292518],[212,212.07,209.55,210.12,14487062],[210.12,210.5,204.5,204.5,14976316],[204.61,205.28,200.32,201.78,20590515],[201.78,205.49,201.15,204.5,13170244],[204.33,204.62,201.95,202.54,5844154]],
+    ema20:212.71, ema50:217.85, rsi:[0.7727,1.5271],
+    q:{ price:202.54, changePct:-0.95834476, prevClose:204.5, open:204.33, high:204.62, low:201.95, volume:5844154 }, server:[] }
+};
+
+test("real data: morning replay (daily bar missing) gives the same tags as the full-day scan", function(){
+  Object.keys(REAL).forEach(function(sym){
+    var x = REAL[sym];
+    var m = { sym:sym, date:"2026-12-23", ltp:x.tail[x.tail.length - 2][3], ema20:x.ema20, ema50:x.ema50, rsiAvg:{ last:x.rsi, prev:x.rsi },
+      high52:3000, low52:1, tail:x.tail.slice(0, -1) };
+    var r = liveMover(m, Object.assign({ status:"DELAYED", asOf:NOW }, x.q), NOW);
+    assert.equal(r.date, "2026-12-24", sym);
+    assert.deepEqual(r.tags, x.server, sym + " tags");
+    assert.ok(Math.abs(r.chgPct - x.q.changePct) < 0.01, sym + " % change is the quote's");
+  });
+});

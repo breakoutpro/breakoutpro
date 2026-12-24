@@ -31,6 +31,9 @@ import { parseSymbols } from "../src/utils/scanSymbols.js";
 //            mid and small cap lists (_lib/momentumUniverse.js), each stock
 //            scored 0-100 from daily candles + market headlines
 //            (_lib/momentumScore.js), ranked best first inside each group.
+//  Dec 24: movers (main scan and ?symbols=) also carry "tail" (last 30 daily candles as
+//            [open, high, low, close, volume]) and "rsiAvg" (Wilder averages), so the browser
+//            re-works tags from the live quote with today's candle (src/market/liveScan.js).
 //  breadth - advancing / declining / unchanged count over "movers" (the
 //            scanned NIFTY 50 stocks, NOT the whole exchange). The stock
 //            lists behind it are in "movers" (sorted by the client).

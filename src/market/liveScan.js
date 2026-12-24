@@ -52,7 +52,7 @@ function liveQuote(q){ return q && num(q.price) && q.price > 0 && q.status != "U
 // m: one "movers" row from /api/scanner-data (with tail + rsiAvg). q: the live quote for m.sym.
 // Returns a new row worked out from the live quote, or m itself when the quote cannot be used.
 export function liveMover(m, q, now){
-  if(!m || !liveQuote(q) || !Array.isArray(m.tail) || m.tail.length < LOOKBACK + 1) return m;
+  if(!m || !liveQuote(q) || !Array.isArray(m.tail) || m.tail.length < LOOKBACK) return m;
   var cDay = isoDay(m.date);
   if(cDay == null) return m;
   var qDay = closeSessionDay(num(q.asOf) && q.asOf > 0 ? q.asOf : (num(now) ? now : Date.now()));

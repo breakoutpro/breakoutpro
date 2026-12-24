@@ -51,7 +51,7 @@ export default function HomeLanding(props){
           {LANDING_LINES.map(function(l, i){
             var last = i == LANDING_LINES.length - 1;
             return (
-              <div key={i} style={{fontSize:mobile ? 16 : 19,lineHeight:1.45,fontWeight:last ? 800 : 600,color:last ? c.text1 : c.text2,marginTop:last ? (mobile ? 6 : 8) : 0}}>{l}</div>
+              <div key={i} style={{fontSize:mobile ? 16 : 19,lineHeight:1.45,textWrap:"balance",fontWeight:last ? 800 : 600,color:last ? c.text1 : c.text2,marginTop:last ? (mobile ? 6 : 8) : 0}}>{l}</div>
             );
           })}
         </div>

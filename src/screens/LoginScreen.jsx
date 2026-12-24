@@ -16,7 +16,8 @@ import { BRAND } from "../brand/brandMark";
 // Sign-in logic is unchanged:
 //   - Register: invite code checked on the SERVER (/api/auth verifyCode); no password stored.
 //   - Login: admin checked on the SERVER (/api/auth admin), else a locally registered beta user.
-// props: onLogin(user), onClose (optional), reason (optional line, e.g. which feature needs login)
+// props: onLogin(user), onClose (optional), reason (optional line, e.g. which feature needs login),
+//        mode (optional: "register" opens on Create Account, for the landing Start Free button)
 // Rules: no backtick, no triple-equals, ASCII only (HTML entities for symbols).
 
 function FeatureIcon(p){
@@ -39,7 +40,7 @@ export default function LoginScreen(props){
   var bp = useResponsive().breakpoint;
   var stacked = bp=="xs" || bp=="sm";
 
-  var [mode, setMode] = useState("login");
+  var [mode, setMode] = useState(props.mode == "register" ? "register" : "login");
   var [name, setName] = useState("");
   var [phone, setPhone] = useState("");
   var [pass, setPass] = useState("");
@@ -124,13 +125,10 @@ export default function LoginScreen(props){
         {/* Dec 24 (his ask): his blue B, big and in the middle, BREAKOUT PRO beside it. */}
         <div data-testid="login-logo" style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:stacked ? 12 : 16, marginBottom:stacked ? 14 : 28 }}>
           <BrandMark size={stacked ? 48 : 76}/>
-          <span style={{ display:"flex", flexDirection:"column", gap:stacked ? 4 : 6 }}>
-            <BrandWordmark fontSize={stacked ? 24 : 34}/>
-            <span style={{ fontSize:stacked ? 11 : 13, color:c.text2, fontWeight:600 }}>{BRAND.tagline}</span>
-          </span>
+          <BrandWordmark fontSize={stacked ? 24 : 34}/>
         </div>
         <h1 style={{ margin:0, fontSize:stacked ? 22 : 34, lineHeight:1.15, fontWeight:900, letterSpacing:-0.8, color:c.text1, maxWidth:420 }}>
-          All-in-one trading platform <span style={{ color:c.blue }}>for serious traders</span>
+          Live market data, <span style={{ color:c.blue }}>okka app lo.</span>
         </h1>
         <div style={{ display:"flex", flexDirection:"column", gap:stacked ? 8 : 14, marginTop:stacked ? 14 : 30 }}>
           {features.map(function(f){

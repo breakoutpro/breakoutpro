@@ -30,7 +30,7 @@ import { MicNavButton } from "./voice/CopilotParts";
 import { FirstRunTutorial, OfflineBanner, AlertHistory as AlertHistoryScreen } from "./components/LaunchKit";
 import AlertBanner from "./components/AlertBanner";
 import { ChallengesScreen } from "./screens/InlineScreens";
-import SplashScreen from "./screens/SplashScreen";
+import HomeLanding from "./screens/home/HomeLanding";
 import LoginScreen from "./screens/LoginScreen";
 import AuthButton from "./components/AuthButton";
 import { needsLogin, loginReasonFor, showMainNav } from "./state/authGate";
@@ -306,7 +306,8 @@ function AppInner() {
     try{var s=JSON.parse(localStorage.getItem("bp_sess")||"null");if(s&&s.name&&s.phone)return s;return null;}catch(e){return null;}
   }
   var saved = getSess();
-  var [splash,setSplash] = useState(true);
+  // Dec 24 (his ask): no splash screen. Signed in -> straight onto Home; signed out -> the one
+  // landing page (screens/home/HomeLanding.jsx), drawn full page below.
   // No welcome popup on open: a pro terminal opens straight onto Home.
   var [showTutorial,setShowTutorial] = useState(false);
   var [user,setUser] = useState(saved);
@@ -316,10 +317,19 @@ function AppInner() {
   // Login modal: opened by the Login / Sign Up button or a screen in LOGIN_TABS.
   var [loginOpen,setLoginOpen] = useState(false);
   var [loginReason,setLoginReason] = useState(null);
+  // "register" when the landing page's Start Free button opened the modal.
+  var [loginMode,setLoginMode] = useState("login");
   var pendingTab = useRef(null);
   function openLogin(t){
     pendingTab.current = t || null;
     setLoginReason(loginReasonFor(t, LOGIN_TABS));
+    setLoginMode("login");
+    setLoginOpen(true);
+  }
+  function openSignup(){
+    pendingTab.current = null;
+    setLoginReason(null);
+    setLoginMode("register");
     setLoginOpen(true);
   }
   function closeLogin(){ pendingTab.current = null; setLoginOpen(false); }
@@ -419,7 +429,6 @@ function AppInner() {
   var trialDays  = Math.max(0,7-Math.floor((Date.now()-trialStart)/(1000*60*60*24)));
 
   useEffect(function(){
-    var t=setTimeout(function(){setSplash(false);},1500);
     // Register service worker
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(function(){});
@@ -431,7 +440,6 @@ function AppInner() {
       el.textContent = "@keyframes slideDown{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:translateY(0)}} @keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}} @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}} body{background:var(--bp-bg,#FFFFFF);color:var(--bp-text,#0F172A);} * {-webkit-tap-highlight-color:transparent;} body,table,input,button{font-variant-numeric:tabular-nums;} input,select,textarea{color:var(--bp-text,#0F172A);border-color:var(--bp-border,#E2E8F0);} ::-webkit-scrollbar{width:2px;height:2px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:var(--bp-border,#E2E8F0);border-radius:10px}";
       document.head.appendChild(el);
     }
-    return function(){clearTimeout(t);};
   },[]);
 
   // Browser / gesture Back: show the screen saved in that history entry.
@@ -644,10 +652,19 @@ function AppInner() {
     );
   }
 
-  if(splash) return <SplashScreen onDone={function(){setSplash(false);}}/>;
+  var loginModal = loginOpen ? <LoginScreen key={loginMode} mode={loginMode} onLogin={login} onClose={closeLogin} reason={loginReason}/> : null;
 
-  // No login wall: visitors see the app; the login modal opens on demand.
-  var loginModal = loginOpen ? <LoginScreen onLogin={login} onClose={closeLogin} reason={loginReason}/> : null;
+  // Dec 24 (his ask): one screen on open. Signed out -> only the landing page, full page, with
+  // no app header (the logo shows once). Start Free opens Create Account, Login opens Login.
+  if(!user){
+    var landVariant = (responsive.breakpoint=="xs" || responsive.breakpoint=="sm") ? "mobile" : (responsive.breakpoint=="md" ? "tablet" : "laptop");
+    return (
+      <div>
+        <HomeLanding variant={landVariant} onStart={openSignup} onLogin={function(){openLogin(null);}}/>
+        {loginModal}
+      </div>
+    );
+  }
 
   var tutorialOverlay = showTutorial ? <FirstRunTutorial onClose={function(){setShowTutorial(false);}}/> : null;
 

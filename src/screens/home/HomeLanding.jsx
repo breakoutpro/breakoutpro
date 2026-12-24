@@ -2,29 +2,35 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useLang } from "../../i18n/translations";
 import { landingText } from "./homeLandingLang";
 import { BRAND } from "../../brand/brandMark";
-import { FeatureGlyph } from "../../brand/FeatureIcons";
-import { Accent, LandingFeatureGrid, LandingWhy } from "./HomeLandingSections";
+import { BrandMark, BrandWordmark } from "../../components/BrandLogo";
+import { LandingFeatureGrid, LandingWhy } from "./HomeLandingSections";
 
 // BreakoutPro - home/HomeLanding.jsx
-// Pre-login Home. Dec 18 follow-up (his feedback on the concept build):
-// short, simple and the same on phone and laptop. "About the app" comes
-// first, with no market data before login:
-//   1 hero: brand tagline, "All-in-one trading platform for serious
-//     traders", one short line, 4 icon pills
-//   2 "Powerful features for traders": 8 feature tiles (real features only)
-//   3 "Why traders choose Breakout Pro?" in one row
-// No index ticker, breaking news, market snapshot or daily poster here:
-// those show after login (poster for admins only). No Login button here
-// either: the one Login button is in the header. A feature tile tap opens
-// the login too, because every tool needs login.
-// props: onLogin, variant ("mobile" | "tablet" | "laptop" | "desktop")
+// The ONE screen a signed-out visitor sees when the app opens (Dec 24, his ask:
+// "App open cheyagane rendu screens vastunnayi, okkate chey"). There is no
+// splash screen any more: a signed-in user opens straight onto Home, everyone
+// else opens straight onto this page. App.jsx draws it full page, with no app
+// header, so the logo shows only once.
+//   First screen (fills the window): his blue B + BREAKOUT PRO, his 4 lines
+//   word for word, one big blue "Start Free" button (opens Create Account)
+//   and under it "Already have an account? Login" (opens Login).
+//   Below the first screen, on scroll: the feature cards and the "why" row.
+// No tagline, no "serious traders", no "Powerful features" or "Everything a
+// trader needs" titles, no loading bar, no market data before login.
+// props: onStart (Start Free), onLogin (Login), variant ("mobile" | "tablet" | "laptop" | "desktop")
 // Rules: no backtick, no triple-equals, ASCII only.
 
-export function topMovers(movers, n){
-  return (movers || []).filter(function(r){
-    return r && r.sym && typeof r.chgPct == "number" && isFinite(r.chgPct) && r.chgPct != 0;
-  }).slice().sort(function(a, b){ return Math.abs(b.chgPct) - Math.abs(a.chgPct); }).slice(0, n || 3);
-}
+// His four lines under the logo, word for word (Dec 24).
+export var LANDING_LINES = [
+  "Live market data, okka app lo.",
+  "Breakout scanners, options data, smart alerts.",
+  "Paper trading tho practice chey, journal lo nerchuko.",
+  "No tips. No noise. Real data matrame."
+];
+
+export var START_LABEL = "Start Free";
+export var LOGIN_ASK = "Already have an account?";
+export var LOGIN_LABEL = "Login";
 
 export default function HomeLanding(props){
   var c = useTheme().c;
@@ -32,35 +38,43 @@ export default function HomeLanding(props){
   var mobile = props.variant == "mobile";
   var tablet = props.variant == "tablet";
   var onLogin = function(){ if(props.onLogin) props.onLogin(); };
-  var pills = [["realtime", tx.p1], ["advanced", tx.p2], ["analytics", tx.p3], ["learn", tx.p4]];
+  var onStart = function(){ if(props.onStart) props.onStart(); else onLogin(); };
 
   return (
-    <div data-testid="home-landing" style={{width:"100%",maxWidth:1120,margin:"0 auto",boxSizing:"border-box",padding:mobile ? "14px 2px 24px" : "18px 8px 28px",display:"flex",flexDirection:"column",gap:mobile ? 22 : 28}}>
-      <div data-testid="landing-hero" style={{textAlign:"center",position:"relative"}}>
-        <div aria-hidden="true" style={{position:"absolute",left:"50%",top:-40,transform:"translateX(-50%)",width:mobile ? 280 : 520,height:mobile ? 180 : 240,borderRadius:"50%",background:c.blueSoft,filter:"blur(48px)",pointerEvents:"none"}}></div>
-        <div style={{position:"relative"}}>
-          <div style={{display:"inline-block",fontSize:mobile ? 10.5 : 12,fontWeight:800,letterSpacing:1.4,textTransform:"uppercase",color:c.blue,background:c.blueSoft,border:"1px solid " + c.border,borderRadius:999,padding:mobile ? "5px 11px" : "6px 14px",marginBottom:mobile ? 12 : 16}}>{tx.eyebrow}</div>
-          <h1 aria-label={tx.title} style={{margin:0,fontFamily:BRAND.headFont,fontWeight:800,letterSpacing:mobile ? -0.6 : -1.2,lineHeight:1.08,color:c.text1}}>
-            <span style={{display:"block",fontSize:mobile ? 26 : 42}}>{tx.t1}</span>
-            <span style={{display:"block",fontSize:mobile ? 30 : 50,marginTop:2}}><Accent text={tx.t2} color={c.blue}/></span>
-          </h1>
-          <div style={{fontSize:mobile ? 14 : 17,color:c.text2,fontWeight:500,lineHeight:1.5,margin:mobile ? "12px auto 0" : "16px auto 0",maxWidth:620}}>
-            <Accent text={tx.short} color={c.up}/>
-          </div>
-          <div data-testid="landing-pills" style={{display:"flex",flexWrap:"wrap",justifyContent:"center",gap:mobile ? 8 : 12,marginTop:mobile ? 14 : 20}}>
-            {pills.map(function(p){
-              return (
-                <span key={p[0]} style={{display:"inline-flex",alignItems:"center",gap:7,fontSize:mobile ? 11.5 : 13,fontWeight:800,color:c.text1,background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:mobile ? "7px 10px" : "8px 13px"}}>
-                  <FeatureGlyph id={p[0]} size={mobile ? 16 : 18} color={BRAND.logoBlue} stroke={2}/>{p[1]}
-                </span>
-              );
-            })}
+    <div data-testid="home-landing" style={{width:"100%",minHeight:"100vh",background:c.bg,color:c.text1,fontFamily:"Inter,Arial,sans-serif",boxSizing:"border-box"}}>
+      <section data-testid="landing-hero" style={{minHeight:"100vh",boxSizing:"border-box",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",textAlign:"center",padding:mobile ? "32px 22px" : "48px 24px"}}>
+        <div data-testid="landing-logo" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:mobile ? 12 : 16}}>
+          <BrandMark size={mobile ? 46 : 64}/>
+          <BrandWordmark fontSize={mobile ? 26 : 36}/>
+        </div>
+        <div data-testid="landing-lines" style={{display:"flex",flexDirection:"column",gap:mobile ? 8 : 10,marginTop:mobile ? 26 : 34,maxWidth:560}}>
+          {LANDING_LINES.map(function(l, i){
+            var last = i == LANDING_LINES.length - 1;
+            return (
+              <div key={i} style={{fontSize:mobile ? 16 : 19,lineHeight:1.45,fontWeight:last ? 800 : 600,color:last ? c.text1 : c.text2,marginTop:last ? (mobile ? 6 : 8) : 0}}>{l}</div>
+            );
+          })}
+        </div>
+        <div style={{width:"100%",maxWidth:mobile ? 360 : 380,marginTop:mobile ? 34 : 42}}>
+          <button type="button" data-testid="landing-start" onClick={onStart}
+            style={{width:"100%",height:mobile ? 54 : 58,border:"none",borderRadius:14,background:BRAND.logoBlue,color:"#FFFFFF",fontSize:mobile ? 18 : 19,fontWeight:800,letterSpacing:0.2,cursor:"pointer",fontFamily:BRAND.headFont,boxShadow:"0 8px 24px rgba(37,99,235,0.28)"}}>
+            {START_LABEL}
+          </button>
+          <div data-testid="landing-login" style={{marginTop:16,fontSize:mobile ? 14 : 15,color:c.text2,fontWeight:500}}>
+            {LOGIN_ASK}{" "}
+            <button type="button" onClick={onLogin}
+              style={{background:"none",border:"none",padding:0,color:BRAND.logoBlue,fontSize:"inherit",fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>{LOGIN_LABEL}</button>
           </div>
         </div>
-      </div>
+      </section>
 
-      <LandingFeatureGrid title={tx.feat} mobile={mobile} tablet={tablet} onLogin={onLogin}/>
-      <LandingWhy title={tx.why} mobile={mobile} items={[tx.w1, tx.w2, tx.w3, tx.w4, tx.w5]}/>
+      <div data-testid="landing-below" style={{width:"100%",maxWidth:1120,margin:"0 auto",boxSizing:"border-box",padding:mobile ? "8px 14px 32px" : "8px 24px 48px",display:"flex",flexDirection:"column",gap:mobile ? 22 : 28}}>
+        <LandingFeatureGrid mobile={mobile} tablet={tablet} onLogin={onLogin}/>
+        <LandingWhy title={tx.why} mobile={mobile} items={[tx.w1, tx.w2, tx.w3, tx.w4, tx.w5]}/>
+        <div style={{fontSize:11,color:c.text3,textAlign:"center",lineHeight:1.5}}>
+          Analysis &amp; education only. Not a broker, not SEBI registered, not investment advice.
+        </div>
+      </div>
     </div>
   );
 }

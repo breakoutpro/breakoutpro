@@ -213,7 +213,8 @@ var GLOBAL_SYMS = {
 // Secondary macro context for the Early Direction panel. Fetched inside the
 // SAME batched quote request as GLOBAL_SYMS (no extra upstream call) and kept
 // out of the Global Markets grid so that card is unchanged.
-var MACRO_SYMS = { natGas:"NG=F" };
+// Dec 24 (his ask): USD/INR for the 6th Top Securities card on laptop / desktop (Yahoo INR=X).
+var MACRO_SYMS = { natGas:"NG=F", usdinr:"INR=X" };
 
 // NSE sector indices. Distinct from core indices (no Bank Nifty duplicate -
 // that already lives in the core group as an owned index, not a sector).
@@ -429,6 +430,18 @@ export default async function handler(req, res){
       macro.natGas = { ltp: Math.round(ngq.regularMarketPrice*100)/100, chgPct: ngq.regularMarketChangePercent!=null ? Math.round(ngq.regularMarketChangePercent*100)/100 : null, ts:ngTs, freshness:classifyGeneric(ngTs) };
     }
   }catch(e){ macro.natGas = null; }
+  // USD/INR spot (same shared batch). Missing -> null, and the app hides its card.
+  macro.usdinr = null;
+  try{
+    var fxq = (CACHE.global || {})[MACRO_SYMS.usdinr];
+    if(fxq && fxq.regularMarketPrice!=null){
+      var fxTs = fxq.regularMarketTime ? fxq.regularMarketTime*1000 : null;
+      macro.usdinr = { ltp: Math.round(fxq.regularMarketPrice*10000)/10000,
+        chg: fxq.regularMarketChange!=null ? Math.round(fxq.regularMarketChange*10000)/10000 : null,
+        chgPct: fxq.regularMarketChangePercent!=null ? Math.round(fxq.regularMarketChangePercent*100)/100 : null,
+        ts:fxTs, freshness:classifyGeneric(fxTs) };
+    }
+  }catch(e){ macro.usdinr = null; }
   // Crude Oil realized volatility: stdev of the last 10 daily % returns, from
   // WTI daily closes (one cached history request, same endpoint as the rest).
   try{

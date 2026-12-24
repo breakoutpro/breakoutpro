@@ -8,6 +8,7 @@ import { MATRIX_CHIPS, matrixRows, filterMatrix, chipCounts, topGainers, byGain,
 import MiniCandles from "../components/MiniCandles";
 import { ScannerProLock, AddStockBox } from "./scanner/ScannerParts";
 import QuoteRow from "../components/flat/QuoteRow";
+import { changeText, changeDir } from "../market/priceFormat.js";
 import { quoteSubtitle } from "../market/sectorOf";
 import { useLiveRows } from "../market/useLiveRows";
 
@@ -81,11 +82,12 @@ function LiveScanner(props){
   function open(sym){ if(props.onStock) props.onStock({ sym:sym }); }
   function addStock(sym){ custom.add(sym); setView("custom"); setSel([]); }
   function drop(e, sym){ e.stopPropagation(); custom.remove(sym); }
-  var cols = "26px minmax(96px,1fr) 92px 78px 64px 56px 170px minmax(0,2fr)";
+  var cols = "26px minmax(96px,1fr) 92px 150px 64px 56px 170px minmax(0,2fr)";
   var pill = function(on){ return { background:on ? c.blue : "none", border:"1px solid " + (on ? c.blue : c.border), borderRadius:16, padding:"5px 11px", color:on ? "#FFFFFF" : c.text2, fontSize:12, fontWeight:on ? 800 : 600, cursor:"pointer", fontFamily:"inherit", flexShrink:0, whiteSpace:"nowrap" }; };
   function chg(r){
-    var up = typeof r.chgPct == "number" && r.chgPct >= 0;
-    return { color:typeof r.chgPct == "number" ? (up ? c.up : c.down) : c.text3, text:typeof r.chgPct == "number" ? (up ? "+" : "") + r.chgPct.toFixed(2) + "%" : "--" };
+    // Dec 24 (his ask): one format everywhere: "\u25BC -194.20 (-0.76%)".
+    var txt = changeText(r.change, r.chgPct, r.ltp), d = changeDir(r.change, r.chgPct);
+    return { color:txt ? (d > 0 ? c.up : (d < 0 ? c.down : c.text2)) : c.text3, text:txt || "--" };
   }
   function x(sym){
     if(!isMine) return null;
@@ -136,7 +138,7 @@ function LiveScanner(props){
         {rows.length && !mobile ? (
           <div data-testid="scanner-flat-table" style={{ borderTop:"1px solid " + c.border }}>
             <div style={{ display:"grid", gridTemplateColumns:cols, gap:10, padding:"8px 12px", fontSize:10.5, fontWeight:800, color:c.text3, borderBottom:"1px solid " + c.border, position:"sticky", top:0, background:c.bg, letterSpacing:0.4 }}>
-              <span>#</span><span>SYMBOL</span><span style={{ textAlign:"right" }}>LTP</span><span style={{ textAlign:"right" }}>% CHG</span><span style={{ textAlign:"right" }}>VOL x</span><span style={{ textAlign:"right" }}>RSI</span><span>CANDLE</span><span>FILTERS</span>
+              <span>#</span><span>SYMBOL</span><span style={{ textAlign:"right" }}>LTP</span><span style={{ textAlign:"right" }}>CHG (%)</span><span style={{ textAlign:"right" }}>VOL x</span><span style={{ textAlign:"right" }}>RSI</span><span>CANDLE</span><span>FILTERS</span>
             </div>
             {rows.map(function(r, i){
               var g = chg(r);
@@ -146,7 +148,7 @@ function LiveScanner(props){
                   <span style={{ color:c.text3, fontWeight:800 }}>{i + 1}</span>
                   <span style={{ fontWeight:800, display:"flex", alignItems:"center" }}>{r.sym}{x(r.sym)}</span>
                   <span style={{ textAlign:"right", lineHeight:1.2 }}>{fmt(r.ltp, 2)}{r.stamp ? <span data-testid="price-stamp" style={{ display:"block", fontSize:10, fontWeight:700, color:r.live ? c.up : c.text3, whiteSpace:"nowrap" }}>{r.stamp}</span> : null}</span>
-                  <span style={{ textAlign:"right", fontWeight:800, color:g.color }}>{g.text}</span>
+                  <span style={{ textAlign:"right", fontWeight:800, color:g.color, whiteSpace:"nowrap" }}>{g.text}</span>
                   <span style={{ textAlign:"right", color:r.volRatio >= 1.5 ? c.warn : c.text2 }}>{fmt(r.volRatio, 1)}</span>
                   <span style={{ textAlign:"right", color:c.text2 }}>{fmt(r.rsi14, 0)}</span>
                   <MiniCandles mini={r.mini} tag={r.candleTag}/>

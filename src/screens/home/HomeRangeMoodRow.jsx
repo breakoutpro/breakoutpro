@@ -39,7 +39,7 @@ export default function HomeRangeMoodRow(props){
 }
 
 function shell(c, wide){
-  return {display:"flex",flexDirection:"column",alignItems:"stretch",width:"100%",minWidth:0,height:"100%",textAlign:"left",background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:wide ? "11px 14px" : "9px 9px",cursor:"pointer",fontFamily:"inherit",color:c.text1,boxSizing:"border-box"};
+  return {display:"flex",flexDirection:"column",alignItems:"stretch",width:"100%",minWidth:0,height:"100%",textAlign:"left",background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:wide ? "16px" : "9px 9px",cursor:"pointer",fontFamily:"inherit",color:c.text1,boxSizing:"border-box"};
 }
 
 function Caption(props){
@@ -53,17 +53,38 @@ function RangeCard(props){
   var resLine = r.res != null ? tx.res + " " + fmtLevel(r.res) + " \u2022 " + r.resPts + " pts" + (props.wide ? " " + tx.away : "") : tx.high3m + " " + fmtLevel(r.high3m);
   var supLine = r.sup != null ? tx.sup + " " + fmtLevel(r.sup) : tx.low3m + " " + fmtLevel(r.low3m);
   var small = { fontSize:props.wide ? 13 : 11, letterSpacing:props.wide ? 0 : -0.15, fontWeight:600, color:c.text2, marginTop:2, fontVariantNumeric:"tabular-nums" };
+  var dotLeft = "clamp(0px, calc(" + r.pos + "% - 6px), calc(100% - 12px))";
+  var bar = (
+    <span aria-hidden="true" style={{display:"block",width:"100%",marginTop:"auto",paddingTop:props.wide ? 10 : 9}}>
+      <span data-testid="home-range-bar" style={{position:"relative",display:"block",width:"100%",height:6,borderRadius:3,background:c.border}}>
+        <span data-testid="home-range-dot" data-pos={r.pos} style={{position:"absolute",top:-3,left:dotLeft,width:12,height:12,borderRadius:6,background:c.blue,border:"2px solid " + c.card,boxSizing:"border-box"}}/>
+      </span>
+    </span>
+  );
+  // Dec 24 (his ask, PC): a shorter card. Laptop / desktop puts the state and both levels on one
+  // line under the caption ("NIFTY near support  Resistance 25,424 . 96 pts away  Support 25,248 .
+  // 80 pts away"), so the card is two text lines and the bar. The phone keeps its four lines.
+  if(props.wide){
+    var supWide = r.sup != null ? tx.sup + " " + fmtLevel(r.sup) + " \u2022 " + r.supPts + " pts " + tx.away : supLine;
+    return (
+      <button type="button" data-testid="home-range-card" onClick={props.go} title={tx.rangeTitle} style={shell(c, true)}>
+        <Caption c={c} text={tx.rangeTitle}/>
+        <span style={Object.assign({display:"flex",alignItems:"baseline",gap:14,marginTop:4,minWidth:0}, ONE_LINE)}>
+          <span style={{fontSize:15,fontWeight:800,color:headCol,flexShrink:0}}>{head}</span>
+          <span style={Object.assign({}, small, {marginTop:0,flexShrink:1,minWidth:0}, ONE_LINE)}>{resLine}</span>
+          <span style={Object.assign({}, small, {marginTop:0,flexShrink:1,minWidth:0}, ONE_LINE)}>{supWide}</span>
+        </span>
+        {bar}
+      </button>
+    );
+  }
   return (
     <button type="button" data-testid="home-range-card" onClick={props.go} title={tx.rangeTitle} style={shell(c, props.wide)}>
       <Caption c={c} text={tx.rangeTitle}/>
       <span style={Object.assign({display:"block",fontSize:props.wide ? 15 : 13,fontWeight:800,color:headCol,marginTop:3}, ONE_LINE)}>{head}</span>
       <span style={Object.assign({display:"block"}, small, ONE_LINE)}>{resLine}</span>
       <span style={Object.assign({display:"block"}, small, ONE_LINE)}>{supLine}</span>
-      <span aria-hidden="true" style={{display:"block",width:"100%",marginTop:"auto",paddingTop:9}}>
-        <span data-testid="home-range-bar" style={{position:"relative",display:"block",width:"100%",height:6,borderRadius:3,background:c.border}}>
-          <span style={{position:"absolute",top:-3,left:"calc(" + r.pos + "% - 6px)",width:12,height:12,borderRadius:6,background:c.blue,border:"2px solid " + c.card,boxSizing:"border-box"}}/>
-        </span>
-      </span>
+      {bar}
     </button>
   );
 }
@@ -72,6 +93,30 @@ function MoodCard(props){
   var c = props.c, tx = props.tx, m = props.m;
   var col = m.tone == "down" ? c.down : (m.tone == "up" ? c.up : c.gold);
   var reasons = m.reasons.map(function(k){ return tx[k]; }).join(" \u2022 ");
+  var moodBar = (
+    <span aria-hidden="true" style={{display:"block",width:"100%",marginTop:"auto",paddingTop:props.wide ? 10 : 9}}>
+      <span style={{position:"relative",display:"block",width:"100%",height:6,borderRadius:3,background:c.border,overflow:"hidden"}}>
+        <span style={{position:"absolute",left:0,top:0,bottom:0,width:m.score + "%",background:col,borderRadius:3}}/>
+      </span>
+    </span>
+  );
+  // Dec 24 (his ask, PC): same short shape as the range card: caption, then "Neutral 55/100" and the
+  // reason line on one line, then the bar.
+  if(props.wide){
+    return (
+      <button type="button" data-testid="home-mood-card" onClick={props.go} title={tx.moodTitle} style={shell(c, true)}>
+        <Caption c={c} text={tx.moodTitle}/>
+        <span style={Object.assign({display:"flex",alignItems:"baseline",gap:14,marginTop:4,minWidth:0,fontVariantNumeric:"tabular-nums"}, ONE_LINE)}>
+          <span style={{flexShrink:0}}>
+            <span data-testid="home-mood-word" style={{fontSize:15,fontWeight:800,color:col}}>{tx[m.wordKey]}</span>
+            <span style={{fontSize:15,fontWeight:800,color:col,marginLeft:6}}>{m.score}<span style={{fontSize:12,fontWeight:700,color:c.text3}}>/100</span></span>
+          </span>
+          {reasons ? <span data-testid="home-mood-reasons" style={Object.assign({fontSize:13,fontWeight:600,color:c.text2,minWidth:0}, ONE_LINE)}>{reasons}</span> : null}
+        </span>
+        {moodBar}
+      </button>
+    );
+  }
   return (
     <button type="button" data-testid="home-mood-card" onClick={props.go} title={tx.moodTitle} style={shell(c, props.wide)}>
       <Caption c={c} text={tx.moodTitle}/>
@@ -80,11 +125,7 @@ function MoodCard(props){
         <span style={{fontSize:props.wide ? 15 : 13,fontWeight:800,color:col,marginLeft:6}}>{m.score}<span style={{fontSize:props.wide ? 12 : 11,fontWeight:700,color:c.text3}}>/100</span></span>
       </span>
       {reasons ? <span data-testid="home-mood-reasons" style={{display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden",fontSize:props.wide ? 13 : 11,fontWeight:600,color:c.text2,marginTop:2,lineHeight:1.35}}>{reasons}</span> : null}
-      <span aria-hidden="true" style={{display:"block",width:"100%",marginTop:"auto",paddingTop:9}}>
-        <span style={{position:"relative",display:"block",width:"100%",height:6,borderRadius:3,background:c.border,overflow:"hidden"}}>
-          <span style={{position:"absolute",left:0,top:0,bottom:0,width:m.score + "%",background:col,borderRadius:3}}/>
-        </span>
-      </span>
+      {moodBar}
     </button>
   );
 }

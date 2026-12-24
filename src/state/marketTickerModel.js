@@ -133,6 +133,34 @@ function globalItem(out, def, data, now){
   return out;
 }
 
+// Dec 24 (his ask): USD/INR for the 6th Top Securities card on laptop / desktop, from the payload's
+// macro.usdinr (Yahoo INR=X). Same item shape as the strip; unavailable when the feed sent nothing.
+export function usdInrItem(data, now){
+  var out = { key:"USDINR", label:"USD/INR", route:null, kind:"fx", state:"unavailable",
+              value:null, chgPct:null, chgAbs:null, dir:"neutral", asOf:null };
+  var q = data && data.macro ? data.macro.usdinr : null;
+  if(!q || !isNum(q.ltp) || q.ltp <= 0) return out;
+  out.value = q.ltp;
+  out.asOf = istStamp(isNum(q.ts) ? q.ts : null, now != null ? now : Date.now());
+  out.state = q.freshness == "LIVE" || q.freshness == "DELAYED" ? "delayed" : "lastconfirmed";
+  if(isNum(q.chgPct)){ out.chgPct = q.chgPct; out.dir = q.chgPct > 0 ? "up" : (q.chgPct < 0 ? "down" : "neutral"); }
+  if(isNum(q.chg)) out.chgAbs = q.chg;
+  return out;
+}
+
+// Dec 24 (his ask, PC wasted space): the Top Securities cards. Phone: NIFTY 50, SENSEX, BANK NIFTY,
+// GIFT NIFTY. Laptop / desktop (opts.wide): the same plus INDIA VIX and USD/INR, 6 cards across the
+// full width. A card with no data (state unavailable, e.g. GIFT NIFTY with no feed) is left out.
+export var SECURITY_KEYS = ["NIFTY", "SENSEX", "BANKNIFTY", "GIFT"];
+export var SECURITY_KEYS_WIDE = ["NIFTY", "SENSEX", "BANKNIFTY", "GIFT", "VIX", "USDINR"];
+export function securityItems(data, opts){
+  opts = opts || {};
+  var all = buildTickerItems(data, opts).concat([usdInrItem(data, opts.now)]);
+  var keys = opts.wide ? SECURITY_KEYS_WIDE : SECURITY_KEYS;
+  return keys.map(function(k){ return all.filter(function(it){ return it.key == k; })[0]; })
+    .filter(function(x){ return x && x.state != "unavailable"; });
+}
+
 export function stateLabel(state){
   if(state == "live") return "LIVE";
   if(state == "delayed") return "UPDATED";

@@ -3,8 +3,8 @@ import { useTheme } from "../theme/ThemeProvider";
 import { useMarketData } from "../state/MarketDataContext.jsx";
 import { useGiftNifty } from "../hooks/useGiftNifty";
 import { useIndexSparks, sparkPoints } from "../hooks/useIndexSparks";
-import { orderedIndexItems } from "./IndexStrip";
-import { formatTickerValue } from "../state/marketTickerModel";
+import { securityItems } from "../state/marketTickerModel";
+import { fmtPrice, changeText, changeDir } from "../market/priceFormat.js";
 import { closeSessionDay, dayLabel } from "../market/priceStamp";
 
 // Dec 24 (his ask): "Live \u2022 09:42" / "Close \u2022 23 Dec" beside the prices, from the NIFTY item.
@@ -27,25 +27,28 @@ export function stripStamp(it, now){
 // props: setTab, onIndex(key) (optional; default opens the item's route), flat (desktop: no band)
 // Rules: no backtick, no triple-equals, ASCII only.
 
-var KEYS = ["NIFTY", "SENSEX", "BANKNIFTY", "GIFT"];
-var SPARK_KEYS = ["NIFTY", "SENSEX", "BANKNIFTY"];
+// Dec 24 (his ask, PC wasted space): on laptop / desktop (flat) the strip is 6 cards that share the
+// full width (INDIA VIX and USD/INR added); the phone keeps its 4 cards in a side scroll. Every card
+// shows "25,331.80" then "\u25BC -194.20 (-0.76%)". A card with no data (e.g. GIFT NIFTY with no
+// feed) is not drawn at all; while the first answer is on its way a card shows "--".
+// Card list: state/marketTickerModel.js securityItems().
+var SPARK_KEYS = ["NIFTY", "SENSEX", "BANKNIFTY", "VIX"];
 var UP = "#2BD06B", DOWN = "#FF5A5A";
 
-export function topSecurityItems(data, opts){
-  var all = orderedIndexItems(data, opts);
-  return KEYS.map(function(k){ return all.filter(function(it){ return it.key == k; })[0]; }).filter(function(x){ return x; });
-}
+export function topSecurityItems(data, opts){ return securityItems(data, opts); }
 
 export default function TopSecurities(props){
   var c = useTheme().c;
   var dark = c.scheme == "dark";
   var mm = useMarketData();
   var gift = useGiftNifty();
-  var sparks = useIndexSparks(SPARK_KEYS);
+  var sparks = useIndexSparks(props.flat ? SPARK_KEYS : SPARK_KEYS.slice(0, 3));
   var [now, setNow] = useState(Date.now());
   useEffect(function(){ var id = setInterval(function(){ setNow(Date.now()); }, 15000); return function(){ clearInterval(id); }; }, []);
   var failed = mm && (mm.status == "error" || mm.status == "offline") && !mm.data;
-  var items = topSecurityItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed, gift:gift });
+  var wide = !!props.flat;
+  var items = topSecurityItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed, gift:gift, wide:wide });
+  if(!items.length) return null;
   var go = props.setTab || function(){};
   var stamp = stripStamp(items.filter(function(x){ return x.key == "NIFTY"; })[0], now);
   var cardBg = dark ? "#232B3B" : "#14181F";
@@ -57,23 +60,24 @@ export default function TopSecurities(props){
         <span style={{fontSize:15,fontWeight:900,color:c.text1,letterSpacing:-0.1}}>Top Securities</span>
         {stamp ? <span data-testid="top-sec-stamp" style={{fontSize:11.5,fontWeight:700,color:stamp.charAt(0) == "L" ? c.up : c.text3,whiteSpace:"nowrap"}}>{stamp}</span> : null}
       </div>
-      <div style={{display:"flex",gap:10,overflowX:"auto",padding:"0 14px",scrollbarWidth:"none",WebkitOverflowScrolling:"touch"}}>
+      <div style={wide ? {display:"grid",gridTemplateColumns:"repeat(" + items.length + ", minmax(0, 1fr))",gap:10,padding:"0 14px"}
+        : {display:"flex",gap:10,overflowX:"auto",padding:"0 14px",scrollbarWidth:"none",WebkitOverflowScrolling:"touch"}}>
         {items.map(function(it){
           var has = it.value != null && it.state != "unavailable" && it.state != "loading";
           var pct = has && typeof it.chgPct == "number" && isFinite(it.chgPct) ? it.chgPct : null;
-          var up = pct != null && pct > 0, down = pct != null && pct < 0;
-          var col = up ? UP : (down ? DOWN : "#AEB7C6");
-          var val = has ? formatTickerValue(it.value) : (it.key == "GIFT" ? "No feed" : "--");
+          var dir = has ? changeDir(it.chgAbs, pct) : 0;
+          if(it.key == "VIX") dir = -dir; // VIX up = red
+          var col = dir > 0 ? UP : (dir < 0 ? DOWN : "#AEB7C6");
+          var val = has ? fmtPrice(it.value, it.digits) : "--";
+          var chg = has ? changeText(it.chgAbs, pct, it.value, it.digits) : "";
           var pts = sparkPoints(sparks[it.key], 132, 26);
           var tap = props.onIndex ? function(){ props.onIndex(it.key); } : (it.route ? function(){ go(it.route); } : null);
           return (
             <button key={it.key} type="button" data-testid={"top-sec-" + it.key} onClick={tap || undefined} title={it.label}
-              style={{flex:"0 0 auto",width:props.flat ? 188 : 164,textAlign:"left",background:cardBg,border:cardBd,borderRadius:10,padding:"9px 12px 8px",cursor:tap ? "pointer" : "default",fontFamily:"inherit",color:"#FFFFFF",boxSizing:"border-box"}}>
-              <div style={{fontSize:13,fontWeight:800,color:"#FFFFFF",whiteSpace:"nowrap"}}>{it.label}</div>
-              <div style={{display:"flex",alignItems:"baseline",gap:6,marginTop:3,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>
-                <span style={{fontSize:14.5,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6"}}>{val}</span>
-                {pct != null ? <span style={{fontSize:12.5,fontWeight:800,color:col}}>{up ? "\u25B2" : (down ? "\u25BC" : "")}{Math.abs(pct).toFixed(2)}%</span> : null}
-              </div>
+              style={{flex:wide ? "1 1 0" : "0 0 auto",width:wide ? "auto" : 164,minWidth:0,textAlign:"left",background:cardBg,border:cardBd,borderRadius:10,padding:"9px 12px 8px",cursor:tap ? "pointer" : "default",fontFamily:"inherit",color:"#FFFFFF",boxSizing:"border-box"}}>
+              <div style={{fontSize:13,fontWeight:800,color:"#FFFFFF",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{it.label}</div>
+              <div style={{fontSize:14.5,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6",marginTop:3,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{val}</div>
+              {chg ? <div data-testid="top-sec-chg" style={{fontSize:12,fontWeight:800,color:col,marginTop:1,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{chg}</div> : null}
               <svg width="100%" height="26" viewBox="0 0 132 26" preserveAspectRatio="none" aria-hidden="true" style={{display:"block",marginTop:5}}>
                 {pts ? <polyline points={pts} fill="none" stroke={col} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
                   : <line x1="0" y1="13" x2="132" y2="13" stroke="#3A4558" strokeWidth="1" strokeDasharray="3 4"/>}

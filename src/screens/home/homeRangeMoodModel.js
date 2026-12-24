@@ -123,20 +123,63 @@ export function fmtLevel(v){
 // Dec 24 live check (9:20 AM): NIFTY 25,435 sat inside a tested support band centred at 25,511, and
 // the next tested support was 22,276, 3,000 points away. So a tested level counts by price, not by
 // which list found it (a broken support is the resistance overhead, a cleared resistance is the
-// floor): resistance = the nearest tested level above the price, support = the nearest below;
-// with none on a side, the 3-month high / low. Pure, for tests.
-// levels: [{ level }]; returns { res, resKind, sup, supKind } (kind "level" | "edge" | null).
-export function pickLevels(levels, ltp, high3m, low3m){
-  var res = null, sup = null;
-  (levels || []).forEach(function(x){
-    var v = x && isNum(x.level) ? x.level : null;
-    if(v == null) return;
-    if(v > ltp && (res == null || v < res)) res = v;
-    if(v < ltp && (sup == null || v > sup)) sup = v;
+// floor): resistance = the nearest tested level above the price, support = the nearest below.
+// Dec 24 (his ask, 10:45 AM): at 25,328 the only tested support left was 22,276 again. A level more
+// than MAX_LEVEL_PCT away is not "near", so the card then uses the nearest swing low / high of the
+// recent daily candles (a candle whose low / high is beyond its 2 neighbours on each side), and only
+// with none of those the 3-month high / low. Pure, for tests.
+// levels: [{ level }]; swings: { highs:[n], lows:[n] } (optional).
+// Returns { res, resKind, sup, supKind } (kind "level" | "swing" | "edge" | null).
+export var MAX_LEVEL_PCT = 2.5;
+
+function nearestAbove(list, ltp, maxPct){
+  var best = null;
+  (list || []).forEach(function(v){
+    if(!isNum(v) || v <= ltp) return;
+    if(maxPct != null && (v - ltp) / ltp * 100 > maxPct) return;
+    if(best == null || v < best) best = v;
   });
-  var out = { res:res, resKind:res != null ? "level" : null, sup:sup, supKind:sup != null ? "level" : null };
-  if(out.res == null && isNum(high3m) && high3m > ltp){ out.res = high3m; out.resKind = "edge"; }
-  if(out.sup == null && isNum(low3m) && low3m < ltp){ out.sup = low3m; out.supKind = "edge"; }
+  return best;
+}
+function nearestBelow(list, ltp, maxPct){
+  var best = null;
+  (list || []).forEach(function(v){
+    if(!isNum(v) || v >= ltp) return;
+    if(maxPct != null && (ltp - v) / ltp * 100 > maxPct) return;
+    if(best == null || v > best) best = v;
+  });
+  return best;
+}
+
+// Swing highs / lows of daily candles: a candle whose high (low) is above (below) the 2 candles on
+// each side. The last 2 candles cannot be confirmed yet and are left out. Pure.
+export function swingPoints(candles, k){
+  var n = k || 2, cs = (candles || []).filter(function(c){ return c && isNum(c.h) && isNum(c.l); });
+  var highs = [], lows = [];
+  for(var i = n; i < cs.length - n; i++){
+    var hi = true, lo = true;
+    for(var j = 1; j <= n; j++){
+      if(!(cs[i].h > cs[i - j].h && cs[i].h > cs[i + j].h)) hi = false;
+      if(!(cs[i].l < cs[i - j].l && cs[i].l < cs[i + j].l)) lo = false;
+    }
+    if(hi) highs.push(cs[i].h);
+    if(lo) lows.push(cs[i].l);
+  }
+  return { highs:highs, lows:lows };
+}
+
+export function pickLevels(levels, ltp, high3m, low3m, swings){
+  var lv = (levels || []).map(function(x){ return x && isNum(x.level) ? x.level : null; }).filter(isNum);
+  var sw = swings || { highs:[], lows:[] };
+  var out = { res:null, resKind:null, sup:null, supKind:null };
+  var r = nearestAbove(lv, ltp, MAX_LEVEL_PCT);
+  if(r != null){ out.res = r; out.resKind = "level"; }
+  else if((r = nearestAbove(sw.highs, ltp, null)) != null){ out.res = r; out.resKind = "swing"; }
+  else if(isNum(high3m) && high3m > ltp){ out.res = high3m; out.resKind = "edge"; }
+  var s = nearestBelow(lv, ltp, MAX_LEVEL_PCT);
+  if(s != null){ out.sup = s; out.supKind = "level"; }
+  else if((s = nearestBelow(sw.lows, ltp, null)) != null){ out.sup = s; out.supKind = "swing"; }
+  else if(isNum(low3m) && low3m < ltp){ out.sup = low3m; out.supKind = "edge"; }
   return out;
 }
 
@@ -156,7 +199,7 @@ export function niftyRange(data){
   var m = analyzeRange(candles, ltp);
   if(!m || !m.ok) return null;
 
-  var lv = pickLevels((m.resistance || []).concat(m.support || []), ltp, m.high, m.low);
+  var lv = pickLevels((m.resistance || []).concat(m.support || []), ltp, m.high, m.low, swingPoints(candles, 2));
   var res = lv.res, resKind = lv.resKind, sup = lv.sup, supKind = lv.supKind;
 
   var state;

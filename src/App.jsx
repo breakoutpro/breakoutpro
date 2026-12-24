@@ -107,7 +107,9 @@ var SwingScreen = lazyR(function(){ return import("./screens/SwingScreen"); });
 var MomentumScreen = lazyR(function(){ return import("./screens/MomentumScreen"); });
 var SocialStudio = lazyR(function(){ return import("./screens/SocialStudio"); });
 var MorningPulse = lazyR(function(){ return import("./screens/MorningPulse"); });
-var WatchlistScreen = lazyR(function(){ return import("./screens/Watchlist"); });
+// Dec 24 (his ask): Watchlist is a main tab, so it ships with the app (no separate file to wait for
+// and no "taking longer than usual" screen); its prices open from the quote cache.
+import WatchlistScreen from "./screens/Watchlist";
 var ChartPatterns = lazyR(function(){ return import("./screens/ChartPatterns"); });
 
 // Lazy load for heavy/less-used screens

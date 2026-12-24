@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useTheme } from "../theme/ThemeProvider";
-import { SectorDetail, fmtPrice, fmtPct } from "./MarketsUI";
+import { SectorDetail, fmtPrice, fmtPct, fmtChg } from "./MarketsUI";
 import IndexFullPage from "./IndexFullPage";
 import MarketsTop from "./MarketsTop";
 import { t, useLang } from "../i18n/translations";
@@ -31,7 +31,9 @@ var IDX_SHORT = { NIFTY:"NIFTY 50", BANKNIFTY:"BANK NIFTY", FINNIFTY:"FIN NIFTY"
 
 function Unavailable(props){
   var TH=useTheme().c;
-  return <div style={{padding:24,textAlign:"center",color:TH.text2,fontSize:12}}>{props.loading ? t("mk.loading","Loading...") : (props.text || t("md.data_unavail","Data unavailable"))}</div>;
+  // Dec 24 (his rule): no data -> nothing drawn (no "Data unavailable"); only the first load says Loading.
+  if(!props.loading && !props.text) return null;
+  return <div style={{padding:24,textAlign:"center",color:TH.text2,fontSize:12}}>{props.loading ? t("mk.loading","Loading...") : props.text}</div>;
 }
 
 export default function MarketsScreen(props) {
@@ -208,7 +210,7 @@ export default function MarketsScreen(props) {
                   <div style={{fontSize:14,fontWeight:700,color:T1}}>NIFTY {s.sym}</div>
                   <div style={{fontSize:11,color:T3,marginTop:2}}>1W {fmtPct(s.chg1w)} &#183; 1M {fmtPct(s.chg1m)}</div>
                 </div>
-                <div style={{fontSize:14,fontWeight:900,color:up?TH.up:TH.down}}>{fmtPct(s.chgPct)}</div>
+                <div style={{fontSize:14,fontWeight:900,color:up?TH.up:TH.down,whiteSpace:"nowrap"}}>{fmtChg(s.chg,s.chgPct,s.ltp)}</div>
                 <span style={{color:T2,fontSize:14}}>&#8250;</span>
               </div>
             );
@@ -248,7 +250,7 @@ export default function MarketsScreen(props) {
                     </div>
                     <div style={{textAlign:"right"}}>
                       <div style={{fontSize:14,fontWeight:800,color:BLUE}}>{s.volRatio.toFixed(2)}x</div>
-                      <div style={{fontSize:12,fontWeight:700,color:col}}>{fmtPct(s.chgPct)}</div>
+                      <div style={{fontSize:12,fontWeight:700,color:col,whiteSpace:"nowrap"}}>{fmtChg(s.chg,s.chgPct,s.ltp)}</div>
                     </div>
                   </div>
                   <div style={{height:3,background:"rgba(96,165,250,0.1)",borderRadius:2}}>

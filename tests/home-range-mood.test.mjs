@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { niftyRange, homeMood, moodReasons, moodTone, moodWordKey, rangeMoodText, fmtLevel } from "../src/screens/home/homeRangeMoodModel.js";
+import { niftyRange, pickLevels, homeMood, moodReasons, moodTone, moodWordKey, rangeMoodText, fmtLevel } from "../src/screens/home/homeRangeMoodModel.js";
 
 function read(f){ return fs.readFileSync(new URL("../" + f, import.meta.url), "utf8"); }
 
@@ -63,6 +63,16 @@ test("mood card: no score -> no card", function(){
   assert.equal(homeMood({ score:null }, {}, null), null);
   var m = homeMood({ score:55 }, { indices:{} }, null);
   assert.equal(m.score, 55); assert.equal(m.tone, "neutral");
+});
+
+test("range levels go by price, not by list: a support band above the price is the resistance overhead (Dec 24 live case)", function(){
+  // Live 9:20 AM: NIFTY 25,435; tested levels 26,072 and 25,424 (rejections), 25,511 and 22,276 (bounces).
+  var lv = pickLevels([{ level:26071.57 }, { level:25424.35 }, { level:25510.9 }, { level:22275.95 }], 25435.4, 26150.55, 22179.9);
+  assert.equal(lv.res, 25510.9);
+  assert.equal(lv.sup, 25424.35);
+  var none = pickLevels([], 25435.4, 26150.55, 22179.9);
+  assert.equal(none.res, 26150.55); assert.equal(none.resKind, "edge");
+  assert.equal(none.sup, 22179.9); assert.equal(none.supKind, "edge");
 });
 
 test("levels print as whole points with Indian grouping", function(){

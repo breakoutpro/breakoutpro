@@ -7,7 +7,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 // Rules: no backtick, no triple-equals, ASCII only.
 
 export var QUICK_LINKS = [
-  { id:"optionsintelpro", label:"Options", sub:"OI, Payoff, Max Pain" },
+  { id:"optionsintelpro", label:"Options", sub:"OI, Max Pain" },
   { id:"fiidii", label:"FII / DII", sub:"Daily cash flows" },
   { id:"news", label:"News", sub:"Your stocks first" }
 ];

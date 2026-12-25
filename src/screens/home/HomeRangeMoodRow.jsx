@@ -31,7 +31,12 @@ export default function HomeRangeMoodRow(props){
   var mood = homeMood(props.mm ? props.mm.mood : null, data, fd && fd.state == "live" ? fd.data : null);
   // Dec 25 (his ask): one features row Range | Mood | Breakouts, same cards as before.
   var brk = props.breakouts || [];
-  if(!range && !mood && !brk.length) return null;
+  // Dec 25 (his ask, PC only): Range | Mood | Breakouts always one row. With no breakout on the
+  // last session the card says so from the live re-check (how many stocks, which day). The phone
+  // keeps its rule: no breakout, no card.
+  var brkEmpty = props.wide && !brk.length && props.brkInfo ? props.brkInfo : null;
+  var showBrk = brk.length > 0 || !!brkEmpty;
+  if(!range && !mood && !showBrk) return null;
   var go = function(){ if(props.setTab) props.setTab("markets"); };
   // Dec 25 (his ask, PC only): each card opens its own page - Range Intelligence (NIFTY), Market
   // Mood, Breakouts - not Markets. The phone keeps its taps as they were.
@@ -40,13 +45,14 @@ export default function HomeRangeMoodRow(props){
     mood:function(){ if(props.setTab) props.setTab("marketmood"); },
     brk:function(){ if(props.setTab) props.setTab("breakoutscan"); }
   };
-  var n = (range ? 1 : 0) + (mood ? 1 : 0) + (brk.length ? 1 : 0);
+  var n = (range ? 1 : 0) + (mood ? 1 : 0) + (showBrk ? 1 : 0);
   return (
     <section data-testid="home-range-mood" aria-label="NIFTY range, market mood and breakouts"
       style={{display:"grid",gridTemplateColumns:props.wide ? "repeat(" + n + ", minmax(0, 1fr))" : "minmax(0, 1fr)",gap:props.wide ? 10 : 8,alignItems:"stretch",padding:props.wide ? "8px 20px 2px" : "10px 10px 8px",boxSizing:"border-box",width:"100%"}}>
       {range ? <RangeCard c={c} tx={tx} r={range} go={props.wide ? wideGo.range : go} wide={props.wide}/> : null}
       {mood ? <MoodCard c={c} tx={tx} m={mood} go={props.wide ? wideGo.mood : go} wide={props.wide}/> : null}
       {brk.length ? <BreakoutsCard c={c} items={brk} go={props.wide ? wideGo.brk : function(){ if(props.setTab) props.setTab("scan"); }} wide={props.wide}/> : null}
+      {brkEmpty ? <NoBreakoutsCard c={c} info={brkEmpty} go={wideGo.brk}/> : null}
     </section>
   );
 }
@@ -62,11 +68,32 @@ function BreakoutsCard(props){
     <button type="button" data-testid="home-breakouts-card" onClick={props.go} title="Breakouts" style={shell(c, wide)}>
       <Caption c={c} text="Breakouts"/>
       <span style={Object.assign({display:"block",fontSize:wide ? 13.5 : 14,fontWeight:800,color:c.text1,marginTop:wide ? 2 : 3}, WRAP)}>{head}</span>
-      {items.slice(0, 3).map(function(b){
+      {wide ? (
+        // PC: the first three on one line, so the card is no taller than Range / Mood.
+        <span style={Object.assign({display:"block"}, small, WRAP)}>{items.slice(0, 3).map(function(b, i){
+          var p = typeof b.chgPct == "number" && isFinite(b.chgPct) ? b.chgPct : null;
+          var col = p > 0 ? c.up : (p < 0 ? c.down : c.text2);
+          return <span key={b.sym}>{i ? " \u2022 " : ""}<b style={{color:c.text1}}>{b.sym}</b> <span style={{color:col,fontWeight:700}}>{p == null ? "" : (p > 0 ? "+" : "") + p.toFixed(1) + "%"}</span></span>;
+        })}</span>
+      ) : items.slice(0, 3).map(function(b){
         var p = typeof b.chgPct == "number" && isFinite(b.chgPct) ? b.chgPct : null;
         var col = p > 0 ? c.up : (p < 0 ? c.down : c.text2);
         return <span key={b.sym} style={Object.assign({display:"block"}, small, WRAP)}><b style={{color:c.text1}}>{b.sym}</b> <span style={{color:col,fontWeight:700}}>{p == null ? "" : (p > 0 ? "+" : "") + p.toFixed(1) + "%"}</span></span>;
       })}
+    </button>
+  );
+}
+
+// PC only: the last session had no stock above its 15-day high or below its 15-day low.
+function NoBreakoutsCard(props){
+  var c = props.c, info = props.info;
+  var today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  var head = "No breakouts " + (info.date && info.date != today ? "on " + isoDayLabel(info.date) : "today");
+  return (
+    <button type="button" data-testid="home-breakouts-card" data-empty="1" onClick={props.go} title="Breakouts" style={shell(c, true)}>
+      <Caption c={c} text="Breakouts"/>
+      <span style={Object.assign({display:"block",fontSize:13.5,fontWeight:800,color:c.text1,marginTop:2}, WRAP)}>{head}</span>
+      <span style={Object.assign({display:"block",fontSize:12,fontWeight:600,color:c.text2,marginTop:1}, WRAP)}>{info.checked} stocks checked: none above the 15-day high or below the 15-day low</span>
     </button>
   );
 }

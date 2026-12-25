@@ -29,3 +29,18 @@ test("PC Home is compact; phone styles are kept", function(){
     assert.ok(!/[^\x00-\x7F]/.test(s) && s.indexOf("`") < 0 && !/[!=]==/.test(s), f + " rules");
   });
 });
+
+test("PC Breakouts card is always in the row, from real scanner data", async function(){
+  var m = await import("../src/market/liveScan.js");
+  var live = { movers:[{ sym:"WIPRO", date:"2026-12-24" }, { sym:"INFY", date:"2026-12-24" }, { sym:"TCS", date:"2026-12-23" }],
+    rows:[{ sym:"WIPRO", tags:["breakdown"], chgPct:-2.64 }, { sym:"TCS", tags:["breakout"], chgPct:1 }] };
+  var b = m.lastSessionBreakouts(live, 50);
+  assert.equal(b.length, 1, "only the newest session");
+  assert.equal(b[0].sym, "WIPRO"); assert.equal(b[0].kind, "down"); assert.equal(b[0].date, "2026-12-24");
+  assert.deepEqual(m.breakoutScanInfo(live), { checked:2, date:"2026-12-24" });
+  live.movers[0].liveTags = true;
+  assert.equal(m.lastSessionBreakouts(live, 50).length, 0, "live re-check wins");
+  var row = read("src/screens/home/HomeRangeMoodRow.jsx");
+  assert.ok(row.indexOf("props.wide && !brk.length && props.brkInfo") > 0 && row.indexOf("NoBreakoutsCard") > 0);
+  assert.ok(read("src/screens/home/HomeHub.jsx").indexOf("breakouts={wide ? brkPc : brk}") > 0, "phone keeps its list");
+});

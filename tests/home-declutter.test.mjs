@@ -175,10 +175,11 @@ test("Dec 18: one size and bold weight for every market number", function(){
   });
 });
 
-test("Dec 18 round 5: minimal status dot, green open / red closed, with a tooltip", function(){
+test("status dot: green while open, nothing when closed (Dec 25: Live only when open), with a tooltip", function(){
   var d = read("src/components/MarketStatusDot.jsx");
   assert.ok(d.indexOf("{mkt.label}</span>") < 0, "no text pill");
-  assert.ok(d.indexOf('"#16A34A"') > 0 && d.indexOf('"#DC2626"') > 0, "green and red");
+  assert.ok(d.indexOf('"#16A34A"') > 0 && d.indexOf('"#DC2626"') < 0, "green only");
+  assert.ok(d.indexOf("if(!open) return null;") > 0, "closed -> no dot");
   assert.ok(d.indexOf("title={tip}") > 0, "hover tooltip");
   assert.ok(read("src/components/GlobalHeader.jsx").indexOf("onClick={function(){ props.setTab(\"home\"); }}/>\n        <MarketStatusDot/>") > 0, "laptop: dot right after the logo");
 });

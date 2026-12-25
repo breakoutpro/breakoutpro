@@ -58,7 +58,7 @@ test("news reason: headline that names the stock, in the window; tip / target he
   var keys = ["reliance", "reliance industries"];
   var items = [
     { title:"Reliance shares: target price raised, buy now", link:"https://a.example/1", source:"X", pubDate:ist("2026-12-24T12:00:00") },
-    { title:"Reliance Industries Q3 profit rises 18%", link:"https://b.example/2", source:"Economic Times", pubDate:ist("2026-12-24T10:50:00") },
+    { title:"Reliance Industries Q3 profit rises 18%", link:"https://b.example/2", source:"Economic Times", pubDate:new Date(ist("2026-12-24T10:50:00")).toISOString() },
     { title:"Reliance old story", link:"https://c.example/3", source:"Y", pubDate:ist("2026-12-20T10:50:00") },
     { title:"TCS wins deal", link:"https://d.example/4", source:"Z", pubDate:ist("2026-12-24T11:50:00") }
   ];
@@ -66,6 +66,7 @@ test("news reason: headline that names the stock, in the window; tip / target he
   assert.equal(h.headline, "Reliance Industries Q3 profit rises 18%");
   assert.equal(h.source, "Economic Times");
   assert.equal(h.link, "https://b.example/2");
+  assert.equal(h.time, ist("2026-12-24T10:50:00"), "ISO pubDate from rss.js is read");
   assert.ok(!("summary" in h), "headline only, never the article text");
 });
 

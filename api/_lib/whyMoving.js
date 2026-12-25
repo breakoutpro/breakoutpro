@@ -30,6 +30,7 @@ import { sectorIndexesOf } from "./sectorMembers.js";
 import { getBigDeals, dealsForSymbol } from "./bigDeals.js";
 import { getInstruments } from "./instruments.js";
 import { isTradingDayIndex } from "../../src/screens/BreakoutTfEngine.js";
+import { MOMENTUM_MID, MOMENTUM_SMALL } from "./momentumUniverse.js";
 
 var URL_VAR = "https://www.nseindia.com/api/live-analysis-variations?index=";
 var URL_ANN = "https://www.nseindia.com/api/corporate-announcements?index=equities&symbol=";
@@ -43,6 +44,18 @@ export var SECTOR_MIN = 1.5;      // % sector index move for reason d
 export var MAX_CARDS = 8;
 var GROUPS = ["NIFTY", "NIFTYNEXT50", "BANKNIFTY", "FOSec"];
 var IST = 19800000, DAY = 86400000, CLOSE_MIN = 930;
+
+// When NSE's lists do not answer: the same NIFTY 50 list as api/scanner-data.js plus the momentum
+// mid / small caps, read from the live quote feed (Angel One / Yahoo).
+export var FALLBACK_UNIVERSE = [
+  "RELIANCE","HDFCBANK","BHARTIARTL","TCS","ICICIBANK","SBIN","INFY","BAJFINANCE",
+  "HINDUNILVR","LT","ITC","MARUTI","M&M","HCLTECH","SUNPHARMA","KOTAKBANK",
+  "AXISBANK","ULTRACEMCO","TITAN","NTPC","BAJAJFINSV","ADANIPORTS","ETERNAL","ONGC",
+  "BEL","ADANIENT","POWERGRID","JSWSTEEL","WIPRO","TATASTEEL","BAJAJ-AUTO","COALINDIA",
+  "NESTLEIND","ASIANPAINT","JIOFIN","TRENT","SBILIFE","HINDALCO","GRASIM","EICHERMOT",
+  "HDFCLIFE","TECHM","SHRIRAMFIN","CIPLA","TATACONSUM","APOLLOHOSP","DRREDDY","INDIGO",
+  "MAXHEALTH","TMPV"
+].concat(MOMENTUM_MID, MOMENTUM_SMALL);
 
 var cache = { at:0, body:null };
 var symCache = {};
@@ -194,14 +207,24 @@ export function pickAnnouncement(rows, win){
 }
 
 // News items -> the newest headline that names the stock inside the window, or null.
-export function pickHeadline(items, keys, win){
-  var list = dropAdviceHeadlines(items || []).filter(function(it){
-    return it && it.title && it.link && num(it.pubDate) != null && it.pubDate >= win.from && it.pubDate <= win.to && mentionsStock(it.title, keys);
-  });
-  list.sort(function(a, b){ return b.pubDate - a.pubDate; });
-  var it = list[0];
+// pubDate is ms or an ISO time (rss.js gives ISO).
+export function itemTime(it){
   if(!it) return null;
-  return { kind:"news", headline:it.title, source:it.source || null, time:it.pubDate, link:it.link };
+  if(typeof it.pubDate == "number") return isFinite(it.pubDate) ? it.pubDate : null;
+  var t = Date.parse(String(it.pubDate || ""));
+  return isFinite(t) ? t : null;
+}
+// Round-up headlines that list many stocks ("Stock picks today: A, B, C ...") are not a reason for one stock.
+var ROUNDUP_RE = /\b(stock picks?|picks? today|on (brokerages?'?|analysts?'?) radar|stocks? (in focus|to watch|in news)|top (gainers|losers)|buzzing stocks|market live|live updates?)\b/i;
+export function pickHeadline(items, keys, win){
+  var list = dropAdviceHeadlines(items || []).filter(function(it){ return it && !ROUNDUP_RE.test(String(it.title || "")); }).map(function(it){ return { it:it, t:itemTime(it) }; }).filter(function(x){
+    var it = x.it;
+    return it && it.title && /^https:\/\//.test(String(it.link || "")) && x.t != null && x.t >= win.from && x.t <= win.to && mentionsStock(it.title, keys);
+  });
+  list.sort(function(a, b){ return b.t - a.t; });
+  var top = list[0];
+  if(!top) return null;
+  return { kind:"news", headline:top.it.title, source:top.it.source || null, time:top.t, link:top.it.link };
 }
 
 // Deals of the stock -> one reason (the biggest deal), or null.
@@ -245,6 +268,18 @@ export function pickReason(parts){
 
 function withTimeout(p, ms, fallback){
   return Promise.race([p, new Promise(function(r){ setTimeout(function(){ r(fallback); }, ms); })]).catch(function(){ return fallback; });
+}
+
+// Live quotes -> [{ sym, pct, ltp }] (only quotes of the move day).
+export function moversFromQuotes(quotes, day){
+  var out = [];
+  Object.keys(quotes || {}).forEach(function(sym){
+    var q = quotes[sym];
+    if(!q || num(q.changePct) == null || num(q.price) == null) return;
+    if(q.asOf && istDay(q.asOf) != day) return;
+    out.push({ sym:sym, pct:r2(q.changePct), ltp:q.price });
+  });
+  return out;
 }
 
 async function moversFromNse(){
@@ -321,6 +356,12 @@ export async function getWhyMoving(opts){
   var started = Date.now();
   var all = await moversFromNse();
   var source = "nse";
+  var quotes = {};
+  if(!all.length){
+    try{ quotes = (await withTimeout(feed.getQuotes(FALLBACK_UNIVERSE), 9000, { quotes:{} })).quotes || {}; }catch(e){ quotes = {}; }
+    all = moversFromQuotes(quotes, win.day);
+    source = "quotes";
+  }
   var cands = bigMovers(all).slice(0, 16);
   var body;
   if(!all.length){
@@ -328,23 +369,34 @@ export async function getWhyMoving(opts){
     cache = { at:now - ttl + 60000, body:body };
     return body;
   }
-  var quotes = {};
-  if(cands.length){
+  if(cands.length && source == "nse"){
     try{ quotes = (await withTimeout(feed.getQuotes(cands.map(function(c){ return c.sym; })), 7000, { quotes:{} })).quotes || {}; }catch(e){ quotes = {}; }
   }
   var vols = await Promise.all(cands.map(function(c){ return volumeFor(c.sym, win.day, quotes[c.sym]).catch(function(){ return null; }); }));
   var picked = [];
   cands.forEach(function(c, i){ if(vols[i] != null && vols[i] >= VOL_MIN && picked.length < MAX_CARDS) picked.push({ c:c, volX:vols[i] }); });
   var ctx = picked.length ? await context(now) : { deals:null, indices:null };
-  var cards = [];
-  for(var i = 0; i < picked.length; i++){
-    // Keep inside the function time limit: after 20 s the rest are left out (never shown without a check).
-    if(Date.now() - started > 20000) break;
-    var p = picked[i];
-    var reason = await reasonsFor(p.c.sym, p.c.pct, win, ctx).catch(function(){ return null; });
-    var q = quotes[p.c.sym];
-    cards.push(card(p.c.sym, p.c.pct, p.c.ltp != null ? p.c.ltp : (q && q.price) || null, p.volX, reason, win.day));
+  // Reasons, 3 stocks at a time. Keep inside the function time limit: a stock whose check did not
+  // finish by 24 s from the start is left out (a card is never shown without its check).
+  var TIMEOUT = {};
+  var done = new Array(picked.length);
+  var next = 0;
+  async function worker(){
+    while(next < picked.length){
+      var i = next++;
+      var left = 24000 - (Date.now() - started);
+      if(left < 1500){ done[i] = TIMEOUT; continue; }
+      var p = picked[i];
+      done[i] = await withTimeout(reasonsFor(p.c.sym, p.c.pct, win, ctx), left, TIMEOUT).catch(function(){ return TIMEOUT; });
+    }
   }
+  await Promise.all([worker(), worker(), worker()]);
+  var cards = [];
+  picked.forEach(function(p, i){
+    if(done[i] == TIMEOUT) return;
+    var q = quotes[p.c.sym];
+    cards.push(card(p.c.sym, p.c.pct, p.c.ltp != null ? p.c.ltp : (q && q.price) || null, p.volX, done[i] || null, win.day));
+  });
   body = { ok:true, source:source, day:new Date(win.day * DAY).toISOString().slice(0, 10), rule:{ moveMin:MOVE_MIN, volMin:VOL_MIN }, checked:cands.length, cards:cards, fetchedAt:new Date(now).toISOString() };
   cache = { at:now, body:body };
   return body;

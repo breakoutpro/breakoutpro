@@ -12,6 +12,10 @@ function norm(title){
   return t.replace(/\. /g, " ");
 }
 
+// Dec 25: a company name followed by one of these words is a different listed company that is not
+// in our list ("Cyient DLM" is not CYIENT, "Tata Elxsi" is not a Tata stock): no badge from it.
+var OTHER_CO_NEXT = { dlm:1, life:1, general:1, amc:1, capital:1, finance:1, housing:1, securities:1, elxsi:1, consumer:1, chemicals:1, technologies:1, ventures:1 };
+
 export function headlineStock(title){
   if(typeof title != "string" || !title.trim()) return null;
   var t = norm(title);
@@ -20,6 +24,8 @@ export function headlineStock(title){
     NEWS_KEYS[sym].forEach(function(k){
       var at = t.indexOf(" " + k + " ");
       if(at < 0) return;
+      var next = t.slice(at + k.length + 2).split(" ")[0];
+      if(OTHER_CO_NEXT[next]) return;
       if(best == null || at < bestAt || (at == bestAt && k.length > bestLen)){ best = sym; bestAt = at; bestLen = k.length; }
     });
   });

@@ -94,7 +94,22 @@ export function itemImage(block){
   return "";
 }
 
-// Pure: RSS XML text -> [{ title, link, pubDate (ISO or ""), source, summary, image }]
+// The publisher's web host, for its logo: the url of Google News' <source> tag, else the link's
+// own host (a direct publisher feed). "" when neither names a publisher.
+export function itemSite(block, link){
+  var st = /<source\b[^>]*>/i.exec(String(block || ""));
+  var u = st ? attr(st[0], "url") : "";
+  var h = hostOf(u);
+  if(h) return h;
+  h = hostOf(link);
+  return h && h.indexOf("news.google.") < 0 ? h : "";
+}
+function hostOf(u){
+  var m = /^https?:\/\/([a-z0-9.-]+)/i.exec(String(u || ""));
+  return m ? m[1].toLowerCase().replace(/^www\./, "") : "";
+}
+
+// Pure: RSS XML text -> [{ title, link, pubDate (ISO or ""), source, summary, image, site }]
 // summary is the feed's own <description> text (tags removed, max 400 chars), "" when absent
 // or when it only repeats the title.
 // fallbackSource is used only when the item has no <source> of its own.
@@ -115,7 +130,7 @@ export function parseRss(xml, fallbackSource, limit){
     var summary = tag(b, "description");
     if(summary && summary.toLowerCase().indexOf(title.toLowerCase().slice(0, 40)) == 0 && summary.length < title.length + 20) summary = "";
     if(summary.length > 400) summary = summary.slice(0, 397).replace(/\s+\S*$/, "") + "...";
-    out.push({ title:title, link:link, pubDate:parseNewsTime(tag(b, "pubDate")), source:src, summary:summary, image:itemImage(b) });
+    out.push({ title:title, link:link, pubDate:parseNewsTime(tag(b, "pubDate")), source:src, summary:summary, image:itemImage(b), site:itemSite(b, link) });
   }
   return out;
 }

@@ -3,13 +3,13 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { FlatHead } from "../../components/flat/QuoteRow";
 import { whyText, dealsCard } from "./homeWhyModel.js";
 import { useBigDeals } from "./hooks/useHomeFeeds.js";
-import { shell, Caption, ONE_LINE } from "./HomeRangeMoodRow";
+import { shell, Caption, WRAP } from "./HomeRangeMoodRow";
 import { HomeSheet } from "./HomeTopRows";
 
 // BreakoutPro - home/HomeBottomFeatures.jsx
-// Dec 25 (his ask), the bottom of Home (comes on scroll), two by two in the same cards as the top:
-//   Smart Scanners | Options Intelligence
-//   Smart Alerts   | Big Deals
+// Dec 25 (his ask), the bottom of Home (comes on scroll), in the same cards as the top:
+//   Options Intelligence | Smart Alerts | Big Deals   (PC: one row of three; phone: one per row)
+// Smart Scanners is not here: it lives in the bottom menu (Scanner) only, one place per feature.
 // Big Deals (Bulk / Block): NSE / BSE publish the day's deals in the evening, so the card says
 // "Updated <day>, 7:00 PM". During market time it shows the previous day's deals with "Today's
 // deals come at 7 PM". A tap opens the list (biggest value first). Data from
@@ -22,8 +22,8 @@ function Tile(props){
   return (
     <button type="button" data-testid={props.testid} onClick={props.onClick} title={props.title} style={shell(c, wide)}>
       <Caption c={c} text={props.cap}/>
-      <span style={Object.assign({display:"block",fontSize:wide ? 15 : 13,fontWeight:800,color:c.text1,marginTop:3}, ONE_LINE)}>{props.title}</span>
-      <span style={{display:"block",fontSize:wide ? 13 : 11,fontWeight:600,color:c.text2,marginTop:2,lineHeight:1.35}}>{props.sub}</span>
+      <span style={{display:"block",fontSize:wide ? 15 : 14,fontWeight:800,color:c.text1,marginTop:3}}>{props.title}</span>
+      <span style={{display:"block",fontSize:13,fontWeight:600,color:c.text2,marginTop:2,lineHeight:1.35}}>{props.sub}</span>
       {props.extra || null}
     </button>
   );
@@ -40,13 +40,12 @@ function HomeBottomFeatures(props){
   return (
     <section data-testid="home-bottom" aria-label="Features" style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:wide ? "0 20px 14px" : "0 0 12px"}}>
       <FlatHead title="Features" pad={wide ? "18px 0 8px" : "16px 10px 8px"}/>
-      <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(4, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))",gap:wide ? 14 : 6,alignItems:"stretch",padding:wide ? 0 : "0 8px"}}>
-        <Tile c={c} wide={wide} testid="home-f-scanners" cap="Scanner" title={tx.scanners} sub={tx.scannersSub} onClick={function(){ go("scan"); }}/>
+      <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 14 : 8,alignItems:"stretch",padding:wide ? 0 : "0 10px"}}>
         <Tile c={c} wide={wide} testid="home-f-options" cap="Options" title={tx.options} sub={tx.optionsSub} onClick={function(){ if(props.onOptions) props.onOptions(); else go("optionsintelpro"); }}/>
         <Tile c={c} wide={wide} testid="home-f-alerts" cap="Alerts" title={tx.alerts} sub={tx.alertsSub} onClick={function(){ go("alerts"); }}/>
         {deals ? (
           <Tile c={c} wide={wide} testid="home-deals" cap={tx.dealsSub} title={tx.deals} sub={deals.updated} onClick={function(){ setOpen(true); }}
-            extra={top ? <span data-testid="home-deals-top" style={Object.assign({display:"block",fontSize:wide ? 12.5 : 10.5,fontWeight:700,color:c.text1,marginTop:3,fontVariantNumeric:"tabular-nums"}, ONE_LINE)}>{top.sym} <span style={{color:top.sell ? c.down : c.up}}>{top.side}</span> {top.value}</span> : null}/>
+            extra={top ? <span data-testid="home-deals-top" style={Object.assign({display:"block",fontSize:13,fontWeight:700,color:c.text1,marginTop:3,fontVariantNumeric:"tabular-nums"}, WRAP)}>{top.sym} <span style={{color:top.sell ? c.down : c.up}}>{top.side}</span> {top.value}</span> : null}/>
         ) : null}
       </div>
       {open && deals ? <DealsSheet c={c} tx={tx} d={deals} onClose={function(){ setOpen(false); }} onStock={props.onStock}/> : null}
@@ -69,7 +68,7 @@ function DealsSheet(props){
               <span style={{fontSize:10.5,fontWeight:800,color:r.sell ? c.down : c.up,textTransform:"uppercase"}}>{r.kind} {"\u2022"} {r.side}</span>
               <span style={{marginLeft:"auto",fontSize:12.5,fontWeight:800,color:c.text1,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{r.value}</span>
             </span>
-            <span style={Object.assign({display:"block",fontSize:11.5,color:c.text2,marginTop:2,fontVariantNumeric:"tabular-nums"}, ONE_LINE)}>{r.client} {"\u2022"} {r.qty} @ {r.price}</span>
+            <span style={Object.assign({display:"block",fontSize:11.5,color:c.text2,marginTop:2,fontVariantNumeric:"tabular-nums"}, WRAP)}>{r.client} {"\u2022"} {r.qty} @ {r.price}</span>
           </button>
         );
       })}

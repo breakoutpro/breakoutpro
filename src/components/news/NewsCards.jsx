@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { logoUrl, logoInitials } from "../../utils/stockLogos";
+import { fullSource, sourceLogoUrl, sourceInitials } from "./newsSource.js";
 
 // BreakoutPro - components/news/NewsCards.jsx
 // Dec 23 (his ask): Investing.com-style news cards, used by Market News and the News Reader.
@@ -29,8 +30,6 @@ export function pctText(q){
   return (p >= 0 ? "+" : "") + p.toFixed(2) + "%";
 }
 
-var CLAMP2 = { display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden" };
-var CLAMP3 = { display:"-webkit-box", WebkitLineClamp:3, WebkitBoxOrient:"vertical", overflow:"hidden" };
 
 export function StockLogo(props){
   var c = useTheme().c;
@@ -86,21 +85,35 @@ export function NewsPhoto(props){
   return (
     <div data-testid="news-photo-fallback" style={Object.assign({}, box, { display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:small ? 4 : 8,
       background:"linear-gradient(135deg, " + (c.card2 || c.card) + " 0%, " + c.bg + " 100%)", borderRight:small ? "1px solid " + c.border : "none" })}>
-      {props.sym ? <StockLogo sym={props.sym} size={small ? 32 : 52}/> : <span style={{ fontSize:small ? 22 : 34, opacity:0.55 }}>&#128240;</span>}
-      {props.source ? <span style={{ fontSize:small ? 9 : 11, fontWeight:800, color:c.text3, maxWidth:"90%", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{props.source}</span> : null}
+      {props.sym ? <StockLogo sym={props.sym} size={small ? 32 : 52}/> : <SourceLogo item={{ source:props.source, site:props.site }} size={small ? 36 : 56}/>}
     </div>
   );
 }
 
+// The publisher's own logo (its site icon); initials when it has none.
+export function SourceLogo(props){
+  var c = useTheme().c;
+  var url = sourceLogoUrl(props.item);
+  var [bad, setBad] = useState(false);
+  var size = props.size || 32;
+  var box = { width:size, height:size, borderRadius:size > 20 ? 8 : 4, flexShrink:0, border:"1px solid " + c.border, background:"#FFFFFF", boxSizing:"border-box" };
+  if(url && !bad){
+    return <img src={url} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={function(){ setBad(true); }} style={Object.assign({ objectFit:"contain", padding:size > 20 ? 5 : 1 }, box)}/>;
+  }
+  return <span aria-hidden="true" style={Object.assign({ display:"inline-flex", alignItems:"center", justifyContent:"center", fontSize:size > 20 ? 11 : 7, fontWeight:900, color:"#111827" }, box)}>{sourceInitials(fullSource(props.item ? props.item.source : ""))}</span>;
+}
+
+// "24m ago - The Economic Times" with the publisher's logo. The name is never cut (Dec 25, his ask).
 function Meta(props){
   var c = useTheme().c;
-  var bits = [props.source, props.time].filter(function(x){ return x; });
-  if(!bits.length && !props.extra) return null;
+  var src = fullSource(props.source);
+  if(!src && !props.time && !props.extra) return null;
   return (
     <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:props.top || 6, minWidth:0 }}>
-      <span style={{ flex:1, minWidth:0, fontSize:12.5, color:c.text3, fontWeight:500, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
-        {props.time || ""}{props.source && props.time ? " \u00b7 " : ""}
-        {props.source ? <span style={{ color:c.text2, fontWeight:700 }}>{props.source}</span> : null}
+      {src && props.item ? <SourceLogo item={props.item} size={18}/> : null}
+      <span data-testid="news-meta" style={{ flex:1, minWidth:0, fontSize:12.5, color:c.text3, fontWeight:500, overflowWrap:"anywhere", lineHeight:1.4 }}>
+        {props.time || ""}{src && props.time ? " - " : ""}
+        {src ? <span style={{ color:c.text2, fontWeight:700 }}>{src}</span> : null}
       </span>
       {props.extra || null}
     </div>
@@ -121,9 +134,9 @@ export function TopStoryCard(props){
   return (
     <div data-testid="news-top-story" style={{ borderBottom:"1px solid " + c.border, paddingBottom:14, marginBottom:4 }}>
       <div {...tapProps(props.onTap)} style={{ cursor:props.onTap ? "pointer" : "default" }}>
-        <NewsPhoto src={n.image} sym={n.sym} source={props.source || n.source} big={true} eager={true} ratio="16 / 9" h={props.wide ? 300 : undefined} radius={2}/>
-        <Meta source={props.source || n.source} time={props.time} extra={props.extra} top={10}/>
-        <div style={Object.assign({ fontSize:props.wide ? 27 : 23, fontWeight:900, color:c.text1, lineHeight:1.18, letterSpacing:-0.5, marginTop:6 }, CLAMP3)}>{n.title}</div>
+        <NewsPhoto src={n.image} sym={n.sym} source={props.source || n.source} site={n.site} big={true} eager={true} ratio="16 / 9" h={props.wide ? 300 : undefined} radius={2}/>
+        <Meta item={n} source={props.source || n.source} time={props.time} extra={props.extra} top={10}/>
+        <div style={{ fontSize:props.wide ? 27 : 22, fontWeight:900, color:c.text1, lineHeight:1.2, letterSpacing:-0.4, marginTop:6, overflowWrap:"anywhere" }}>{n.title}</div>
       </div>
       {n.sym ? <div style={{ marginTop:10 }}><StockBadge sym={n.sym} quote={props.quote} onStock={props.onStock} onOpen={props.onOpen}/></div> : null}
       {props.children || null}
@@ -141,13 +154,13 @@ export function NewsListCard(props){
       <div style={{ display:"flex", gap:14, padding:"14px 0", alignItems:"flex-start" }}>
         <div style={{ flex:1, minWidth:0 }}>
           <div {...tapProps(props.onTap)} style={{ cursor:props.onTap ? "pointer" : "default" }}>
-            <div style={Object.assign({ fontSize:props.wide ? 16.5 : 15.5, fontWeight:800, color:c.text1, lineHeight:1.3, letterSpacing:-0.2 }, CLAMP3)}>{n.title}</div>
-            <Meta source={props.source || n.source} time={props.time} extra={props.extra}/>
+            <div style={{ fontSize:props.wide ? 16.5 : 15.5, fontWeight:800, color:c.text1, lineHeight:1.3, letterSpacing:-0.2, overflowWrap:"anywhere" }}>{n.title}</div>
+            <Meta item={n} source={props.source || n.source} time={props.time} extra={props.extra}/>
           </div>
           {n.sym ? <div style={{ marginTop:8 }}><StockBadge sym={n.sym} quote={props.quote} onStock={props.onStock} onOpen={props.onOpen}/></div> : null}
         </div>
         <div {...tapProps(props.onTap)} style={{ cursor:props.onTap ? "pointer" : "default", flexShrink:0 }}>
-          <NewsPhoto src={n.image} sym={n.sym} source={props.source || n.source} w={sq} h={sq} radius={4}/>
+          <NewsPhoto src={n.image} sym={n.sym} source={props.source || n.source} site={n.site} w={sq} h={sq} radius={4}/>
         </div>
       </div>
       {props.children || null}

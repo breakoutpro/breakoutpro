@@ -17,8 +17,10 @@ import { useWhyMoving, useWhyFor } from "./hooks/useHomeFeeds.js";
 // reason. A bonus / split price adjustment is not shown as a fall (neutral colour).
 // No buy / target / tip words anywhere. No card -> the section is not drawn. English only.
 // WhyCard is also used at the top of search (SearchScreen) and the stock page (StockRange).
-// props: onStock, wide, cols
+// props: onStock, wide (PC: three columns; phone: one)
 // Rules: no backtick, no triple-equals, ASCII only.
+
+export var WHY_HOME_MAX = 5;
 
 export function WhyCard(props){
   var c = useTheme().c;
@@ -52,14 +54,15 @@ function HomeWhyMoving(props){
   var c = useTheme().c;
   var tx = whyText();
   var w = useWhyMoving();
-  var cards = w && Array.isArray(w.cards) ? w.cards : [];
+  // Dec 25 (his ask): 5 stocks on Home, biggest move first (the server sorts them).
+  var cards = w && Array.isArray(w.cards) ? w.cards.slice(0, WHY_HOME_MAX) : [];
   if(!cards.length) return null;
   var wide = props.wide;
   var title = w.day && w.day != istTodayIso() ? tx.whyTitle + " (" + isoShort(w.day) + ")" : tx.whyTitle;
   return (
     <section data-testid="home-why" aria-label={tx.whyTitle} style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:wide ? "0 20px" : 0}}>
       <FlatHead title={title} pad={wide ? "16px 0 8px" : "14px 10px 8px"}/>
-      <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(" + (props.cols || 2) + ", minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 12 : 8,padding:wide ? 0 : "0 8px"}}>
+      <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 12 : 8,padding:wide ? 0 : "0 8px"}}>
         {cards.map(function(cd){ return <WhyCard key={cd.sym} card={cd} tx={tx} onStock={props.onStock}/>; })}
       </div>
     </section>

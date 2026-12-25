@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { whyText, expiryLine, resultsToday, resultsLine } from "./homeWhyModel.js";
 import { useCalendar, useNow } from "./hooks/useHomeFeeds.js";
-import { shell, Caption, ONE_LINE } from "./HomeRangeMoodRow";
+import { shell, Caption, WRAP } from "./HomeRangeMoodRow";
 
 // BreakoutPro - home/HomeTopRows.jsx
 // Dec 25 (his ask), the second half of the features row, in the same cards as Range | Mood:
 //   Expiry Countdown: "NIFTY expiry: 2d 14h left" to 3:30 PM IST of the next NIFTY expiry (Dhan
 //     list, NSE contract list when Dhan does not answer). A tap opens Options.
+// Phone: one card per row; PC: the cards share the row, like Range | Mood | Breakouts above.
 //   Results Today: "Results Today: 12 companies" from NSE's event calendar; a tap opens the list.
 // His rule: a card with no real data is not drawn; a row with no card is not drawn.
 // props: onOptions, onStock, wide
@@ -23,8 +24,8 @@ export default function HomeExpiryResultsRow(props){
   var ex = cal && cal.expiry && cal.expiry.status == "live" ? expiryLine(cal.expiry.items, now, tx) : null;
   var res = resultsToday(cal, now);
   var resText = resultsLine(res, tx);
-  var big = Object.assign({ display:"block", fontSize:wide ? 15 : 13, fontWeight:800, color:c.text1, marginTop:3, fontVariantNumeric:"tabular-nums" }, ONE_LINE);
-  var small = Object.assign({ display:"block", fontSize:wide ? 13 : 11, fontWeight:600, color:c.text2, marginTop:2 }, ONE_LINE);
+  var big = Object.assign({ display:"block", fontSize:wide ? 15 : 14, fontWeight:800, color:c.text1, marginTop:3, fontVariantNumeric:"tabular-nums" }, WRAP);
+  var small = Object.assign({ display:"block", fontSize:13, fontWeight:600, color:c.text2, marginTop:2 }, WRAP);
   var cards = [];
   if(ex){
     cards.push(
@@ -39,7 +40,7 @@ export default function HomeExpiryResultsRow(props){
     cards.push(
       <button key="r" type="button" data-testid="home-results-card" onClick={function(){ setOpen(true); }} title={tx.resultsTitle} style={shell(c, wide)}>
         <Caption c={c} text={tx.resultsTitle}/>
-        <span data-testid="home-results-text" style={big}>{wide ? resText : (res.length == 1 ? "1 company" : res.length + " companies")}</span>
+        <span data-testid="home-results-text" style={big}>{resText}</span>
         <span style={small}>{tx.resultsTap}</span>
       </button>
     );
@@ -48,7 +49,7 @@ export default function HomeExpiryResultsRow(props){
   return (
     <>
       <section data-testid="home-expiry-results" aria-label="Expiry countdown and results today"
-        style={{display:"grid",gridTemplateColumns:"repeat(" + cards.length + ", minmax(0, 1fr))",gap:wide ? 14 : 6,alignItems:"stretch",padding:wide ? "4px 20px 4px" : "0 8px 8px",boxSizing:"border-box",width:"100%"}}>
+        style={{display:"grid",gridTemplateColumns:wide ? "repeat(" + cards.length + ", minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 14 : 8,alignItems:"stretch",padding:wide ? "4px 20px 4px" : "0 10px 8px",boxSizing:"border-box",width:"100%"}}>
         {cards}
       </section>
       {open ? <ResultsSheet c={c} tx={tx} list={res} onClose={function(){ setOpen(false); }} onStock={props.onStock}/> : null}
@@ -82,7 +83,7 @@ function ResultsSheet(props){
           <button key={r.symbol} type="button" onClick={function(){ if(props.onStock){ props.onClose(); props.onStock({ sym:r.symbol, name:r.company }); } }}
             style={{display:"block",width:"100%",textAlign:"left",background:"none",border:"none",borderTop:"1px solid " + c.border2,padding:"9px 2px",cursor:props.onStock ? "pointer" : "default",fontFamily:"inherit"}}>
             <span style={{display:"block",fontSize:13,fontWeight:800,color:c.text1}}>{r.symbol}</span>
-            <span style={Object.assign({display:"block",fontSize:11.5,color:c.text2,marginTop:1}, ONE_LINE)}>{r.company}{r.purpose ? " \u2022 " + r.purpose : ""}</span>
+            <span style={Object.assign({display:"block",fontSize:11.5,color:c.text2,marginTop:1}, WRAP)}>{r.company}{r.purpose ? " \u2022 " + r.purpose : ""}</span>
           </button>
         );
       })}

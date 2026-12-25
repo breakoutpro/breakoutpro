@@ -25,7 +25,6 @@ var EN = {
   dealSource:"NSE {kind} Deal, {date}", dealSourceBse:"BSE {kind} Deal, {date}",
   sectorReason:"Whole sector moved: {index} {pct} today", sectorSource:"NSE sector index",
   openLink:"Open",
-  scanners:"Smart Scanners", scannersSub:"Breakout, volume and candle scans",
   options:"Options Intelligence", optionsSub:"Option chain, OI and PCR",
   alerts:"Smart Alerts", alertsSub:"Watchlist alerts, even in the background",
   deals:"Big Deals", dealsSub:"Bulk / Block", dealsUpdated:"Updated {date}, 7:00 PM", dealsUpdatedAt:"Updated {date}, {time}",

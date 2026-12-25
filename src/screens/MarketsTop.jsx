@@ -18,13 +18,8 @@ import { useTheme } from "../theme/ThemeProvider";
 var BG="#12161F",CARD="#1B2230",CARD2="#202838",BD="#2A3447";
 var UP="#22C55E",DOWN="#EF4444",BLUE="#3B82F6";
 
-// Dec 23 (his ask): live actionable tools front and center on Markets.
-var LIVE_TOOLS = [
-  { id:"oibuild", label:"OI Buildup" },
-  { id:"payoff", label:"Payoff Analyzer" },
-  { id:"rangeintel", label:"Range Intelligence" },
-  { id:"breakoutscan", label:"Breakouts" }
-];
+// Dec 25 (his ask): no tool chips here - Range Intelligence and Breakouts live on Home, OI Build-up
+// and the Payoff Analyzer in Options.
 var T1="#FFFFFF",T2="#A0A7B4",T3="#5B6472";
 
 // Sources: index strip - shared quote store (useQuotes) + GIFT NIFTY feed (useGiftNifty);
@@ -86,32 +81,10 @@ export default function MarketsTop(props){
   return (
     <div style={{padding:D.on?"0 16px 0":"0 10px 0"}}>
 
-      {/* Dec 23 (his ask, declutter): no tagline box. On phones the header ticker already shows
-          the indices, so this strip only shows on laptop and desktop. */}
-      {LIVE_TOOLS.length && props.onTool ? (
-        <div style={{display:"flex",gap:6,overflowX:"auto",padding:"8px 0 6px",marginBottom:D.on?4:6}}>
-          {LIVE_TOOLS.map(function(x){
-            return <button key={x.id} onClick={function(){ props.onTool(x.id); }} style={{flexShrink:0,background:"none",border:"1px solid "+BD,borderRadius:4,padding:"6px 11px",color:T1,fontSize:12.5,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{x.label}</button>;
-          })}
-        </div>
-      ) : null}
-
       {/* Dec 24: the index cards moved to the Top Securities strip above (every width). */}
       <div style={D.on ? {display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 380px), 1fr))",gap:D.gap,marginBottom:D.on?10:16,alignItems:"start"} : null}>
       <div style={{minWidth:0}}>
-      {/* MARKET SENTIMENT */}
-      {mood || moodLoading ? <><Head>MARKET SENTIMENT</Head>
-      <div style={{borderTop:"1px solid "+BD,borderBottom:"1px solid "+BD,padding:"10px 2px",marginBottom:D.on?0:10,display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-        {mood ? (
-          <>
-            <span style={{fontSize:14,fontWeight:900,color:moodCol}}>{mood.label}</span>
-            <span style={{fontSize:12,color:T2}}>Score {mood.score}/100</span>
-            <span style={{fontSize:12,fontWeight:800,color:BLUE}}>{mood.stage}</span>
-            <span style={{fontSize:12,color:T3}}>Confidence {mood.confidence}</span>
-          </>
-        ) : <span style={{fontSize:12,color:T2}}>Loading...</span>}
-      </div></> : null}
-
+      {/* Dec 25 (his ask, no duplicates): Market Mood lives on Home only. */}
       </div>
       {/* FII / DII daily activity - NSE daily report, empty state when unavailable */}
       <div style={{minWidth:0,marginBottom:D.on?0:16}}><FiiDiiCard onOpen={function(){setTab("fiidii");}}/></div>

@@ -216,8 +216,10 @@ export function itemTime(it){
 }
 // Round-up headlines that list many stocks ("Stock picks today: A, B, C ...") are not a reason for one stock.
 var ROUNDUP_RE = /\b(stock picks?|picks? today|on (brokerages?'?|analysts?'?) radar|stocks? (in focus|to watch|in news)|top (gainers|losers)|buzzing stocks|market live|live updates?)\b/i;
+// Comparison / price pages are not news.
+var NOT_NEWS_RE = /^(compare|share price|stock price)\b|\b(share|stock) price (today|live|chart|history)\b|\bfundamental analysis\b|\bpeer comparison\b/i;
 export function pickHeadline(items, keys, win){
-  var list = dropAdviceHeadlines(items || []).filter(function(it){ return it && !ROUNDUP_RE.test(String(it.title || "")); }).map(function(it){ return { it:it, t:itemTime(it) }; }).filter(function(x){
+  var list = dropAdviceHeadlines(items || []).filter(function(it){ var t = String(it && it.title || ""); return it && !ROUNDUP_RE.test(t) && !NOT_NEWS_RE.test(t); }).map(function(it){ return { it:it, t:itemTime(it) }; }).filter(function(x){
     var it = x.it;
     return it && it.title && /^https:\/\//.test(String(it.link || "")) && x.t != null && x.t >= win.from && x.t <= win.to && mentionsStock(it.title, keys);
   });

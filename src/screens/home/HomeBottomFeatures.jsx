@@ -3,7 +3,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { FlatHead } from "../../components/flat/QuoteRow";
 import { whyText, dealsCard } from "./homeWhyModel.js";
 import { useBigDeals } from "./hooks/useHomeFeeds.js";
-import { shell, Caption, WRAP } from "./HomeRangeMoodRow";
+import { shell, Caption, WRAP, subLine } from "./HomeRangeMoodRow";
 import { HomeSheet } from "./HomeTopRows";
 
 // BreakoutPro - home/HomeBottomFeatures.jsx
@@ -21,9 +21,8 @@ function Tile(props){
   var c = props.c, wide = props.wide;
   return (
     <button type="button" data-testid={props.testid} onClick={props.onClick} title={props.title} style={shell(c, wide)}>
-      <Caption c={c} text={props.cap}/>
-      <span style={{display:"block",fontSize:wide ? 13.5 : 14,fontWeight:800,color:c.text1,marginTop:wide ? 2 : 3}}>{props.title}</span>
-      <span style={{display:"block",fontSize:wide ? 12 : 13,fontWeight:600,color:c.text2,marginTop:wide ? 1 : 2,lineHeight:1.35}}>{props.sub}</span>
+      <Caption c={c} text={props.title}/>
+      <span style={subLine(c)}>{props.sub}</span>
       {props.extra || null}
     </button>
   );
@@ -39,13 +38,13 @@ function HomeBottomFeatures(props){
   var top = deals ? deals.rows[0] : null;
   return (
     <section data-testid="home-bottom" aria-label="Features" style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:wide ? "0 20px 10px" : "0 0 12px"}}>
-      <FlatHead title="Features" pad={wide ? "12px 0 6px" : "16px 10px 8px"}/>
+      <FlatHead title="Features" size={16} pad={wide ? "12px 0 6px" : "16px 10px 8px"}/>
       <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 10 : 8,alignItems:"stretch",padding:wide ? 0 : "0 10px"}}>
-        <Tile c={c} wide={wide} testid="home-f-options" cap="Options" title={tx.options} sub={tx.optionsSub} onClick={function(){ if(props.onOptions) props.onOptions(); else go("optionsintelpro"); }}/>
-        <Tile c={c} wide={wide} testid="home-f-alerts" cap="Alerts" title={tx.alerts} sub={tx.alertsSub} onClick={function(){ go("alerts"); }}/>
+        <Tile c={c} wide={wide} testid="home-f-options" title={tx.options} sub={tx.optionsSub} onClick={function(){ if(props.onOptions) props.onOptions(); else go("optionsintelpro"); }}/>
+        <Tile c={c} wide={wide} testid="home-f-alerts" title={tx.alerts} sub={tx.alertsSub} onClick={function(){ go("alerts"); }}/>
         {deals ? (
-          <Tile c={c} wide={wide} testid="home-deals" cap={tx.dealsSub} title={tx.deals} sub={deals.updated} onClick={function(){ setOpen(true); }}
-            extra={top ? <span data-testid="home-deals-top" style={Object.assign({display:"block",fontSize:wide ? 12 : 13,fontWeight:700,color:c.text1,marginTop:wide ? 2 : 3,fontVariantNumeric:"tabular-nums"}, WRAP)}>{top.sym} <span style={{color:top.sell ? c.down : c.up}}>{top.side}</span> {top.value}</span> : null}/>
+          <Tile c={c} wide={wide} testid="home-deals" title={tx.deals + " (" + tx.dealsSub + ")"} sub={deals.updated} onClick={function(){ setOpen(true); }}
+            extra={top ? <span data-testid="home-deals-top" style={Object.assign({display:"block",fontSize:12,fontWeight:700,color:c.text1,marginTop:1,fontVariantNumeric:"tabular-nums"}, WRAP)}>{top.sym} <span style={{color:top.sell ? c.down : c.up}}>{top.side}</span> {top.value}</span> : null}/>
         ) : null}
       </div>
       {open && deals ? <DealsSheet c={c} tx={tx} d={deals} onClose={function(){ setOpen(false); }} onStock={props.onStock}/> : null}

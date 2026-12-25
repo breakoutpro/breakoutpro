@@ -76,10 +76,12 @@ function HomeWhyMoving(props){
   var cards = w && Array.isArray(w.cards) ? w.cards.slice(0, WHY_HOME_MAX) : [];
   if(!cards.length) return null;
   var wide = props.wide;
-  var title = w.day && w.day != istTodayIso() ? tx.whyTitle + " (" + isoShort(w.day) + ")" : tx.whyTitle;
+  // Dec 25 (his ask): the name 16px bold, the day beside it in small grey.
+  var title = tx.whyTitle;
+  var sub = w.day && w.day != istTodayIso() ? isoShort(w.day) : null;
   return (
     <section data-testid="home-why" aria-label={tx.whyTitle} style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:wide ? "0 20px" : 0}}>
-      <FlatHead title={title} pad={wide ? "12px 0 6px" : "14px 10px 8px"}/>
+      <FlatHead title={title} sub={sub} size={16} pad={wide ? "12px 0 6px" : "14px 10px 8px"}/>
       <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 8 : 8,padding:wide ? 0 : "0 8px"}}>
         {cards.map(function(cd){ return <WhyCard key={cd.sym} card={cd} tx={tx} onStock={props.onStock} compact={wide}/>; })}
       </div>

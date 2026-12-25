@@ -53,7 +53,7 @@ function HomeLatestNews(props){
   // story itself (the publisher's page). The phone keeps its cards and its tap to the News page.
   if(wide) return (
     <section data-testid="home-news" aria-label="Latest News" style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:"0 20px"}}>
-      <FlatHead title="Latest News" pad="12px 0 6px" links={[{ label:"View all news", onClick:go }]}/>
+      <FlatHead title="Latest News" size={16} pad="12px 0 6px" links={[{ label:"View all news", onClick:go }]}/>
       <div style={{display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",columnGap:20,borderTop:"1px solid " + c.border}}>
         {items.map(function(n, i){
           var open = n.link ? function(){ openStory(n.link); } : go;
@@ -77,7 +77,7 @@ function HomeLatestNews(props){
   );
   return (
     <section data-testid="home-news" aria-label="Latest News" style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:wide ? "0 20px" : 0}}>
-      <FlatHead title="Latest News" pad={wide ? "16px 0 8px" : "14px 10px 8px"} links={[{ label:"View all news", onClick:go }]}/>
+      <FlatHead title="Latest News" size={16} pad={wide ? "16px 0 8px" : "14px 10px 8px"} links={[{ label:"View all news", onClick:go }]}/>
       <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 12 : 0,padding:wide ? 0 : "0 10px"}}>
         {items.map(function(n, i){
           var src = fullSource(n.source);

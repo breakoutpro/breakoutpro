@@ -86,7 +86,7 @@ function BreakoutsCard(props){
   return (
     <button type="button" data-testid="home-breakouts-card" data-empty={items.length ? "0" : "1"} onClick={props.go} title="Breakouts / Breakdowns" style={shell(c, wide)}>
       <Caption c={c} text="Breakouts / Breakdowns"/>
-      <span data-testid="home-breakouts-head" style={Object.assign({display:"block",fontSize:wide ? 13.5 : 14,fontWeight:800,color:c.text1,marginTop:wide ? 2 : 3}, WRAP)}>{h.text}</span>
+      <span data-testid="home-breakouts-head" style={Object.assign(subLine(c), WRAP)}>{h.text}</span>
       {!items.length && props.info ? <span style={Object.assign({display:"block"}, small, WRAP)}>{props.info.checked} stocks checked against their 15-day high and low</span> : null}
       {items.length && wide ? (
         // PC: the first three on one line, so the card is no taller than Range / Mood.
@@ -100,8 +100,15 @@ export function shell(c, wide){
   return {display:"flex",flexDirection:"column",alignItems:"stretch",width:"100%",minWidth:0,height:"100%",textAlign:"left",background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:wide ? "8px 12px" : "9px 9px",cursor:"pointer",fontFamily:"inherit",color:c.text1,boxSizing:"border-box"};
 }
 
+// Dec 25 (his ask): the card's name is the biggest line - 16px bold, normal case
+// ("Range Intelligence", not "RANGE INTELLIGENCE"); the line under it is 12px grey.
 export function Caption(props){
-  return <span style={Object.assign({display:"block",fontSize:10.5,fontWeight:800,letterSpacing:0.4,textTransform:"uppercase",color:props.c.text3}, ONE_LINE)}>{props.text} <span aria-hidden="true">&#8250;</span></span>;
+  return <span style={Object.assign({display:"block",fontSize:16,fontWeight:800,lineHeight:1.25,color:props.c.text1}, ONE_LINE)}>{props.text} <span aria-hidden="true" style={{color:props.c.text3,fontWeight:700}}>&#8250;</span></span>;
+}
+
+// The line right under a card's name: 12px grey (a tone colour only where the data has one).
+export function subLine(c, col){
+  return { display:"block", fontSize:12, fontWeight:700, lineHeight:1.35, color:col || c.text2, marginTop:1 };
 }
 
 function RangeCard(props){
@@ -123,7 +130,7 @@ function RangeCard(props){
   return (
     <button type="button" data-testid="home-range-card" onClick={props.go} title={tx.rangeTitle} style={shell(c, props.wide)}>
       <Caption c={c} text={tx.rangeTitle}/>
-      <span style={Object.assign({display:"block",fontSize:props.wide ? 13.5 : 14,fontWeight:800,color:headCol,marginTop:props.wide ? 2 : 3}, WRAP)}>{head}</span>
+      <span style={Object.assign(subLine(c, headCol == c.text1 ? null : headCol), WRAP)}>{head}</span>
       <span data-testid="home-range-res" style={Object.assign({display:"block"}, small, WRAP)}>{resLine}</span>
       <span data-testid="home-range-sup" style={Object.assign({display:"block"}, small, WRAP)}>{supLine}</span>
       {bar}
@@ -145,9 +152,9 @@ function MoodCard(props){
   return (
     <button type="button" data-testid="home-mood-card" onClick={props.go} title={tx.moodTitle} style={shell(c, props.wide)}>
       <Caption c={c} text={tx.moodTitle}/>
-      <span style={Object.assign({display:"block",marginTop:3,fontVariantNumeric:"tabular-nums"}, WRAP)}>
-        <span data-testid="home-mood-word" style={{fontSize:props.wide ? 13.5 : 14,fontWeight:800,color:col}}>{tx[m.wordKey]}</span>
-        <span style={{fontSize:props.wide ? 13.5 : 14,fontWeight:800,color:col,marginLeft:6}}>{m.score}<span style={{fontSize:props.wide ? 12 : 11,fontWeight:700,color:c.text3}}>/100</span></span>
+      <span style={Object.assign(subLine(c), {fontVariantNumeric:"tabular-nums"}, WRAP)}>
+        <span data-testid="home-mood-word" style={{color:col}}>{tx[m.wordKey]}</span>
+        <span style={{color:col,marginLeft:6}}>{m.score}<span style={{color:c.text3}}>/100</span></span>
       </span>
       {reasons ? <span data-testid="home-mood-reasons" style={{display:"block",fontSize:props.wide ? 12 : 13,fontWeight:600,color:c.text2,marginTop:2,lineHeight:1.35}}>{reasons}</span> : null}
       {moodBar}

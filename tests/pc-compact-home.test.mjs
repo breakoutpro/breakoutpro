@@ -75,3 +75,14 @@ test("news photos load through our server, only from the publishers' image hosts
   assert.ok(read("src/screens/home/HomeLatestNews.jsx").indexOf("var photo = photoSrc(n.image);") > 0);
   assert.ok(read("src/components/news/NewsCards.jsx").indexOf("var photo = photoSrc(props.src);") > 0);
 });
+
+test("card names: 16px bold, normal case; the line under them 12px grey", function(){
+  var row = read("src/screens/home/HomeRangeMoodRow.jsx");
+  var cap = row.slice(row.indexOf("export function Caption("), row.indexOf("export function subLine("));
+  assert.ok(cap.indexOf("fontSize:16") > 0 && cap.indexOf("uppercase") < 0, "16px, no capitals");
+  assert.ok(row.indexOf("fontSize:12, fontWeight:700, lineHeight:1.35, color:col || c.text2") > 0);
+  ["src/screens/home/HomeLatestNews.jsx", "src/screens/home/HomeWhyMoving.jsx", "src/screens/home/HomeBottomFeatures.jsx"].forEach(function(f){
+    assert.ok(read(f).indexOf("size={16}") > 0, f + " section name 16px");
+  });
+  assert.ok(read("src/screens/home/HomeBottomFeatures.jsx").indexOf("title={tx.deals + \" (\" + tx.dealsSub + \")\"}") > 0);
+});

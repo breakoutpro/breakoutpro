@@ -3,7 +3,7 @@ import { useTheme } from "../theme/ThemeProvider";
 import { useStockSearch } from "../market/instruments";
 import { useQuotes } from "../market/useQuotes";
 import QuoteBadge from "../market/QuoteBadge";
-import { getLang } from "../i18n/translations";
+import { getLang, ENGLISH_ONLY } from "../i18n/translations";
 import { useSmartWatch, addSmart, removeSmart } from "../hooks/useSmartWatch";
 import UpgradeModal from "../components/UpgradeModal";
 import ScalperChart from "../components/ScalperChart";
@@ -56,6 +56,7 @@ function Picker(props){
 
 function startLang(){
   var l = "en";
+  if(ENGLISH_ONLY) return "en";
   try{ l = getLang(); }catch(e){}
   return l == "te" || l == "hi" ? l : "en";
 }

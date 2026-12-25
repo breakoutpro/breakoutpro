@@ -9,6 +9,8 @@ export var RANGE_LANGS = [
   { code:"hi", label:"\u0939\u093f\u0902\u0926\u0940" },
   { code:"en", label:"EN" }
 ];
+// Dec 25 (his ask): English only.
+RANGE_LANGS = RANGE_LANGS.filter(function(l){ return l.code == "en"; });
 
 var T = {
   en: {

@@ -231,7 +231,7 @@ export default function SocialStudio(props){
           <div style={{ display:"flex", gap:8, marginBottom:8, flexWrap:"wrap", alignItems:"center" }}>
             <div style={{ fontWeight:800, marginRight:4 }}>Full caption</div>
             <button style={btn(lang == "en")} onClick={function(){ setLang("en"); }}>English</button>
-            <button style={btn(lang == "te")} onClick={function(){ setLang("te"); }}>{"\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41"}</button>
+            {/* Dec 25 (his ask): English only, no Telugu caption button. */}
             <button style={btn(false)} onClick={copyCaption}>Copy caption</button>
           </div>
           <div style={{ whiteSpace:"pre-wrap", fontSize:13, lineHeight:1.5, color:c.text1 }}>{capText}</div>

@@ -27,8 +27,9 @@ test("signed out opens the landing page full page, signed in opens Home", functi
 
 test("landing first screen: blue B + BREAKOUT PRO, his 4 lines, Start Free, Login", function(){
   var land = read("src/screens/home/HomeLanding.jsx");
-  ["Live market data, okka app lo.", "Breakout scanners, options data, smart alerts.",
-   "Paper trading tho practice chey, journal lo nerchuko.", "No tips. No noise. Real data matrame.",
+  // Dec 25 (his ask): English only.
+  ["Live market data in one app.", "Breakout scanners, options data, smart alerts.",
+   "Practise with paper trading, learn with a journal.", "No tips. No noise. Only real data.",
    '"Start Free"', "<BrandMark", "<BrandWordmark", "BRAND.logoBlue"].forEach(function(s){ assert.ok(land.indexOf(s) > 0, s); });
   assert.ok(land.indexOf("<BrandLogo") < 0 && land.indexOf("Header") < 0, "logo shown once, no header");
   var hero = land.indexOf('data-testid="landing-hero"'), below = land.indexOf('data-testid="landing-below"');

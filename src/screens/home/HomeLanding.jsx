@@ -20,12 +20,12 @@ import { LandingFeatureGrid, LandingWhy } from "./HomeLandingSections";
 // props: onStart (Start Free), onLogin (Login), variant ("mobile" | "tablet" | "laptop" | "desktop")
 // Rules: no backtick, no triple-equals, ASCII only.
 
-// His four lines under the logo, word for word (Dec 24).
+// His four lines under the logo (Dec 24), in English (Dec 25, his ask: the app is English only).
 export var LANDING_LINES = [
-  "Live market data, okka app lo.",
+  "Live market data in one app.",
   "Breakout scanners, options data, smart alerts.",
-  "Paper trading tho practice chey, journal lo nerchuko.",
-  "No tips. No noise. Real data matrame."
+  "Practise with paper trading, learn with a journal.",
+  "No tips. No noise. Only real data."
 ];
 
 export var START_LABEL = "Start Free";

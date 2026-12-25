@@ -1,4 +1,4 @@
-import { LANGUAGES, LANGUAGE_PREMIUM_GATE, setLang, hasAccess, useLang, t } from "../i18n/translations";
+import { offeredLanguages, LANGUAGE_PREMIUM_GATE, setLang, hasAccess, useLang, t } from "../i18n/translations";
 
 import { useTheme } from "../theme/ThemeProvider";
 // BreakoutPro - LanguageSelector.jsx
@@ -42,7 +42,7 @@ export default function LanguageSelector(props){
         <div style={{fontSize:12,color:T2,marginBottom:16}}>{(prem||!gateOn)?t("lang.all_unlocked"):t("lang.english_free")}</div>
 
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-          {LANGUAGES.map(function(l){
+          {offeredLanguages().map(function(l){
             var active=cur==l.code;
             var locked=!l.free && !prem;
             return (

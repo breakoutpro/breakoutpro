@@ -168,7 +168,7 @@ export default function SmartAlerts(props){
               })}
             </div>
             <div style={{background:"rgba(59,130,246,0.06)",border:"1px solid rgba(59,130,246,0.2)",borderRadius:10,padding:"8px 12px"}}>
-              <div style={{fontSize:12,color:BLUE2}}>Telugu Voice: speaks alerts in Telugu. Female/Male: English with different pitch. Bell: only sound. Silent: no sound or vibration.</div>
+              <div style={{fontSize:12,color:BLUE2}}>Female/Male: English with different pitch. Bell: only sound. Silent: no sound or vibration.</div>
             </div>
           </div>
         )}

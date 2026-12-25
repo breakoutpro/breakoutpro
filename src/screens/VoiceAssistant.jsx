@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useTheme } from "../theme/ThemeProvider";
-import { useLang, setLang } from "../i18n/translations";
+import { useLang, setLang, englishOnly } from "../i18n/translations";
 import { useSharedMood } from "../state/sharedMood";
 import { useMarketMood } from "../hooks/useMarketMood";
 import { useLiveScanner, nseSessionOpen } from "../state/liveFeeds";
@@ -32,6 +32,8 @@ var LANG_CHIPS = [
   { code:"hi", label:"\u0939\u093f\u0928\u094d\u0926\u0940" },
   { code:"en", label:"English" }
 ];
+// Dec 25 (his ask): English only.
+LANG_CHIPS = englishOnly(LANG_CHIPS);
 
 function dayLabel(d){
   var t = new Date(String(d) + "T12:00:00+05:30");

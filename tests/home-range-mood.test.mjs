@@ -79,15 +79,17 @@ test("levels print as whole points with Indian grouping", function(){
   assert.equal(fmtLevel(26250.4), "26,250");
 });
 
-test("Home draws Range | Mood | Breakouts right under the ticker (Dec 25), signed in only, and taps go to Markets", function(){
+test("Home draws Range | Mood | Breakouts first in the workspace (Dec 25), signed in only, and taps go to Markets", function(){
+  ["src/screens/home/EquityHomeMobile.jsx", "src/screens/home/ProHomeTerminal.jsx"].forEach(function(f){
+    var s = read(f);
+    assert.ok(s.indexOf("<TopSecurities") < s.indexOf("<HomeHub"), f + ": market cards above the workspace");
+  });
   var hub = read("src/screens/home/HomeHub.jsx");
-  assert.ok(hub.indexOf("<HomeRow1") > hub.indexOf("<HomeTicker") && hub.indexOf("<HomeRow1") < hub.indexOf("<HomeRow2"));
-  var top = read("src/screens/home/HomeTopRows.jsx");
-  assert.ok(top.indexOf("go(\"markets\")") > 0 && top.indexOf("if(!cards.length) return null") > 0);
-  assert.ok(top.indexOf("Data unavailable") < 0);
+  var ws = hub.indexOf("function Workspace(");
+  assert.ok(hub.indexOf("<HomeRangeMoodRow", ws) > ws && hub.indexOf("<HomeRangeMoodRow", ws) < hub.indexOf("<HomeExpiryResultsRow", ws));
   var row = read("src/screens/home/HomeRangeMoodRow.jsx");
   assert.ok(row.indexOf("setTab(\"markets\")") >= 0);
-  assert.ok(row.indexOf("if(!range && !mood) return null") >= 0);
+  assert.ok(row.indexOf("if(!range && !mood && !brk.length) return null") >= 0);
   assert.ok(row.indexOf("Data unavailable") < 0 && row.indexOf("\"--\"") < 0);
 });
 

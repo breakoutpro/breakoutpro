@@ -32,6 +32,10 @@ import TA from "./lang/ta";
 // Indian languages behind Premium again, set this to true (the selector
 // already handles the lock + upgrade path).
 export var LANGUAGE_PREMIUM_GATE = false;
+// Dec 25 (his ask): "App motham English matrame. Telugu words okkati kuda vaddhu." The whole app is
+// English only: every screen reads "en" and no language picker offers another language. The packs
+// stay in ./lang, so setting this to false brings the choice back.
+export var ENGLISH_ONLY = true;
 var GATED = LANGUAGE_PREMIUM_GATE;
 export var LANGUAGES = [
   {code:"en", native:"English",   name:"English", free:true},
@@ -41,6 +45,9 @@ export var LANGUAGES = [
   {code:"ta", native:"\u0ba4\u0bae\u0bbf\u0bb4\u0bcd", name:"Tamil",   free:!GATED}
 ];
 
+// The languages a picker may offer (English only while ENGLISH_ONLY is on).
+export function offeredLanguages(){ return ENGLISH_ONLY ? LANGUAGES.filter(function(l){ return l.code == "en"; }) : LANGUAGES; }
+export function englishOnly(list){ return ENGLISH_ONLY ? (list || []).filter(function(l){ return (l && (l.code || l.id || l)) == "en" || (l && l.id == "english"); }) : list; }
 var PACKS = { en:EN.strings, te:TE.strings, hi:HI.strings, kn:KN.strings, ta:TA.strings };
 var GLOSS = { en:EN.terms,   te:TE.terms,   hi:HI.terms,   kn:KN.terms,   ta:TA.terms };
 var STORE_KEY = "bp_lang";
@@ -51,6 +58,7 @@ function isSupported(code){
 }
 
 function readSaved(){
+  if(ENGLISH_ONLY) return "en";
   try{
     var c = localStorage.getItem(STORE_KEY);
     if(c && isSupported(c)) return c;
@@ -70,7 +78,7 @@ applyDocLang();
 export function getLang(){ return current; }
 
 export function setLang(code){
-  if(!isSupported(code)) code = "en";
+  if(!isSupported(code) || ENGLISH_ONLY) code = "en";
   try{ localStorage.setItem(STORE_KEY, code); }catch(e){}
   if(code==current) return;
   current = code;
@@ -92,7 +100,7 @@ export function useLang(){
 try{
   if(typeof window!="undefined"){
     window.addEventListener("storage", function(ev){
-      if(ev.key==STORE_KEY && ev.newValue && isSupported(ev.newValue) && ev.newValue!=current){
+      if(!ENGLISH_ONLY && ev.key==STORE_KEY && ev.newValue && isSupported(ev.newValue) && ev.newValue!=current){
         current = ev.newValue;
         applyDocLang();
         for(var i=0;i<listeners.length;i++){ try{ listeners[i](); }catch(e){} }

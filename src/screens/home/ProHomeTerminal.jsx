@@ -1,6 +1,7 @@
 import { useTheme } from "../../theme/ThemeProvider";
 import { useSharedMood } from "../../state/sharedMood";
 import { useMarketMood } from "../../hooks/useMarketMood";
+import TopSecurities from "../../components/TopSecurities";
 import HomeHub from "./HomeHub";
 
 // BreakoutPro - ProHomeTerminal.jsx
@@ -38,10 +39,12 @@ function Terminal(props){
   var mm = props.mm;
   var guest = !props.user;
 
-  // Dec 25 (his ask): the header lives in the app shell; HomeHub draws Home in his order (ticker,
-  // Range | Mood | Breakouts, Expiry | Results, "Why is it moving?", bottom features).
+  // Dec 24 (his ask, Bloomberg India look): the header and tab row live in the app shell. Home =
+  // Top Securities strip, then (Dec 24, his ask) one row: NIFTY Range Intelligence | Market Mood
+  // (HomeRangeMoodRow), then the editorial feed (HomeHub: news 65% | signal rows 35% on laptop).
   return (
     <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:guest ? "6px 10px 12px" : "0 0 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
+      {!guest ? <TopSecurities setTab={setTab} flat={true} home={true}/> : null}
       <HomeHub variant={props.variant} mm={mm} news={props.news} setTab={setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
     </div>
   );

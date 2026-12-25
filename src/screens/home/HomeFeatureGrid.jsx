@@ -20,7 +20,7 @@ import { FeatureTile, FEATURE_COLORS } from "../../brand/FeatureIcons";
 export var HOME_FEATURES = [
   { id:"scalper", tab:"scalper", title:"Scalper Mode", text:"Intraday charts, pivot levels & indicators" },
   { id:"options", tab:"optionsintelpro", title:"Options Intelligence", text:"Max pain, PCR & OI walls" },
-  { id:"alerts", tab:"smartwatch", title:"Voice Alerts", text:"Watchlist alerts in Telugu, Hindi & English" }
+  { id:"alerts", tab:"smartwatch", title:"Voice Alerts", text:"Watchlist alerts by voice" }
 ];
 
 export default function HomeFeatureGrid(props){

@@ -10,13 +10,13 @@ import { landingText } from "../src/screens/home/homeLandingLang.js";
 
 function read(rel){ return fs.readFileSync(new URL("../" + rel, import.meta.url), "utf8"); }
 
-test("Dark is the default theme (Dec 25, his ask); Light is still selectable", function(){
+test("Light is the default theme (Dec 23); soft charcoal Dark is still selectable", function(){
   var store = {};
   globalThis.localStorage = { getItem: function(k){ return store[k] == null ? null : store[k]; }, setItem: function(k, v){ store[k] = String(v); } };
   try{
-    assert.equal(loadThemeMode(), "dark");
-    store.bp_theme = "light";
     assert.equal(loadThemeMode(), "light");
+    store.bp_theme = "dark";
+    assert.equal(loadThemeMode(), "dark");
   } finally { delete globalThis.localStorage; }
   assert.equal(THEMES.light.bg, "#FFFFFF");
   assert.equal(THEMES.light.card, "#F8FAFC");
@@ -25,7 +25,7 @@ test("Dark is the default theme (Dec 25, his ask); Light is still selectable", f
   assert.equal(resolveTheme("amoled").scheme, "dark", "old pitch-black choice gets soft charcoal");
   assert.equal(THEMES.dark.bg, "#12161F");
   var html = read("index.html");
-  assert.ok(html.indexOf('name="theme-color" content="#12161F"') >= 0);
+  assert.ok(html.indexOf('name="theme-color" content="#FFFFFF"') >= 0);
   var hdr = read("src/components/GlobalHeader.jsx") + read("src/components/AppHeader.jsx");
   assert.ok(hdr.indexOf("<ThemeSwitch/>") >= 0 && hdr.indexOf('theme.setTheme(dark ? "light" : "dark")') >= 0, "header toggle still switches to Dark");
 });
@@ -34,12 +34,14 @@ test("before login Home is the clean landing page; the pro workspace needs a log
   var hub = read("src/screens/home/HomeHub.jsx");
   var gate = hub.indexOf("if(!props.user) return <HomeLanding");
   assert.ok(gate > 0, "HomeHub shows HomeLanding when signed out");
-  assert.ok(gate < hub.indexOf("<HomeTicker"), "landing returns before the workspace");
+  assert.ok(gate < hub.indexOf("<HomeWhyMoving"), "landing returns before the workspace");
   var land = read("src/screens/home/HomeLanding.jsx");
   ["landing-hero", "props.onLogin", "<LandingFeatureGrid", "<LandingWhy"].forEach(function(s){ assert.ok(land.indexOf(s) >= 0, s); });
   ["landing-cta", "HomeFeatureGrid", "HomeDailyBanner", "TickerBar", "MarketNewsTicker"].forEach(function(s){ assert.ok(land.indexOf(s) < 0, "Dec 18: landing must not show " + s); });
-  // Dec 25: the market ticker is inside HomeHub's signed-in workspace, so it never shows before login.
-  ["src/screens/home/EquityHomeMobile.jsx", "src/screens/home/ProHomeTerminal.jsx"].forEach(function(f){ assert.ok(read(f).indexOf("<TopSecurities") < 0, f); });
+  var mob = read("src/screens/home/EquityHomeMobile.jsx");
+  assert.ok(mob.indexOf("{!guest ? <TopSecurities") > 0, "phone: market strip after login only");
+  var pro = read("src/screens/home/ProHomeTerminal.jsx");
+  assert.ok(pro.indexOf("{!guest ? <TopSecurities") > 0, "laptop: market strip after login only");
   assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("onLogin={props.onLogin}/>") > 0);
   assert.ok(read("src/screens/home/EquityHomeMobile.jsx").indexOf("onLogin={props.onLogin}/>") > 0);
 });

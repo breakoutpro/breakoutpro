@@ -32,7 +32,7 @@ var EN = {
   w2:"No fake tips. No clickbait.",
   w3:"Powerful tools in one platform",
   w4:"Designed for traders, by traders",
-  w5:"Telugu, Hindi and English",
+  w5:"Simple English",
   start:"Start your trading edge [today!]",
   free:"Free to start",
   freeSub:"Upgrade when you need more"

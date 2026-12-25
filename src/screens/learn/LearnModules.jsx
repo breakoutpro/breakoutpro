@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
-import { getLang } from "../../i18n/translations";
+import { getLang, ENGLISH_ONLY } from "../../i18n/translations";
 import PRICE from "../../learn/priceaction";
 import SCALP from "../../learn/scalping";
 import GREEKS from "../../learn/greeks";
@@ -23,6 +23,7 @@ var UI = {
 
 var LKEY = "bp_learn_lang";
 export function initialLearnLang(){
+  if(ENGLISH_ONLY) return "en";
   try{ var s = localStorage.getItem(LKEY); if(s == "en" || s == "te") return s; }catch(e){}
   return getLang() == "te" ? "te" : "en";
 }
@@ -30,6 +31,7 @@ function saveLang(l){ try{ localStorage.setItem(LKEY, l); }catch(e){} }
 
 export function LangSwitch(props){
   var c = useTheme().c;
+  if(ENGLISH_ONLY) return null;
   return (
     <button data-testid="learn-lang" onClick={function(){ var n = props.lang == "te" ? "en" : "te"; saveLang(n); props.setLang(n); }}
       style={{background:c.blueSoft,border:"none",borderRadius:8,padding:"6px 10px",color:c.blue,fontSize:12,fontWeight:800,cursor:"pointer"}}>{UI[props.lang].lang}</button>

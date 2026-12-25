@@ -1,7 +1,7 @@
 import { useState } from "react";
 import LanguageSelector from "../components/LanguageSelector";
 import LegalModals from "./LegalModals";
-import { t, useLang, LANGUAGES } from "../i18n/translations";
+import { t, useLang, LANGUAGES, ENGLISH_ONLY } from "../i18n/translations";
 import VoiceAlertWidget from "./VoiceAlertWidget";
 import SettingsAlerts from "./SettingsAlerts";
 import { useTheme } from "../theme/ThemeProvider";
@@ -242,9 +242,10 @@ export default function SettingsScreen(props) {
       <SectionHeader title={t("set.app_settings")}/>
       <div style={{background:CB,border:"1px solid "+BD,borderRadius:16,margin:D.on?0:"0 14px",overflow:"hidden"}}>
         {/* Language: opens the shared selector; applies instantly, no reload. */}
-        <div onClick={function(){setShowLang(true);}} style={{cursor:"pointer"}}>
+        {/* Dec 25 (his ask): English only, so no language row. */}
+        {!ENGLISH_ONLY ? <div onClick={function(){setShowLang(true);}} style={{cursor:"pointer"}}>
           <SettingRow icon="&#127760;" label={t("set.language_row")} sub={t("set.language_sub")} value={curLangRow.native} arrow={true} iconBg={theme.c.blueSoft} iconBorder={theme.c.border}/>
-        </div>
+        </div> : null}
         {showLang?<LanguageSelector onClose={function(){setShowLang(false);}} onUpgrade={function(){setShowLang(false); props.setTab && props.setTab("sub");}}/>:null}
 
         {/* BRIGHTNESS CONTROL */}

@@ -9,7 +9,7 @@
 
 var EN = {
   title:"Voice Market Co-Pilot",
-  sub:"Ask by voice in Telugu, Hindi or English. Answers come from the live data in this app.",
+  sub:"Ask by voice. Answers come from the live data in this app.",
   tapMic:"Tap the mic and ask",
   listening:"Listening... tap to stop",
   typeHere:"Or type your question",

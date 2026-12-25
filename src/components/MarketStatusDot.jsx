@@ -6,8 +6,8 @@ import { getMarketStatus } from "../utils/marketStatus";
 // The one small NSE market status indicator, placed right next to the logo
 // (laptop header, phone header, tablet Home).
 // Dec 18 (his ask): a minimal dot, no "Closed" / "Market Open" text pill:
-// a glowing green dot while NSE is open (normal or Muhurat session), a plain
-// red dot at any other time. Hover (or long-press) shows the tooltip, e.g.
+// a glowing green dot while NSE is open (normal or Muhurat session). Dec 25 (his ask: "Live" only
+// when the market is open): nothing at any other time. Hover (or long-press) shows the tooltip, e.g.
 // "NSE Closed - Opens Monday 9:15 AM". NSE session from utils/marketStatus
 // (IST, holidays included). Refreshes every 30 s.
 // props: size (default 9)
@@ -25,7 +25,9 @@ export default function MarketStatusDot(props){
     return function(){ clearInterval(id); };
   }, []);
   var open = dotState(mkt.status) == "open";
-  var col = open ? "#16A34A" : "#DC2626";
+  // Dec 25 (his ask): a live sign shows only while the market is open; closed -> no dot.
+  if(!open) return null;
+  var col = "#16A34A";
   var size = props.size || 9;
   var tip = "NSE " + (mkt.label || (open ? "Open" : "Closed")) + (mkt.countdown ? " - " + mkt.countdown : "");
   return (

@@ -171,7 +171,7 @@ export default async function handler(req, res){
       var exSource = "Dhan";
       // Dec 25: when Dhan does not answer (it gave HTTP 502 on the Christmas holiday), NSE's own
       // option contract list gives the NIFTY expiry dates.
-      if(!exList.length){ exList = await nseExpiries("NIFTY"); exSource = "NSE"; }
+      if(!exList.length){ exList = await Promise.race([nseExpiries("NIFTY"), new Promise(function(r){ setTimeout(function(){ r([]); }, 5000); })]); exSource = "NSE"; }
       var todayIso = cal.today || new Date(Date.now() + 19800000).toISOString().slice(0, 10);
       exList = exList.filter(function(d){ return String(d).slice(0, 10) >= todayIso; });
       var out = Object.assign({}, cal, { expiry: exList.length ? { status:"live", source:exSource, items:exList.slice(0, 2) } : { status:"unavailable" } });

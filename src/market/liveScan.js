@@ -141,6 +141,38 @@ export function liveScan(scan, quotes, now){
 // first), then volume 1.5x+ of the 15-session average (biggest ratio first). Only rows whose tags
 // were worked out from the live quote; at most n. Row: { sym, kind, volRatio, chgPct, words }.
 // words: [{ t, tone }] - plain data words, no advice.
+// Dec 25 (his ask, PC Home): how many stocks the live re-check covered and for which day, so the
+// Breakouts card can say "No breakouts on 24 Dec" from real data instead of being hidden.
+// Returns { checked, date } or null when no stock was re-checked yet.
+export function breakoutScanInfo(live){
+  var n = 0, date = null;
+  ((live && live.movers) || []).forEach(function(m){
+    if(!m || !m.liveTags) return;
+    n++;
+    if(m.date && (!date || m.date > date)) date = m.date;
+  });
+  if(n) return { checked:n, date:date };
+  // No live quote: the scanner's own daily-candle check of the newest session.
+  ((live && live.movers) || []).forEach(function(m){ if(m && m.date && (!date || m.date > date)) date = m.date; });
+  ((live && live.movers) || []).forEach(function(m){ if(m && m.date == date) n++; });
+  return n ? { checked:n, date:date } : null;
+}
+
+// Dec 25 (his ask, PC Home: "Breakouts card missing"): when no stock has a live quote to re-check
+// (holiday, quote feed down) the PC card falls back to the scanner's own tags from the LAST
+// session's daily candles (/api/scanner-data), same shape as todayBreakouts, each row carrying its
+// session date so the card says "on 24 Dec". Only rows of the newest session. Phone does not use it.
+export function lastSessionBreakouts(live, n){
+  var movers = (live && live.movers) || [];
+  if(movers.some(function(m){ return m && m.liveTags; })) return [];
+  var dateOf = {}, newest = null;
+  movers.forEach(function(m){ if(m && m.sym && m.date){ dateOf[m.sym] = m.date; if(!newest || m.date > newest) newest = m.date; } });
+  if(!newest) return [];
+  var rows = ((live && (live.rows || live.results)) || []).filter(function(r){ return r && r.sym && r.tags && r.tags.length && dateOf[r.sym] == newest; });
+  var tagged = rows.map(function(r){ return { sym:r.sym, tags:r.tags, liveTags:true, volRatio:r.volRatio, chgPct:r.chgPct, date:newest }; });
+  return todayBreakouts({ movers:tagged }, n);
+}
+
 export function todayBreakouts(live, n){
   var out = [];
   ((live && live.movers) || []).forEach(function(m){

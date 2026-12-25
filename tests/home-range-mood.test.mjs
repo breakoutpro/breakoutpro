@@ -89,7 +89,7 @@ test("Home draws Range | Mood | Breakouts first in the workspace (Dec 25), signe
   assert.ok(hub.indexOf("<HomeRangeMoodRow", ws) > ws && hub.indexOf("<HomeRangeMoodRow", ws) < hub.indexOf("<HomeExpiryResultsRow", ws));
   var row = read("src/screens/home/HomeRangeMoodRow.jsx");
   assert.ok(row.indexOf("setTab(\"markets\")") >= 0);
-  assert.ok(row.indexOf("if(!range && !mood && !brk.length) return null") >= 0);
+  assert.ok(row.indexOf("if(!range && !mood && !showBrk) return null") >= 0);
   assert.ok(row.indexOf("Data unavailable") < 0 && row.indexOf("\"--\"") < 0);
 });
 

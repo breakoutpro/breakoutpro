@@ -79,6 +79,10 @@ export default function TopSecurities(props){
   // Dec 25 (his ask): on PC (1024px and up, the Home layout passes compact) the cards are short:
   // name, number, % and a small graph. Phone and tablet are not changed.
   var cmp = !!props.compact && home;
+  // Dec 25 (his ask, phone Home: "card sagam khali, graph kanipinchadam ledu"): short cards with
+  // name, number and change only (no graph), two to a row, GIFT NIFTY the same size as the rest
+  // (no full-width card). PC cards are not changed.
+  var ph = home && !wide && !cmp;
   var cardBg = dark ? "#232B3B" : "#14181F";
   var cardBd = dark ? "1px solid #33405A" : "1px solid #14181F";
 
@@ -99,7 +103,7 @@ export default function TopSecurities(props){
           var val = has ? fmtPrice(it.value, it.digits) : "--";
           var chg = has ? changeText(it.chgAbs, pct, it.value, it.digits) : "";
           var split = false;
-          var span = home && !wide && it.key == HOME_KEYS[HOME_KEYS.length - 1] && items.length % 2 == 1;
+          var span = false;
           var pts = sparkPoints(sparks[it.key], 132, 26);
           var tap = props.onIndex ? function(){ props.onIndex(it.key); } : (it.route ? function(){ go(it.route); } : null);
           // Dec 25 (his ask, PC only): each Home market card opens its own page (NIFTY, SENSEX, BANK NIFTY,
@@ -107,20 +111,20 @@ export default function TopSecurities(props){
           if(cmp) tap = function(){ try{ window.dispatchEvent(new CustomEvent("bp_open_index", { detail:{ key:it.key, label:it.label, value:it.value, pct:pct } })); }catch(e){} };
           return (
             <button key={it.key} type="button" data-testid={"top-sec-" + it.key} onClick={tap || undefined} title={it.label}
-              style={{gridColumn:span ? "1 / -1" : undefined,flex:grid ? "1 1 0" : "0 0 auto",width:grid ? "auto" : 164,minWidth:0,textAlign:"left",background:cardBg,border:cardBd,borderRadius:10,padding:cmp ? "7px 10px 6px" : (home && !wide ? "9px 9px 8px" : "9px 12px 8px"),cursor:tap ? "pointer" : "default",fontFamily:"inherit",color:"#FFFFFF",boxSizing:"border-box"}}>
-              <div style={{fontSize:cmp ? 11.5 : 13,fontWeight:800,color:"#FFFFFF",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{it.label}</div>
-              {it.noData ? <div data-testid="top-sec-nodata" style={{fontSize:cmp ? 12 : 13,fontWeight:700,color:"#AEB7C6",marginTop:cmp ? 2 : 3}}>Data not available</div>
-                : <div style={{fontSize:cmp ? 13.5 : 14.5,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6",marginTop:cmp ? 1 : 3,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{val}</div>}
+              style={{gridColumn:span ? "1 / -1" : undefined,flex:grid ? "1 1 0" : "0 0 auto",width:grid ? "auto" : 164,minWidth:0,textAlign:"left",background:cardBg,border:cardBd,borderRadius:10,padding:cmp ? "7px 10px 6px" : (ph ? "7px 9px 7px" : "9px 12px 8px"),cursor:tap ? "pointer" : "default",fontFamily:"inherit",color:"#FFFFFF",boxSizing:"border-box"}}>
+              <div style={{fontSize:cmp ? 11.5 : (ph ? 12 : 13),fontWeight:800,color:"#FFFFFF",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{it.label}</div>
+              {it.noData ? <div data-testid="top-sec-nodata" style={{fontSize:cmp || ph ? 12 : 13,fontWeight:700,color:"#AEB7C6",marginTop:cmp || ph ? 2 : 3}}>Data not available</div>
+                : <div style={{fontSize:cmp ? 13.5 : 14.5,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6",marginTop:cmp || ph ? 1 : 3,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{val}</div>}
               {chg && !split ? <div data-testid="top-sec-chg" style={{fontSize:cmp ? 11 : 12,fontWeight:800,color:col,marginTop:1,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{chg}</div> : null}
               {split ? <div data-testid="top-sec-chg" style={{fontSize:11.5,fontWeight:800,color:col,marginTop:1,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap",lineHeight:1.3}}>
                 <div style={{overflow:"hidden",textOverflow:"ellipsis"}}>{chg.slice(0, chg.indexOf(" ("))}</div>
                 <div>{chg.slice(chg.indexOf(" (") + 1)}</div>
               </div> : null}
               {home && it.key == "GIFT" && has && it.asOf ? <div data-testid="top-sec-gift-time" style={{fontSize:11,fontWeight:600,color:"#AEB7C6",marginTop:2,whiteSpace:"nowrap"}}>As of {it.asOf} IST</div> : null}
-              <svg width="100%" height={cmp ? 14 : 26} viewBox="0 0 132 26" preserveAspectRatio="none" aria-hidden="true" style={{display:"block",marginTop:cmp ? 3 : 5}}>
+              {ph ? null : <svg width="100%" height={cmp ? 14 : 26} viewBox="0 0 132 26" preserveAspectRatio="none" aria-hidden="true" style={{display:"block",marginTop:cmp ? 3 : 5}}>
                 {pts ? <polyline points={pts} fill="none" stroke={col} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
                   : <line x1="0" y1="13" x2="132" y2="13" stroke="#3A4558" strokeWidth="1" strokeDasharray="3 4"/>}
-              </svg>
+              </svg>}
             </button>
           );
         })}

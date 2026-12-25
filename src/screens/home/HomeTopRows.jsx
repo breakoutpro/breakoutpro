@@ -9,7 +9,7 @@ import { shell, Caption, WRAP, subLine } from "./HomeRangeMoodRow";
 //   Expiry Countdown: "NIFTY expiry: 2d 14h left" to 3:30 PM IST of the next NIFTY expiry (Dhan
 //     list, NSE contract list when Dhan does not answer). A tap opens Options.
 // Phone: one card per row; PC: the cards share the row, like Range | Mood | Breakouts above.
-//   Results Today: "Results Today: 12 companies" from NSE's event calendar; a tap opens the list.
+//   Results Today: "12 companies" from NSE's event calendar; a tap opens the list.
 // His rule: a card with no real data is not drawn; a row with no card is not drawn.
 // props: onOptions, onStock, setTab, wide
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -57,7 +57,6 @@ export default function HomeExpiryResultsRow(props){
       <button key="r" type="button" data-testid="home-results-card" onClick={function(){ setOpen(true); }} title={tx.resultsTitle} style={shell(c, wide)}>
         <Caption c={c} text={tx.resultsTitle}/>
         <span data-testid="home-results-text" style={big}>{resText}</span>
-        <span style={small}>{tx.resultsTap}</span>
       </button>
     );
   }

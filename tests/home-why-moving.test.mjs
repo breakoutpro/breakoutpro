@@ -161,8 +161,8 @@ test("expiry countdown to 3:30 PM IST and today's results list", function(){
   ] } };
   var r = resultsToday(cal, ist("2026-12-25T09:00:00"));
   assert.deepEqual(r.map(function(x){ return x.symbol; }), ["BFUTILITIE"]);
-  assert.equal(resultsLine(r), "Results Today: 1 company");
-  assert.equal(resultsLine([{}, {}, {}]), "Results Today: 3 companies");
+  assert.equal(resultsLine(r), "1 company");
+  assert.equal(resultsLine([{}, {}, {}]), "3 companies");
   assert.equal(resultsToday({ results:{ status:"unavailable" } }), null);
 });
 

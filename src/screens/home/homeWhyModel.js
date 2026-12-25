@@ -13,7 +13,7 @@ var RS = "\u20B9";
 
 var EN = {
   expiryTitle:"Expiry Countdown", expiry:"NIFTY expiry: {d}d {h}h left", expiryHours:"NIFTY expiry: {h}h {m}m left", expiryOn:"{date}, 3:30 PM",
-  resultsTitle:"Results Today", results:"Results Today: {n} companies", results1:"Results Today: 1 company", resultsTap:"Tap to see the list",
+  resultsTitle:"Results Today", results:"{n} companies", results1:"1 company", resultsTap:"Tap to see the list",
   whyTitle:"Why is it moving?",
   reason:"Reason", source:"Source", volume:"Volume",
   volX:"{x}x normal",

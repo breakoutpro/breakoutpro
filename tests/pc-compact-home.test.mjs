@@ -86,3 +86,12 @@ test("card names: 16px bold, normal case; the line under them 12px grey", functi
   });
   assert.ok(read("src/screens/home/HomeBottomFeatures.jsx").indexOf("title={tx.deals + \" (\" + tx.dealsSub + \")\"}") > 0);
 });
+
+test("phone market cards are short (no graph) and GIFT NIFTY is not full width; Results says 2 companies", async function(){
+  var top = read("src/components/TopSecurities.jsx");
+  assert.ok(top.indexOf("var ph = home && !wide && !cmp;") > 0 && top.indexOf("{ph ? null : <svg") > 0);
+  assert.ok(top.indexOf("var span = false;") > 0, "no full-width card");
+  var m = await import("../src/screens/home/homeWhyModel.js");
+  assert.equal(m.resultsLine([{}, {}]), "2 companies");
+  assert.ok(read("src/screens/home/HomeTopRows.jsx").indexOf("tx.resultsTap") < 0);
+});

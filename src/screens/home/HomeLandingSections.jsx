@@ -24,7 +24,7 @@ export var LANDING_FEATURES = [
   { id:"paper", title:"Paper Trading", text:"Practise on live prices with virtual money" },
   { id:"journal", title:"Trading Journal", text:"Log trades, see your win rate and mistakes" },
   { id:"tools", title:"Tools Hub", text:"Risk calculator, CPR, pivots and heatmaps" },
-  { id:"learn", title:"Learn & Academy", text:"Lessons and quizzes in Telugu, Hindi and English" }
+  { id:"learn", title:"Learn & Academy", text:"Lessons and quizzes" }
 ];
 
 // Draws "a [b] c" with the bracketed words in the accent colour.

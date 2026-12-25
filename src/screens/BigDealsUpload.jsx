@@ -15,12 +15,12 @@ import FullScreenBar from "../components/FullScreenBar";
 // Rules: no backtick, no triple-equals, ASCII only.
 
 var MSG = {
-  no_store:"Save cheyyadaniki storage ledu: Vercel lo Upstash Redis keys add cheyali. File save avvaledu.",
-  not_a_deals_file:"Idi deals CSV laga ledu. NSE bulk.csv / block.csv leka BSE deals CSV ivvandi.",
-  no_rows:"File lo deal rows dorakaledu.",
-  admin_only:"Admin login kavali.",
-  bad_file:"File chala pedda ga undi leka chadavaledu.",
-  error:"Server error. Konchem tarvata try cheyandi."
+  no_store:"Not saved: storage is not set up. Add the Upstash Redis keys in Vercel first.",
+  not_a_deals_file:"This does not look like a deals CSV. Upload NSE bulk.csv / block.csv or a BSE deals CSV.",
+  no_rows:"No deal rows found in this file.",
+  admin_only:"Admin login needed.",
+  bad_file:"The file is too big or could not be read.",
+  error:"Server error. Please try again in a minute."
 };
 
 export default function BigDealsUpload(props){
@@ -69,13 +69,13 @@ export default function BigDealsUpload(props){
         {result ? (
           <div data-testid="deals-result" style={Object.assign({}, box, { borderColor:result.ok ? c.up : c.warn })}>
             {result.ok
-              ? <div style={{fontSize:13,lineHeight:1.5}}><b style={{color:c.up}}>Saved.</b> {result.saved} {result.kind == "BLOCK" ? "block" : "bulk"} deals ({result.exchange}){result.dates && result.dates.length ? ", " + result.dates.join(", ") : ""}.{result.skipped ? " " + result.skipped + " rows skipped (missing price / quantity / side)." : ""} Home lo Big Deals card lo kanipistayi.</div>
+              ? <div style={{fontSize:13,lineHeight:1.5}}><b style={{color:c.up}}>Saved.</b> {result.saved} {result.kind == "BLOCK" ? "block" : "bulk"} deals ({result.exchange}){result.dates && result.dates.length ? ", " + result.dates.join(", ") : ""}.{result.skipped ? " " + result.skipped + " rows skipped (missing price / quantity / side)." : ""} They now show in the Big Deals card on Home.</div>
               : <div style={{fontSize:13,lineHeight:1.5,color:c.warn}}>{MSG[result.reason] || MSG.error}</div>}
           </div>
         ) : null}
         <div style={{fontSize:11.5,color:c.text3,lineHeight:1.5}}>
           NSE: nseindia.com &gt; Market Data &gt; Large Deals &gt; Bulk / Block deals CSV. BSE: bseindia.com &gt; Bulk Deals / Block Deals CSV.
-          Rows file lo unnattu ga matrame save avutayi. Same date + same type malli upload chesthe paatha rows replace avutayi.
+          Rows are saved exactly as the file gives them. Uploading the same date and type again replaces the old rows.
         </div>
       </div>
     </div>

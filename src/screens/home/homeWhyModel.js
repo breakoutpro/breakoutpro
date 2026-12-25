@@ -1,9 +1,7 @@
 // BreakoutPro - home/homeWhyModel.js
-// Pure helpers and text for the Dec 25 Home (his order): live ticker, Range | Mood | Breakouts,
-// Expiry Countdown | Results Today, "Why is it moving?" cards, the bottom features with Big Deals,
-// and the one footer line. No React, so screens and tests share them.
-// His own words are kept as he wrote them (Telugu in English letters) in English and Telugu;
-// Hindi gets the same meaning in Hindi.
+// Pure helpers and text for Home (Dec 25, his asks): Expiry Countdown | Results Today,
+// "Why is it moving?" cards and Big Deals. No React, so screens and tests share them.
+// Dec 25 (his ask): English only, and volume is always "4.7x normal", never a %.
 // Rules: no backtick, no triple-equals, ASCII only (non-ASCII is escaped).
 
 import { fmtPrice } from "../../market/priceFormat.js";
@@ -14,18 +12,13 @@ function fin(v){ return typeof v == "number" && isFinite(v); }
 var RS = "\u20B9";
 
 var EN = {
-  live:"LIVE", closed:"Market Closed",
-  range:"Range", mood:"Mood", breakouts:"Breakouts",
-  nearSup:"Near support", nearRes:"Near resistance", inRange:"In range", aboveHigh:"Above 3M high", belowLow:"Below 3M low",
-  resShort:"R", supShort:"S",
-  brkCount:"{n} today", brkCountDay:"{n} on {d}",
   expiryTitle:"Expiry Countdown", expiry:"NIFTY expiry: {d}d {h}h left", expiryHours:"NIFTY expiry: {h}h {m}m left", expiryOn:"{date}, 3:30 PM",
   resultsTitle:"Results Today", results:"Results Today: {n} companies", results1:"Results Today: 1 company", resultsTap:"Tap to see the list",
-  whyTitle:"Why is it moving?", whySub:"Moved more than 3% with high volume", whySubDay:"Moved more than 3% with high volume on {d}",
+  whyTitle:"Why is it moving?",
   reason:"Reason", source:"Source", volume:"Volume",
-  volMore:"Normal kanna {x}x ekkuva", volNormal:"Normal",
-  noReason:"Confirmed news ledu. Volume {x}x perigindi. Reason inka telidu.",
-  noReasonNoVol:"Confirmed news ledu. Reason inka telidu.",
+  volX:"{x}x normal",
+  noReason:"No confirmed news yet. Reason not known.",
+  adjBonus:"Price adjusted for bonus shares.", adjSplit:"Price adjusted for a stock split.", adjSource:"NSE corporate action",
   annSource:"NSE Announcement", newsSource:"News",
   dealBuy:"{client} bought {qty} shares at {price} ({kind} deal)",
   dealSell:"{client} sold {qty} shares at {price} ({kind} deal)",
@@ -35,38 +28,13 @@ var EN = {
   scanners:"Smart Scanners", scannersSub:"Breakout, volume and candle scans",
   options:"Options Intelligence", optionsSub:"Option chain, OI and PCR",
   alerts:"Smart Alerts", alertsSub:"Watchlist alerts, even in the background",
-  deals:"Big Deals (Bulk / Block)", dealsUpdated:"Updated {date}, 7:00 PM", dealsUpdatedAt:"Updated {date}, {time}",
-  dealsWait:"Inna deals evening 7 ki vastayi", bulk:"Bulk", block:"Block", buy:"Buy", sell:"Sell",
-  footer:"Real data. Nothing invented. No fake tips.",
+  deals:"Big Deals", dealsSub:"Bulk / Block", dealsUpdated:"Updated {date}, 7:00 PM", dealsUpdatedAt:"Updated {date}, {time}",
+  dealsWait:"Today's deals come at 7 PM", bulk:"Bulk", block:"Block", buy:"Bought", sell:"Sold",
   close:"Close"
 };
 
-var TE = {};   // his Telugu-English words are already the English pack
-
-var HI = {
-  live:"LIVE", closed:"\u092C\u093E\u091C\u093C\u093E\u0930 \u092C\u0902\u0926",
-  range:"\u0930\u0947\u0902\u091C", mood:"\u092E\u0942\u0921", breakouts:"\u092C\u094D\u0930\u0947\u0915\u0906\u0909\u091F",
-  brkCount:"\u0906\u091C {n}",
-  expiryTitle:"\u090F\u0915\u094D\u0938\u092A\u093E\u092F\u0930\u0940", expiry:"NIFTY \u090F\u0915\u094D\u0938\u092A\u093E\u092F\u0930\u0940: {d}d {h}h \u092C\u093E\u0915\u0940", expiryHours:"NIFTY \u090F\u0915\u094D\u0938\u092A\u093E\u092F\u0930\u0940: {h}h {m}m \u092C\u093E\u0915\u0940",
-  resultsTitle:"\u0906\u091C \u0915\u0947 \u0928\u0924\u0940\u091C\u0947", results:"\u0906\u091C \u0928\u0924\u0940\u091C\u0947: {n} \u0915\u0902\u092A\u0928\u093F\u092F\u093E\u0901", results1:"\u0906\u091C \u0928\u0924\u0940\u091C\u0947: 1 \u0915\u0902\u092A\u0928\u0940",
-  whyTitle:"\u092F\u0939 \u0915\u094D\u092F\u094B\u0902 \u091A\u0932 \u0930\u0939\u093E \u0939\u0948?",
-  reason:"\u0915\u093E\u0930\u0923", source:"\u0938\u094D\u0930\u094B\u0924", volume:"\u0935\u0949\u0932\u094D\u092F\u0942\u092E",
-  volMore:"\u0938\u093E\u092E\u093E\u0928\u094D\u092F \u0938\u0947 {x}x \u091C\u093C\u094D\u092F\u093E\u0926\u093E", volNormal:"\u0938\u093E\u092E\u093E\u0928\u094D\u092F",
-  noReason:"\u0915\u094B\u0908 \u092A\u0915\u094D\u0915\u0940 \u0916\u093C\u092C\u0930 \u0928\u0939\u0940\u0902\u0964 \u0935\u0949\u0932\u094D\u092F\u0942\u092E {x}x \u092C\u0922\u093C\u093E\u0964 \u0915\u093E\u0930\u0923 \u0905\u092D\u0940 \u092A\u0924\u093E \u0928\u0939\u0940\u0902\u0964",
-  noReasonNoVol:"\u0915\u094B\u0908 \u092A\u0915\u094D\u0915\u0940 \u0916\u093C\u092C\u0930 \u0928\u0939\u0940\u0902\u0964 \u0915\u093E\u0930\u0923 \u0905\u092D\u0940 \u092A\u0924\u093E \u0928\u0939\u0940\u0902\u0964",
-  dealsWait:"\u0906\u091C \u0915\u0940 \u0921\u0940\u0932\u094D\u0938 \u0936\u093E\u092E 7 \u092C\u091C\u0947 \u0906\u090F\u0901\u0917\u0940",
-  footer:"\u0905\u0938\u0932\u0940 \u0921\u0947\u091F\u093E\u0964 \u0915\u0941\u091B \u092D\u0940 \u092C\u0928\u093E\u092F\u093E \u0928\u0939\u0940\u0902\u0964 \u0915\u094B\u0908 \u092B\u093C\u0930\u094D\u091C\u093C\u0940 \u091F\u093F\u092A\u094D\u0938 \u0928\u0939\u0940\u0902\u0964"
-};
-
-var PACKS = { en:EN, te:TE, hi:HI };
-
-export function whyText(lang){
-  var p = PACKS[lang] || EN;
-  if(p == EN) return EN;
-  var out = {};
-  Object.keys(EN).forEach(function(k){ out[k] = p[k] != null ? p[k] : EN[k]; });
-  return out;
-}
+// English only (his ask): every language gets the English text.
+export function whyText(){ return EN; }
 
 export function fill(t, vars){
   return String(t || "").replace(/\{(\w+)\}/g, function(all, k){ return vars && vars[k] != null ? String(vars[k]) : ""; });
@@ -92,19 +60,6 @@ export function isoShort(iso){
   return (+m[3]) + " " + MON[+m[2] - 1];
 }
 export function istTodayIso(now){ return new Date((now == null ? Date.now() : now) + IST).toISOString().slice(0, 10); }
-
-// ---- ticker --------------------------------------------------------------------------------------
-
-// The two ticker items (NIFTY, BANKNIFTY) from the ONE market store, or [] when none has a price.
-export function tickerItems(data){
-  var ix = data && data.indices ? data.indices : {};
-  return [["NIFTY", "NIFTY"], ["BANKNIFTY", "BANKNIFTY"]].map(function(k){
-    var q = ix[k[0]];
-    if(!q || !fin(q.ltp)) return null;
-    var pts = fin(q.chgPct) ? q.ltp - q.ltp / (1 + q.chgPct / 100) : null;
-    return { key:k[0], label:k[1], price:q.ltp, pct:fin(q.chgPct) ? q.chgPct : null, change:pts };
-  }).filter(Boolean);
-}
 
 // ---- expiry ------------------------------------------------------------------------------------
 
@@ -178,23 +133,28 @@ export function valueCr(v){
 }
 function cap(s){ s = String(s || "").toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
 
-// One "Why is it moving?" card -> its display lines.
+// One "Why is it moving?" card -> its display lines. A bonus / split price adjustment is not a
+// fall or a rise: such a card is marked adjusted (shown in a neutral colour).
 export function whyLines(card, tx){
   var T = tx || EN;
   var r = card ? card.reason : null;
   var vx = card && fin(card.volX) ? card.volX : null;
+  var adjusted = !!(r && r.kind == "adjustment");
   var out = {
-    sym:card ? card.sym : "", pct:pctText(card ? card.pct : null), up:card && card.pct > 0,
-    price:card && fin(card.ltp) ? fmtPrice(card.ltp) : "",
+    sym:card ? card.sym : "", pct:pctText(card ? card.pct : null), up:card && card.pct > 0, adjusted:adjusted,
     reason:null, source:null, link:null, noReason:false,
-    volume:vx != null ? (vx >= 1.2 ? fill(T.volMore, { x:xText(vx) }) : T.volNormal) : null
+    volume:vx != null ? fill(T.volX, { x:xText(vx) }) : null
   };
   if(!r){
     out.noReason = true;
-    out.reason = vx != null && vx >= 1.2 ? fill(T.noReason, { x:xText(vx) }) : T.noReasonNoVol;
+    out.reason = T.noReason;
     return out;
   }
-  if(r.kind == "announcement"){
+  if(adjusted){
+    out.reason = r.action == "split" ? T.adjSplit : T.adjBonus;
+    out.source = (r.source == "announcement" ? T.annSource : T.adjSource) + (fin(r.time) ? ", " + istClock(r.time) : (r.exDate ? ", ex-date " + isoShort(r.exDate) : ""));
+    out.link = r.link || null;
+  } else if(r.kind == "announcement"){
     out.reason = r.text || r.title || "";
     out.source = T.annSource + (fin(r.time) ? ", " + istClock(r.time) : "");
     out.link = r.link || null;

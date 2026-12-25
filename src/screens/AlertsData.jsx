@@ -78,15 +78,14 @@ var VOICE_MODES=[
   {id:"telugu",  label:"Telugu Voice", icon:"&#127470;&#127475;"},
   {id:"english", label:"English Voice",icon:"&#127468;&#127463;"},
 ];
+// Dec 25 (his ask): English only, so no Telugu voice.
+VOICE_MODES=VOICE_MODES.filter(function(v){ return v.id!="telugu"; });
 
 function buildVoiceText(al,lang,timeframe){
   var sym=al.sym,type=al.type;
   var tf=timeframe||"5m";
   var tfLabel={"1m":"1-minute","3m":"3-minute","5m":"5-minute","15m":"15-minute","30m":"30-minute","1h":"hourly","1d":"daily","1w":"weekly"}[tf]||"5-minute";
 
-  if(lang=="telugu"){
-    return "Attention. "+sym+" lo "+type+" vachindi.";
-  }
   if(al.category=="candle"){
     return "Attention. "+sym+" formed a "+type+" pattern on the "+tfLabel+" chart.";
   }

@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { parseVariations, bigMovers, volumeMultiple, pickAnnouncement, pickHeadline, pickSector, pickDeal, pickReason, parseIndices, nseTime, moveDay, reasonWindow, MOVE_MIN, VOL_MIN } from "../api/_lib/whyMoving.js";
+import { parseVariations, bigMovers, volumeMultiple, pickAnnouncement, pickHeadline, pickSector, pickDeal, pickReason, parseIndices, nseTime, moveDay, reasonWindow, MOVE_MIN, VOL_MIN, pickCorporateAction, adjustmentFromMover, adjustmentFromAnnouncements } from "../api/_lib/whyMoving.js";
 import { parseSnapshot, parseHistorical, parseDealsCsv, pickDisplay, inPublishWait, dealsForSymbol, saveUpload, STORE_KEY } from "../api/_lib/bigDeals.js";
 import { memoryAdapter } from "../api/_lib/alertStore.js";
 import { nseExpiryIso } from "../api/market.js";
-import { whyLines, whyText, expiryLine, nextExpiry, resultsToday, resultsLine, dealsCard, tickerItems, qtyText, valueCr, istClock } from "../src/screens/home/homeWhyModel.js";
+import { whyLines, whyText, expiryLine, nextExpiry, resultsToday, resultsLine, dealsCard, qtyText, valueCr, istClock } from "../src/screens/home/homeWhyModel.js";
 
 function read(f){ return fs.readFileSync(new URL("../" + f, import.meta.url), "utf8"); }
 var IST = 19800000;
@@ -89,23 +89,59 @@ test("reasons come in his order: announcement, news, big deal, sector; none -> n
   assert.equal(d.client, "ABC FUND"); assert.equal(d.side, "BUY");
 });
 
-test("card text: his exact fallback line with the real volume multiple; no tip words", function(){
-  var tx = whyText("en");
+test("card text: English only, volume as 4.7x normal, his fallback line; no tip words", function(){
+  var tx = whyText("te");
+  assert.equal(tx, whyText("en"), "every language gets the English text");
   var none = whyLines({ sym:"IDEA", pct:-6.3, ltp:9.1, volX:4.2, reason:null }, tx);
-  assert.equal(none.reason, "Confirmed news ledu. Volume 4.2x perigindi. Reason inka telidu.");
-  assert.equal(none.volume, "Normal kanna 4.2x ekkuva");
+  assert.equal(none.reason, "No confirmed news yet. Reason not known.");
+  assert.equal(none.volume, "4.2x normal");
   assert.equal(none.pct, "-6.3%");
+  assert.ok(!("price" in none) || !none.price, "no price on the card");
   var ann = whyLines({ sym:"RELIANCE", pct:4.21, ltp:1520.5, volX:3, reason:{ kind:"announcement", text:"Financial Results", time:ist("2026-12-24T10:42:00"), link:"https://nsearchives.nseindia.com/x.pdf" } }, tx);
   assert.equal(ann.pct, "+4.2%");
   assert.equal(ann.source, "NSE Announcement, 10:42 AM");
-  assert.equal(ann.volume, "Normal kanna 3x ekkuva");
+  assert.equal(ann.volume, "3x normal");
   var news = whyLines({ sym:"A", pct:3.4, volX:2, reason:{ kind:"news", headline:"H", source:"Mint", time:ist("2026-12-24T14:05:00"), link:"https://x" } }, tx);
   assert.equal(news.source, "Mint, 2:05 PM");
   var deal = whyLines({ sym:"A", pct:3.4, volX:2, reason:{ kind:"deal", dealKind:"BULK", exchange:"NSE", date:"2026-12-23", client:"ABC FUND", side:"BUY", qty:1250000, price:245.1 } }, tx);
   assert.equal(deal.source, "NSE Bulk Deal, 23 Dec");
   assert.ok(deal.reason.indexOf("ABC FUND bought 12.5 lakh shares") == 0);
-  var all = read("src/screens/home/homeWhyModel.js") + read("src/screens/home/HomeWhyMoving.jsx") + read("src/screens/home/HomeTopRows.jsx") + read("src/screens/home/HomeBottomFeatures.jsx") + read("src/screens/home/HomeTicker.jsx");
-  assert.ok(!/buy cheyandi|\btarget\b|stop ?loss|\btips?\b(?! ")/i.test(all.replace(/No fake tips/g, "").replace(/No buy \/ target \/ tip words/gi, "").replace(/target="_blank"/g, "")), "no tip / target wording");
+  var all = read("src/screens/home/homeWhyModel.js") + read("src/screens/home/HomeWhyMoving.jsx") + read("src/screens/home/HomeTopRows.jsx") + read("src/screens/home/HomeBottomFeatures.jsx");
+  assert.ok(!/buy cheyandi|\btarget\b|stop ?loss|\btips?\b(?! ")/i.test(all.replace(/No buy \/ target \/ tip words/gi, "").replace(/target="_blank"/g, "")), "no tip / target wording");
+  assert.ok(!/ekkuva|kanna|ledu|telidu|perigindi|vastayi|\bInna\b/i.test(all), "no Telugu words");
+  assert.ok(!/volume[^\n]{0,30}%|%[^\n]{0,10}ekkuva/i.test(read("src/screens/home/homeWhyModel.js")), "volume never as a %");
+});
+
+test("bonus / split price adjustment: shown as an adjustment, not a fall", function(){
+  var tx = whyText("en");
+  var m = { sym:"BOSCHLTD", pct:-11.3, caPurpose:"Bonus 1:1", caExDate:"2026-12-24" };
+  var r = adjustmentFromMover(m, "2026-12-24");
+  assert.deepEqual(r, { kind:"adjustment", action:"bonus", source:"corporate_action", exDate:"2026-12-24" });
+  assert.equal(adjustmentFromMover(m, "2026-12-23"), null, "only on the ex-date");
+  assert.equal(pickCorporateAction([{ subject:"Face Value Split (Sub-Division) - From Rs 10/- To Rs 2/-", exDate:"24-Dec-2026" }], "2026-12-24").action, "split");
+  var win = { from:ist("2026-12-23T15:30:00"), to:ist("2026-12-24T18:30:00") };
+  var a = adjustmentFromAnnouncements([{ desc:"Allotment of Bonus Shares", attchmntText:"allotment of bonus equity shares", sort_date:"2026-12-24 10:42:00", attchmntFile:"https://nsearchives.nseindia.com/a.pdf" }], win);
+  assert.equal(a.action, "bonus"); assert.equal(a.source, "announcement");
+  var L = whyLines({ sym:"BOSCHLTD", pct:-11.3, volX:4.7, reason:a }, tx);
+  assert.equal(L.reason, "Price adjusted for bonus shares.");
+  assert.equal(L.source, "NSE Announcement, 10:42 AM");
+  assert.equal(L.volume, "4.7x normal");
+  assert.equal(L.adjusted, true, "neutral colour, not a red fall");
+  var S = whyLines({ sym:"X", pct:-79.9, volX:2, reason:{ kind:"adjustment", action:"split", source:"corporate_action", exDate:"2026-12-24" } }, tx);
+  assert.equal(S.reason, "Price adjusted for a stock split.");
+  assert.equal(S.source, "NSE corporate action, ex-date 24 Dec");
+  assert.ok(read("src/screens/home/HomeWhyMoving.jsx").indexOf("L.adjusted ? c.text2") > 0);
+});
+
+test("weak headlines are never a reason", function(){
+  var win = { from:ist("2026-12-23T15:30:00"), to:ist("2026-12-24T18:30:00") };
+  var keys = ["sagility"];
+  var items = [
+    { title:"Sagility shares fall 5%: No Fresh Company News", link:"https://a.example/1", source:"X", pubDate:ist("2026-12-24T12:00:00") },
+    { title:"Sagility stock slips for no clear reason", link:"https://a.example/2", source:"X", pubDate:ist("2026-12-24T12:10:00") },
+    { title:"Sagility share price today live updates", link:"https://a.example/3", source:"X", pubDate:ist("2026-12-24T12:20:00") }
+  ];
+  assert.equal(pickHeadline(items, keys, win), null);
 });
 
 test("expiry countdown to 3:30 PM IST and today's results list", function(){
@@ -128,15 +164,6 @@ test("expiry countdown to 3:30 PM IST and today's results list", function(){
   assert.equal(resultsLine(r), "Results Today: 1 company");
   assert.equal(resultsLine([{}, {}, {}]), "Results Today: 3 companies");
   assert.equal(resultsToday({ results:{ status:"unavailable" } }), null);
-});
-
-test("ticker: NIFTY and BANKNIFTY with points worked out from the %", function(){
-  var t = tickerItems({ indices:{ NIFTY:{ ltp:25331.8, chgPct:-0.76 }, BANKNIFTY:{ ltp:58000 }, SENSEX:{ ltp:1 } } });
-  assert.equal(t.length, 2);
-  assert.equal(t[0].key, "NIFTY");
-  assert.ok(Math.abs(t[0].change + 194.0) < 1);
-  assert.equal(t[1].pct, null);
-  assert.deepEqual(tickerItems(null), []);
 });
 
 test("Big Deals parsers: NSE snapshot, NSE historical, NSE CSV and BSE CSV", function(){
@@ -178,7 +205,7 @@ test("Big Deals display: during market time the previous day with the 7 PM note;
   assert.equal(tie.source, "upload_bse");
   assert.deepEqual(dealsForSymbol(eve, "c").map(function(d){ return d.sym; }), ["C"]);
   var card = dealsCard(Object.assign({ ok:true }, mid), whyText("en"));
-  assert.equal(card.wait, "Inna deals evening 7 ki vastayi");
+  assert.equal(card.wait, "Today's deals come at 7 PM");
   assert.equal(card.updated, "Updated 23 Dec, 7:00 PM");
   var cu = dealsCard(Object.assign({ ok:true }, tie), whyText("en"));
   assert.equal(cu.updated, "Updated 24 Dec, 7:12 PM", "an upload shows its real upload time");
@@ -209,17 +236,18 @@ test("move day and reason window follow trading days", function(){
   assert.equal(w.from, ist("2026-12-24T15:30:00"), "news since the last close before the move day");
 });
 
-test("Home files: his order, every icon in the logo blue, footer line, rules", function(){
+test("Home files: his Dec 25 order on the old design, rules", function(){
   var hub = read("src/screens/home/HomeHub.jsx");
-  assert.ok(hub.indexOf("<HomeTicker") < hub.indexOf("<HomeRow1") && hub.indexOf("<HomeRow2") < hub.indexOf("<HomeWhyMoving") && hub.indexOf("<HomeWhyMoving") < hub.indexOf("<HomeBottomFeatures"));
-  assert.ok(read("src/screens/home/homeIcons.jsx").indexOf("BRAND.logoBlue") > 0);
-  assert.ok(read("src/components/DisclaimerTicker.jsx").indexOf("Real data. Nothing invented. No fake tips.") > 0);
-  assert.ok(read("src/App.jsx").indexOf("text={tab==\"home\" && user ? HOME_FOOTER_LINE : null}") > 0);
-  var hdr = read("src/components/AppHeader.jsx");
-  assert.ok(hdr.indexOf("data-testid=\"header-search\"") > 0 && hdr.indexOf("<BellIcon/>") < 0, "header: logo and search icon");
+  var order = ["<HomeRangeMoodRow", "<HomeExpiryResultsRow", "<HomeWhyMoving", "<HomeBottomFeatures"].map(function(n){ return hub.indexOf(n); });
+  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2] && order[2] < order[3], "features, expiry | results, why, bottom");
+  var bottom = read("src/screens/home/HomeBottomFeatures.jsx");
+  ["home-f-scanners", "home-f-options", "home-f-alerts", "home-deals"].forEach(function(id){ assert.ok(bottom.indexOf(id) > 0, id); });
+  assert.ok(bottom.indexOf("repeat(2, minmax(0, 1fr))") > 0, "two by two on a phone");
+  var top = read("src/components/TopSecurities.jsx");
+  assert.ok(top.indexOf("[\"NIFTY\", \"SENSEX\", \"BANKNIFTY\"]") > 0 && top.indexOf("\"Market Closed - \"") > 0);
   assert.ok(read("src/screens/SearchScreen.jsx").indexOf("<StockWhy") > 0 && read("src/screens/StockRange.jsx").indexOf("<StockWhy") > 0, "search shows the card on top");
   ["api/_lib/whyMoving.js", "api/_lib/bigDeals.js", "api/_lib/nseFetch.js", "src/screens/home/homeWhyModel.js", "src/screens/home/HomeWhyMoving.jsx", "src/screens/home/HomeTopRows.jsx",
-   "src/screens/home/HomeBottomFeatures.jsx", "src/screens/home/HomeTicker.jsx", "src/screens/home/homeIcons.jsx", "src/screens/home/hooks/useHomeFeeds.js", "src/screens/BigDealsUpload.jsx"].forEach(function(f){
+   "src/screens/home/HomeBottomFeatures.jsx", "src/screens/home/HomeHub.jsx", "src/components/TopSecurities.jsx", "src/screens/home/hooks/useHomeFeeds.js", "src/screens/BigDealsUpload.jsx"].forEach(function(f){
     var s = read(f);
     assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii");
     assert.ok(s.indexOf("`") < 0, f + " backtick");

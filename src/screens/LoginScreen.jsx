@@ -128,7 +128,7 @@ export default function LoginScreen(props){
           <BrandWordmark fontSize={stacked ? 24 : 34}/>
         </div>
         <h1 style={{ margin:0, fontSize:stacked ? 22 : 34, lineHeight:1.15, fontWeight:900, letterSpacing:-0.8, color:c.text1, maxWidth:420 }}>
-          Live market data, <span style={{ color:c.blue }}>okka app lo.</span>
+          Live market data, <span style={{ color:c.blue }}>in one app.</span>
         </h1>
         <div style={{ display:"flex", flexDirection:"column", gap:stacked ? 8 : 14, marginTop:stacked ? 14 : 30 }}>
           {features.map(function(f){

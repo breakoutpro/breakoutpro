@@ -54,7 +54,7 @@ var ACADEMY_STR = {
   }
 };
 export function at(key, lang){
-  var l = (lang=="te") ? "te" : "en";
+  var l = "en"; // Dec 25 (his ask): the app is English only.
   if(ACADEMY_STR[l] && ACADEMY_STR[l][key]!=undefined) return ACADEMY_STR[l][key];
   if(ACADEMY_STR.en[key]!=undefined) return ACADEMY_STR.en[key];
   return key;

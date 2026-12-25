@@ -9,7 +9,7 @@ import { useStockSearch, findInstrument } from "./market/instruments";
 import MarketStatusDot from "./components/MarketStatusDot";
 import { ThemeProvider, useTheme } from "./theme/ThemeProvider";
 import BrandLogo from "./components/BrandLogo";
-import DisclaimerTicker, { HOME_FOOTER_LINE } from "./components/DisclaimerTicker";
+import DisclaimerTicker from "./components/DisclaimerTicker";
 // SAFETY PATCH: useWatchlistAlerts import removed - fabricated candle-based
 // pattern detection was firing real OS notifications on simulated data.
 // See audit findings. PatternAlertBanner import removed with it (no other
@@ -218,7 +218,7 @@ function MoreScreen(props) {
     ]},
     {title:"Tools & Calculators", items:[
       {id:"datahub",  label:"Data Hub",             sub:"Indices, breadth, options, FII/DII in one place"},
-      {id:"voice",    label:"Voice Market Co-Pilot",  sub:"Ask by voice in Telugu, Hindi or English"},
+      {id:"voice",    label:"Voice Market Co-Pilot",  sub:"Ask about the market by voice"},
       {id:"backtest", label:"Backtesting",          sub:"Test strategies on historical data"},
       {id:"strategy", label:"Strategy Builder",     sub:"Create custom buy/sell rules"},
       {id:"journal",  label:"Trading Journal",      sub:"Track trades and P&L history"},
@@ -238,7 +238,7 @@ function MoreScreen(props) {
       {id:"aimentor",   label:"AI Mentor",              sub:"Ask trading questions, offline rule-based answers"},
       {id:"optionsintelpro", label:"Options Intelligence Pro", sub:"Greeks, Max Pain, PCR, IV Crush analytics"},
       {id:"pazones", label:"Smart Price Action Zones", sub:"Historical support/resistance zones - educational analysis"},
-      {id:"rangeintel", label:"Range Intelligence", sub:"Any stock: 3-month range, support and resistance counts, Telugu / Hindi / English"},
+      {id:"rangeintel", label:"Range Intelligence", sub:"Any stock: 3-month range, support and resistance counts"},
       {id:"mtfcandles", label:"Multi-TF Candle Station", sub:"Multi-timeframe candles and range structure - educational analysis"},
       {id:"stockresearchpro", label:"AI Stock Research Pro", sub:"Real technical analysis, honest data-availability"},
       {id:"marketreplay", label:"Market Replay Simulator", sub:"Replay real historical candles, mark your decisions"},
@@ -723,7 +723,7 @@ function AppInner() {
       </div>
       {/* BUILD FIX: ExpiryAlertPopup render removed with its import above. */}
       {/* No alert-permission banner on open: alerts ask for permission from Settings and the Watchlist Bot. */}
-      <DisclaimerTicker text={tab=="home" && user ? HOME_FOOTER_LINE : null} onOpen={function(){setTab("disclaimer");}}/>
+      <DisclaimerTicker onOpen={function(){setTab("disclaimer");}}/>
       {/* Dec 24 (his ask): the fixed 5-icon bottom bar, after login: the ONE navigation on phone and tablet. */}
       {!isDesktop && showMainNav(user) && !full ? <BottomNav tab={tab} setTab={setTab} onMore={function(){setSidebar(true);}}/> : null}
       {sidebar?(

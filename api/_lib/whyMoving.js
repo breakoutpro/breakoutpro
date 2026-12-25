@@ -16,8 +16,8 @@
 //      are dropped (newsScope.js).
 //   c) Big Deals: a bulk / block deal in that stock on the last deal day (bigDeals.js).
 //   d) Sector: the stock's NSE sector index moved 1.5% or more the same way.
-// Nothing found -> reason null, and the app shows his line "Confirmed news ledu. Volume 4x
-// perigindi. Reason inka telidu." with the real volume multiple. A reason is never made up.
+// Nothing found -> reason null, and the app shows "No confirmed news yet. Reason not known."
+// with the real volume multiple. A reason is never made up.
 // No buy / sell / target words: the card only says what moved and what the exchange or a
 // publisher said.
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -35,6 +35,8 @@ import { MOMENTUM_MID, MOMENTUM_SMALL } from "./momentumUniverse.js";
 var URL_VAR = "https://www.nseindia.com/api/live-analysis-variations?index=";
 var URL_ANN = "https://www.nseindia.com/api/corporate-announcements?index=equities&symbol=";
 var URL_INDICES = "https://www.nseindia.com/api/allIndices";
+var URL_CA = "https://www.nseindia.com/api/corporates-corporateActions?index=equities&symbol=";
+var REF_CA = NSE_HOME + "companies-listing/corporate-filings-actions";
 var REF_VAR = NSE_HOME + "market-data/top-gainers-losers";
 var REF_ANN = NSE_HOME + "companies-listing/corporate-filings-announcements";
 
@@ -132,10 +134,58 @@ export function parseVariations(j){
       var pct = num(r.perChange != null ? r.perChange : (r.pChange != null ? r.pChange : r.net_price));
       var ltp = num(r.ltp != null ? r.ltp : r.lastPrice);
       if(pct == null) return;
-      out.push({ sym:String(r.symbol).trim().toUpperCase(), pct:r2(pct), ltp:ltp });
+      var ca = String(r.ca_purpose || "").trim();
+      out.push({ sym:String(r.symbol).trim().toUpperCase(), pct:r2(pct), ltp:ltp, caPurpose:ca || null, caExDate:nseDay(r.ca_ex_dt) });
     });
   });
   return out;
+}
+
+// "24-Dec-2026" / "2026-12-24" -> "2026-12-24", or null.
+export function nseDay(s){
+  var t = nseTime(s);
+  return t == null ? null : new Date(t + IST).toISOString().slice(0, 10);
+}
+
+// Dec 25 (his ask): a bonus / split ex-date moves the price without any news. Such a move is
+// shown as "Price adjusted for bonus shares." (or a stock split), never as a fall or a rise.
+var BONUS_RE = /\bbonus\b/i;
+var SPLIT_RE = /\b(split|sub-?division|face value)\b/i;
+function actionOf(text){ return BONUS_RE.test(text) ? "bonus" : (SPLIT_RE.test(text) ? "split" : null); }
+
+// NSE corporate actions rows -> adjustment when a bonus / split goes ex on the move day.
+export function pickCorporateAction(rows, dayIso){
+  if(!Array.isArray(rows) || !dayIso) return null;
+  for(var i = 0; i < rows.length; i++){
+    var r = rows[i];
+    if(!r) continue;
+    var act = actionOf(String(r.subject || r.purpose || ""));
+    if(act && nseDay(r.exDate || r.exdate || r.ex_date) == dayIso) return { kind:"adjustment", action:act, source:"corporate_action", exDate:dayIso };
+  }
+  return null;
+}
+// The gainers / losers row itself may carry the corporate action (ca_purpose, ca_ex_dt).
+export function adjustmentFromMover(m, dayIso){
+  if(!m || !m.caPurpose || m.caExDate != dayIso) return null;
+  var act = actionOf(m.caPurpose);
+  return act ? { kind:"adjustment", action:act, source:"corporate_action", exDate:dayIso } : null;
+}
+// An NSE announcement in the window about a bonus / split (allotment, record date, ex-date).
+export function adjustmentFromAnnouncements(rows, win){
+  if(!Array.isArray(rows)) return null;
+  var best = null;
+  rows.forEach(function(r){
+    if(!r) return;
+    var t = nseTime(r.sort_date) || nseTime(r.an_dt) || nseTime(r.exchdisstime);
+    if(t == null || t < win.from || t > win.to) return;
+    var text = String(r.desc || "") + " " + String(r.attchmntText || "");
+    var act = actionOf(text);
+    if(!act || !/(allot|record date|ex-?date|credit|corporate action|approv)/i.test(text)) return;
+    if(best && best.time >= t) return;
+    var link = String(r.attchmntFile || "").trim();
+    best = { kind:"adjustment", action:act, source:"announcement", time:t, link:/^https:\/\/(nsearchives|www|archives)\.nseindia\.com\//.test(link) ? link : null };
+  });
+  return best;
 }
 
 // Unique by symbol, |move| > MOVE_MIN, biggest move first.
@@ -218,8 +268,12 @@ export function itemTime(it){
 var ROUNDUP_RE = /\b(stock picks?|picks? today|on (brokerages?'?|analysts?'?) radar|stocks? (in focus|to watch|in news)|top (gainers|losers)|buzzing stocks|market live|live updates?)\b/i;
 // Comparison / price pages are not news.
 var NOT_NEWS_RE = /^(compare|share price|stock price)\b|\b(share|stock) price (today|live|chart|history|analysis|prediction|forecast)\b|\b(fundamental|technical) (analysis|view|outlook)\b|\bpeer comparison\b|\b(key )?levels( to watch)?\b|\bsupport and resistance\b|\bmarket cap\b|\b(nse|bse):\s?[a-z0-9&-]+\b|\bstock quote\b/i;
+// Dec 25 (his ask): no weak headline as a reason. A headline counts only when it names a real event
+// (results, order, deal, stake, rating, approval ...), not when it only says the price moved.
+var NEWS_EVENT_RE = /\b(results?|q[1-4]|quarter(ly)?|profit|loss|revenue|earnings|ebitda|margin|order|contract|deal|acqui\w*|sale|sells?|divest\w*|merger|demerger|stake|dividend|bonus|split|buy-?back|fund ?rais\w*|qip|ipo|ofs|offer for sale|approval|approves|usfda|fda|launch\w*|rating|upgrades?|downgrades?|guidance|penalty|fine|raid|probe|default|insolvency|resign\w*|appoint\w*|ceo|md|block deal|bulk deal|tariff|ban|plant|capacity|expansion|partnership|agreement|joint venture|wins?|bags?|secures?|settle\w*|lawsuit|court|sebi|rbi|license|licence)\b/i;
+var WEAK_RE = /\b(no (fresh|specific|major|company|clear|new)( \w+)? (news|triggers?)|nothing new|without (any )?(news|trigger)|for no (clear )?reason)\b/i;
 export function pickHeadline(items, keys, win){
-  var list = dropAdviceHeadlines(items || []).filter(function(it){ var t = String(it && it.title || ""); return it && !ROUNDUP_RE.test(t) && !NOT_NEWS_RE.test(t); }).map(function(it){ return { it:it, t:itemTime(it) }; }).filter(function(x){
+  var list = dropAdviceHeadlines(items || []).filter(function(it){ var t = String(it && it.title || ""); return it && !ROUNDUP_RE.test(t) && !NOT_NEWS_RE.test(t) && NEWS_EVENT_RE.test(t) && !WEAK_RE.test(t); }).map(function(it){ return { it:it, t:itemTime(it) }; }).filter(function(x){
     var it = x.it;
     return it && it.title && /^https:\/\//.test(String(it.link || "")) && x.t != null && x.t >= win.from && x.t <= win.to && mentionsStock(it.title, keys);
   });
@@ -315,12 +369,24 @@ async function volumeFor(sym, day, quote){
   return volumeMultiple(h.candles, qv, day);
 }
 
-async function reasonsFor(sym, pct, win, ctx){
+async function reasonsFor(sym, pct, win, ctx, mover){
   var parts = { announcement:null, news:null, deal:null, sector:null };
   var company = null;
+  var dayIso = new Date(win.day * DAY).toISOString().slice(0, 10);
+  // A bonus / split going ex is checked first: that move is a price adjustment, not news.
+  var adj = adjustmentFromMover(mover, dayIso);
+  if(!adj){
+    try{
+      var ca = await nseJson(URL_CA + encodeURIComponent(sym), REF_CA);
+      adj = pickCorporateAction(Array.isArray(ca) ? ca : (ca && Array.isArray(ca.data) ? ca.data : null), dayIso);
+    }catch(e){}
+  }
+  if(adj) return adj;
   try{
     var rows = await nseJson(URL_ANN + encodeURIComponent(sym), REF_ANN);
     var arr = Array.isArray(rows) ? rows : (rows && Array.isArray(rows.data) ? rows.data : null);
+    var adjA = adjustmentFromAnnouncements(arr, win);
+    if(adjA) return adjA;
     parts.announcement = pickAnnouncement(arr, win);
     if(arr && arr[0] && arr[0].sm_name) company = String(arr[0].sm_name).trim();
   }catch(e){}
@@ -394,7 +460,7 @@ export async function getWhyMoving(opts){
       var left = 24000 - (Date.now() - started);
       if(left < 1500){ done[i] = TIMEOUT; continue; }
       var p = picked[i];
-      done[i] = await withTimeout(reasonsFor(p.c.sym, p.c.pct, win, ctx), left, TIMEOUT).catch(function(){ return TIMEOUT; });
+      done[i] = await withTimeout(reasonsFor(p.c.sym, p.c.pct, win, ctx, p.c), left, TIMEOUT).catch(function(){ return TIMEOUT; });
     }
   }
   await Promise.all([worker(), worker()]);

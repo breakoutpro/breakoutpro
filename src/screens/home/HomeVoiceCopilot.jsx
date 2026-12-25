@@ -1,5 +1,5 @@
 import { useTheme } from "../../theme/ThemeProvider";
-import { useLang, setLang } from "../../i18n/translations";
+import { useLang, setLang, englishOnly } from "../../i18n/translations";
 import { useSmartWatch, activeSmart, FREE_LIMIT } from "../../hooks/useSmartWatch";
 import { hubText } from "./homeHubLang";
 import { HubCard, MONO } from "./HomeUi";
@@ -23,6 +23,8 @@ var VOICE_LANGS = [
   { code:"hi", label:"\u0939\u093f\u0928\u094d\u0926\u0940" },
   { code:"en", label:"English" }
 ];
+// Dec 25 (his ask): English only.
+VOICE_LANGS = englishOnly(VOICE_LANGS);
 
 export default function HomeVoiceCopilot(props){
   var c = useTheme().c;

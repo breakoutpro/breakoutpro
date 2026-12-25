@@ -87,9 +87,9 @@ export function deviceFor(w){
 // Reuses the existing "bp_theme" key already present in this file - no
 // new/duplicate localStorage key introduced.
 export function loadThemeMode(){
-  // Dark is the default on open (Dec 25, his ask "Dark theme"; before that Light, Dec 23).
-  // Only a theme the user picked themselves (saved by setTheme) overrides it.
-  try{ return localStorage.getItem("bp_theme")||"dark"; }catch(e){ return "dark"; }
+  // Crisp Light is the default on open (Dec 23, his ask). Only a theme the
+  // user picked themselves (saved by setTheme) overrides it.
+  try{ return localStorage.getItem("bp_theme")||"light"; }catch(e){ return "light"; }
 }
 export function saveThemeMode(m){ try{ localStorage.setItem("bp_theme",m); }catch(e){} }
 export function systemPrefersDark(){

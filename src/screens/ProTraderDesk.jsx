@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTheme } from "../theme/ThemeProvider";
-import { useLang, setLang } from "../i18n/translations";
+import { useLang, setLang, englishOnly } from "../i18n/translations";
 import { useSharedMood } from "../state/sharedMood";
 import { useMarketMood } from "../hooks/useMarketMood";
 import { useLiveScanner, nseSessionOpen } from "../state/liveFeeds";
@@ -31,6 +31,8 @@ var LANG_CHIPS = [
   { code:"te", label:"\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41" },
   { code:"hi", label:"\u0939\u093f\u0928\u094d\u0926\u0940" }
 ];
+// Dec 25 (his ask): English only.
+LANG_CHIPS = englishOnly(LANG_CHIPS);
 
 function toneCol(c, tone){
   if(tone == "up") return c.up;

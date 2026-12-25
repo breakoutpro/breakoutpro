@@ -348,7 +348,9 @@ function AppInner() {
   function rememberScroll(cur){
     try{
       var el = colScrollRef.current && colScrollRef.current.scrollTop ? colScrollRef.current : shellScrollRef.current;
-      scrollMem.current[cur] = el ? el.scrollTop : 0;
+      var y = el ? el.scrollTop : 0;
+      if(!y && typeof window != "undefined") y = window.scrollY || 0; // laptop: the page itself scrolls
+      scrollMem.current[cur] = y;
     }catch(e){}
   }
   function setTab(newTab){
@@ -490,6 +492,7 @@ function AppInner() {
     function put(){
       try{ if(colScrollRef.current) colScrollRef.current.scrollTop = y; }catch(e){}
       try{ if(shellScrollRef.current) shellScrollRef.current.scrollTop = y; }catch(e){}
+      try{ window.scrollTo(0, y); }catch(e){}
     }
     put();
     if(y > 0){ try{ requestAnimationFrame(put); setTimeout(put, 120); }catch(e){} }
@@ -704,8 +707,8 @@ function AppInner() {
 
   // The mobile app column (unchanged on mobile).
   var appColumn = (
-    <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"100%":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
-      <div ref={colScrollRef} style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
+    <div style={{position:"relative",width:"100%",maxWidth:centerMaxW,margin:"0 auto",height:isDesktop?"auto":"100vh",fontFamily:"Inter,Arial,sans-serif",background:theme.c.bg,filter:brightness!=100?"brightness("+(brightness/100)+")":"none",display:"flex",flexDirection:"column"}}>
+      <div ref={colScrollRef} style={isDesktop ? {minWidth:0} : {flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden"}}>
         {/* Dec 24 (his ask, Bloomberg / Investing.com look): phone / tablet = the clean black header
             (logo | bell, search, orange Get Pro), pinned at the top while the page scrolls.
             Dec 24 follow-up (his ask): no tab row up here any more; the bottom bar is the one navigation.
@@ -787,10 +790,13 @@ function AppInner() {
   var noShellCap = bp=="lg" || bp=="xl" || bp=="xxl";
   function onSelectStock(s){ setSelectedStock(s); openRange(s); }
   return (
-    <div style={{width:"100%",height:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif",overflow:"hidden"}}>
-      {full ? null : <GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} isAdmin={isAdmin} isPrem={isPrem || isAdmin} onLogout={logout} onLogin={function(){openLogin(null);}}/>}
-      <div style={{flex:1,width:"100%",maxWidth:noShellCap?"none":shellMax,margin:noShellCap?0:"0 auto",display:"grid",gridTemplateColumns:showRightPanel?"minmax(0, 1fr) "+rightW+"px":"minmax(0, 1fr)",gap:shellGap,padding:(shellPad/2)+"px "+shellPad+"px",boxSizing:"border-box",minHeight:0}}>
-        <div ref={shellScrollRef} style={{minWidth:0,height:"100%",overflowY:"auto",overflowX:"hidden",background:theme.c.bg}}>
+    // Dec 25 (his ask, laptop at 100% zoom): the PAGE scrolls (window), never a fixed-height box, so
+    // a mouse wheel anywhere reaches the end of the page and the footer line. No 100vh height and
+    // no overflow:hidden on the shell; the header stays on top with position:sticky.
+    <div data-testid="desktop-shell" style={{width:"100%",minHeight:"100vh",background:theme.c.bg,display:"flex",flexDirection:"column",fontFamily:"Inter,Arial,sans-serif"}}>
+      {full ? null : <div style={{position:"sticky",top:0,zIndex:60}}><GlobalHeader setTab={setTab} onSelectStock={onSelectStock} tab={tab} user={user} isAdmin={isAdmin} isPrem={isPrem || isAdmin} onLogout={logout} onLogin={function(){openLogin(null);}}/></div>}
+      <div style={{flex:"1 0 auto",width:"100%",maxWidth:noShellCap?"none":shellMax,margin:noShellCap?0:"0 auto",display:"grid",gridTemplateColumns:showRightPanel?"minmax(0, 1fr) "+rightW+"px":"minmax(0, 1fr)",alignItems:"start",gap:shellGap,padding:(shellPad/2)+"px "+shellPad+"px",boxSizing:"border-box"}}>
+        <div ref={shellScrollRef} style={{minWidth:0,overflowX:"clip",background:theme.c.bg}}>
           <div style={{zoom:isTvClass?zoomLevel:undefined,width:"100%"}}>
             {appColumn}
           </div>
@@ -827,7 +833,7 @@ function DesktopRightSidebar(props){
     return wlQuery.length===0 || sym.toLowerCase().indexOf(wlQuery.toLowerCase())>=0;
   });
   return (
-    <div style={{width:W,flexShrink:0,height:"calc(100vh - 88px)",position:"sticky",top:12,overflowY:"auto",overflowX:"hidden",paddingRight:4}}>
+    <div style={{width:W,flexShrink:0,maxHeight:"calc(100vh - 112px)",position:"sticky",top:104,overflowY:"auto",overflowX:"hidden",paddingRight:4}}>
       <Card title="Watchlist" action="All" onAction={function(){props.setTab("watchlist");}}>
         {/* Dec 25 (his ask): one search box per page - the header's. No watchlist filter box here. */}
         {!wl.hasStoredWatchlist || wl.list.length===0 ? (

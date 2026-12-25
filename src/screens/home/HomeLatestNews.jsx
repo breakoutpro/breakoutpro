@@ -1,22 +1,42 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useMarketNews } from "../../state/liveFeeds";
 import { parseItems } from "../../hooks/newsParse";
 import { useQuotes } from "../../market/useQuotes";
 import { FlatHead } from "../../components/flat/QuoteRow";
-import { StockBadge, SourceLogo, newsSymbols } from "../../components/news/NewsCards";
+import { StockBadge, SourceLogo, StockLogo, newsSymbols } from "../../components/news/NewsCards";
 import { fullSource } from "../../components/news/newsSource.js";
 import { latestNews, HOME_NEWS_MAX } from "./homeNewsModel.js";
 
 // BreakoutPro - home/HomeLatestNews.jsx
-// Dec 25 (his ask): "Latest News" on Home, 5 headlines only, newest first:
-//   [publisher logo]  Big bold headline
-//                     24m ago - The Economic Times   (the publisher's full name, never cut)
-//                     [RELIANCE -0.36%]              (the stock the headline is about, live %)
+// Dec 25 (his ask): "Latest News" on Home, 5 Indian market headlines only, newest first:
+//   Big bold headline                                   [photo]
+//   [logo] 24m ago - The Economic Times                 (photo, else stock logo, else first letter)
+//   [RAILTEL -1.20%]                                    (the stock the headline is about, live %)
 // A tap on a headline opens the News page (all news, by category); "View all news" does the same.
 // The stock chip opens Range Intelligence. No news -> the section is not drawn. Nothing invented.
 // props: setTab, onStock, wide
 // Rules: no backtick, no triple-equals, ASCII only.
+
+// Dec 25 (his ask): a small picture on the right of every headline, so the stock is clear at a
+// glance: the story's own photo; else the stock's logo (its first letters until the logo loads);
+// a headline that names no stock gets the publisher's logo. Never an empty box.
+export function NewsThumb(props){
+  var c = useTheme().c;
+  var n = props.n || {};
+  var size = props.size || 72;
+  var [bad, setBad] = useState(false);
+  var box = { width:size, height:size, borderRadius:8, flexShrink:0, overflow:"hidden", position:"relative", boxSizing:"border-box", border:"1px solid " + c.border, background:c.card2 || c.card };
+  // No stock named: the publisher's logo (initials until it loads), never a random letter.
+  var under = n.sym ? <StockLogo sym={n.sym} size={Math.round(size * 0.6)}/> : <SourceLogo item={n} size={Math.round(size * 0.6)}/>;
+  return (
+    <div data-testid="home-news-thumb" aria-hidden="true" style={Object.assign({ display:"flex", alignItems:"center", justifyContent:"center" }, box)}>
+      {under}
+      {n.image && !bad ? <img src={n.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={function(){ setBad(true); }}
+        style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/> : null}
+    </div>
+  );
+}
 
 function HomeLatestNews(props){
   var c = useTheme().c;
@@ -38,12 +58,12 @@ function HomeLatestNews(props){
               style={wide
                 ? {display:"flex",gap:12,alignItems:"flex-start",background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:"12px 14px",cursor:"pointer",minWidth:0,boxSizing:"border-box"}
                 : {display:"flex",gap:12,alignItems:"flex-start",borderTop:i ? "1px solid " + c.border : "none",padding:"12px 0",cursor:"pointer",minWidth:0}}>
-              <SourceLogo item={n} size={wide ? 34 : 32}/>
               <div style={{flex:1,minWidth:0}}>
                 <div data-testid="home-news-title" style={{fontSize:wide ? 15.5 : 16,fontWeight:800,color:c.text1,lineHeight:1.35,overflowWrap:"anywhere"}}>{n.title}</div>
-                <div data-testid="home-news-meta" style={{fontSize:12.5,color:c.text3,marginTop:5,lineHeight:1.4,overflowWrap:"anywhere"}}>{n.time ? n.time + " - " : ""}{src}</div>
+                <div data-testid="home-news-meta" style={{display:"flex",alignItems:"center",gap:6,fontSize:12.5,color:c.text3,marginTop:5,lineHeight:1.4,overflowWrap:"anywhere"}}><SourceLogo item={n} size={16}/><span>{n.time ? n.time + " - " : ""}{src}</span></div>
                 {n.sym ? <div style={{marginTop:7}}><StockBadge sym={n.sym} quote={quotes[n.sym]} onStock={props.onStock}/></div> : null}
               </div>
+              <NewsThumb n={n} size={wide ? 76 : 72}/>
             </article>
           );
         })}

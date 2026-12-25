@@ -21,7 +21,10 @@ var BLOCK_WORDS = [
   "wall street", "nasdaq", "s&p 500", "dow jones", "stoxx", "ftse", "nikkei", "hang seng",
   "bitcoin", "crypto", "cryptocurrency", "gold", "silver", "crude", "brent", "wheat", "corn", "soy",
   "treasury", "us fed", "federal reserve", "sec to", "nvidia", "tesla", "apple inc",
-  "rupee", "dollar", "forex", "us stocks", "european", "europe's", "china's", "japan"
+  "rupee", "dollar", "forex", "us stocks", "european", "europe's", "china's", "japan",
+  // Dec 25 (his ask: Indian market news only): foreign markets and foreign companies.
+  "china", "chinese", "us market", "us markets", "u.s.", "usa", "american", "hong kong", "korea", "korean",
+  "taiwan", "london", "xerox", "anthropic", "openai", "microsoft", "alphabet", "amazon", "meta platforms"
 ];
 
 var KEEP_WORDS = [

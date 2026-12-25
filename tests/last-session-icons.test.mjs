@@ -90,5 +90,5 @@ test("manifest, favicon and Apple icon point at the new blue B icons", function(
   assert.ok(html.indexOf("/icons/apple-touch-icon.png?v=6") >= 0);
   assert.ok(html.indexOf("/icons/favicon.svg?v=6") >= 0);
   assert.ok(fs.readFileSync("public/icons/app-icon.svg", "utf8").indexOf("#2563EB") >= 0);
-  assert.ok(fs.readFileSync("public/sw.js", "utf8").indexOf("bp-shell-v6") >= 0);
+  assert.ok(fs.readFileSync("public/sw.js", "utf8").indexOf("bp-shell-v7") >= 0);
 });

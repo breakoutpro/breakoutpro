@@ -38,9 +38,18 @@ var UP = "#2BD06B", DOWN = "#FF5A5A";
 
 export function topSecurityItems(data, opts){ return securityItems(data, opts); }
 
-// Dec 25 (his ask): Home shows three market cards, NIFTY | SENSEX | BANKNIFTY. When the market is
+// Dec 25 (his ask): Home shows five market cards, NIFTY 50 | SENSEX | BANK NIFTY | INDIA VIX |
+// GIFT NIFTY, the same five on PC (one row) and phone (2-2-1). GIFT NIFTY shows its own trade time;
+// with no feed its card says "Data not available" (never a made-up number). When the market is
 // not open the label reads "Market Closed - 24 Dec" (the last session), never "Live".
-export var HOME_KEYS = ["NIFTY", "SENSEX", "BANKNIFTY"];
+export var HOME_KEYS = ["NIFTY", "SENSEX", "BANKNIFTY", "VIX", "GIFT"];
+export function homeItems(all){
+  return HOME_KEYS.map(function(k){
+    var it = (all || []).filter(function(x){ return x.key == k; })[0];
+    if(it) return it;
+    return k == "GIFT" ? { key:"GIFT", label:"GIFT NIFTY", value:null, state:"unavailable", noData:true } : null;
+  }).filter(Boolean);
+}
 export function homeStamp(nifty, now, open){
   if(!open) return "Market Closed - " + dayLabel(closeSessionDay(now));
   return stripStamp(nifty, now);
@@ -57,9 +66,10 @@ export default function TopSecurities(props){
   useEffect(function(){ var id = setInterval(function(){ setNow(Date.now()); }, 15000); return function(){ clearInterval(id); }; }, []);
   var failed = mm && (mm.status == "error" || mm.status == "offline") && !mm.data;
   var wide = !!props.flat;
-  var items = topSecurityItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed, gift:gift, wide:wide });
   var home = !!props.home;
-  if(home) items = HOME_KEYS.map(function(k){ return items.filter(function(x){ return x.key == k; })[0]; }).filter(Boolean);
+  var items = topSecurityItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed, gift:gift, wide:wide || home });
+  if(home) items = homeItems(items);
+  if(home && !items.some(function(x){ return x.value != null; })) items = [];
   if(!items.length) return null;
   var go = props.setTab || function(){};
   var niftyIt = items.filter(function(x){ return x.key == "NIFTY"; })[0];
@@ -75,7 +85,7 @@ export default function TopSecurities(props){
         <span style={{fontSize:15,fontWeight:900,color:c.text1,letterSpacing:-0.1}}>{home ? "Market" : "Top Securities"}</span>
         {stamp ? <span data-testid="top-sec-stamp" style={{fontSize:11.5,fontWeight:700,color:stamp.charAt(0) == "L" ? c.up : c.text3,whiteSpace:"nowrap"}}>{stamp}</span> : null}
       </div>
-      <div style={grid ? {display:"grid",gridTemplateColumns:"repeat(" + items.length + ", minmax(0, 1fr))",gap:home && !wide ? 8 : 10,padding:home && !wide ? "0 10px" : "0 14px"}
+      <div data-testid="top-sec-grid" style={grid ? {display:"grid",gridTemplateColumns:home && !wide ? "repeat(2, minmax(0, 1fr))" : "repeat(" + items.length + ", minmax(0, 1fr))",gap:home && !wide ? 8 : 10,padding:home && !wide ? "0 10px" : "0 14px"}
         : {display:"flex",gap:10,overflowX:"auto",padding:"0 14px",scrollbarWidth:"none",WebkitOverflowScrolling:"touch"}}>
         {items.map(function(it){
           var has = it.value != null && it.state != "unavailable" && it.state != "loading";
@@ -85,19 +95,22 @@ export default function TopSecurities(props){
           var col = dir > 0 ? UP : (dir < 0 ? DOWN : "#AEB7C6");
           var val = has ? fmtPrice(it.value, it.digits) : "--";
           var chg = has ? changeText(it.chgAbs, pct, it.value, it.digits) : "";
-          var split = home && !wide && chg.indexOf(" (") > 0;
+          var split = false;
+          var span = home && !wide && it.key == HOME_KEYS[HOME_KEYS.length - 1] && items.length % 2 == 1;
           var pts = sparkPoints(sparks[it.key], 132, 26);
           var tap = props.onIndex ? function(){ props.onIndex(it.key); } : (it.route ? function(){ go(it.route); } : null);
           return (
             <button key={it.key} type="button" data-testid={"top-sec-" + it.key} onClick={tap || undefined} title={it.label}
-              style={{flex:grid ? "1 1 0" : "0 0 auto",width:grid ? "auto" : 164,minWidth:0,textAlign:"left",background:cardBg,border:cardBd,borderRadius:10,padding:home && !wide ? "9px 9px 8px" : "9px 12px 8px",cursor:tap ? "pointer" : "default",fontFamily:"inherit",color:"#FFFFFF",boxSizing:"border-box"}}>
+              style={{gridColumn:span ? "1 / -1" : undefined,flex:grid ? "1 1 0" : "0 0 auto",width:grid ? "auto" : 164,minWidth:0,textAlign:"left",background:cardBg,border:cardBd,borderRadius:10,padding:home && !wide ? "9px 9px 8px" : "9px 12px 8px",cursor:tap ? "pointer" : "default",fontFamily:"inherit",color:"#FFFFFF",boxSizing:"border-box"}}>
               <div style={{fontSize:13,fontWeight:800,color:"#FFFFFF",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{it.label}</div>
-              <div style={{fontSize:14.5,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6",marginTop:3,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{val}</div>
+              {it.noData ? <div data-testid="top-sec-nodata" style={{fontSize:13,fontWeight:700,color:"#AEB7C6",marginTop:3}}>Data not available</div>
+                : <div style={{fontSize:14.5,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6",marginTop:3,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{val}</div>}
               {chg && !split ? <div data-testid="top-sec-chg" style={{fontSize:12,fontWeight:800,color:col,marginTop:1,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{chg}</div> : null}
               {split ? <div data-testid="top-sec-chg" style={{fontSize:11.5,fontWeight:800,color:col,marginTop:1,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap",lineHeight:1.3}}>
                 <div style={{overflow:"hidden",textOverflow:"ellipsis"}}>{chg.slice(0, chg.indexOf(" ("))}</div>
                 <div>{chg.slice(chg.indexOf(" (") + 1)}</div>
               </div> : null}
+              {home && it.key == "GIFT" && has && it.asOf ? <div data-testid="top-sec-gift-time" style={{fontSize:11,fontWeight:600,color:"#AEB7C6",marginTop:2,whiteSpace:"nowrap"}}>As of {it.asOf} IST</div> : null}
               <svg width="100%" height="26" viewBox="0 0 132 26" preserveAspectRatio="none" aria-hidden="true" style={{display:"block",marginTop:5}}>
                 {pts ? <polyline points={pts} fill="none" stroke={col} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
                   : <line x1="0" y1="13" x2="132" y2="13" stroke="#3A4558" strokeWidth="1" strokeDasharray="3 4"/>}

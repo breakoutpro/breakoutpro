@@ -217,7 +217,7 @@ export function itemTime(it){
 // Round-up headlines that list many stocks ("Stock picks today: A, B, C ...") are not a reason for one stock.
 var ROUNDUP_RE = /\b(stock picks?|picks? today|on (brokerages?'?|analysts?'?) radar|stocks? (in focus|to watch|in news)|top (gainers|losers)|buzzing stocks|market live|live updates?)\b/i;
 // Comparison / price pages are not news.
-var NOT_NEWS_RE = /^(compare|share price|stock price)\b|\b(share|stock) price (today|live|chart|history|analysis|prediction|forecast)\b|\b(fundamental|technical) (analysis|view|outlook)\b|\bpeer comparison\b|\b(key )?levels( to watch)?\b|\bsupport and resistance\b/i;
+var NOT_NEWS_RE = /^(compare|share price|stock price)\b|\b(share|stock) price (today|live|chart|history|analysis|prediction|forecast)\b|\b(fundamental|technical) (analysis|view|outlook)\b|\bpeer comparison\b|\b(key )?levels( to watch)?\b|\bsupport and resistance\b|\bmarket cap\b|\b(nse|bse):\s?[a-z0-9&-]+\b|\bstock quote\b/i;
 export function pickHeadline(items, keys, win){
   var list = dropAdviceHeadlines(items || []).filter(function(it){ var t = String(it && it.title || ""); return it && !ROUNDUP_RE.test(t) && !NOT_NEWS_RE.test(t); }).map(function(it){ return { it:it, t:itemTime(it) }; }).filter(function(x){
     var it = x.it;
@@ -328,7 +328,12 @@ async function reasonsFor(sym, pct, win, ctx){
     var name = company || await nameOf(sym);
     var keys = stockKeywords(sym, name);
     var q = (name ? "\"" + name.replace(/"/g, "").replace(/\s+(ltd|limited)\.?$/i, "") + "\"" : sym) + " share";
-    var got = await withTimeout(fetchFeed(stockSearchUrl(q), "", { timeoutMs:5000, limit:30 }), 6000, { items:[] });
+    var got = await withTimeout(fetchFeed(stockSearchUrl(q), "", { timeoutMs:5000, limit:30 }), 6000, { ok:false, items:[] });
+    // A news search that failed is not "no news": try once more before the card says so.
+    if(!got.ok && !(got.items && got.items.length)){
+      await new Promise(function(r){ setTimeout(r, 400); });
+      got = await withTimeout(fetchFeed(stockSearchUrl(q), "", { timeoutMs:5000, limit:30 }), 6000, { ok:false, items:[] });
+    }
     parts.news = pickHeadline(got.items, keys, win);
   }
   if(!parts.announcement && !parts.news) parts.deal = pickDeal(dealsForSymbol(ctx.deals, sym), ctx.deals && ctx.deals.date);
@@ -378,7 +383,7 @@ export async function getWhyMoving(opts){
   var picked = [];
   cands.forEach(function(c, i){ if(vols[i] != null && vols[i] >= VOL_MIN && picked.length < MAX_CARDS) picked.push({ c:c, volX:vols[i] }); });
   var ctx = picked.length ? await context(now) : { deals:null, indices:null };
-  // Reasons, 3 stocks at a time. Keep inside the function time limit: a stock whose check did not
+  // Reasons, 2 stocks at a time (more at once made the news search fail now and then). Keep inside the function time limit: a stock whose check did not
   // finish by 24 s from the start is left out (a card is never shown without its check).
   var TIMEOUT = {};
   var done = new Array(picked.length);
@@ -392,7 +397,7 @@ export async function getWhyMoving(opts){
       done[i] = await withTimeout(reasonsFor(p.c.sym, p.c.pct, win, ctx), left, TIMEOUT).catch(function(){ return TIMEOUT; });
     }
   }
-  await Promise.all([worker(), worker(), worker()]);
+  await Promise.all([worker(), worker()]);
   var cards = [];
   picked.forEach(function(p, i){
     if(done[i] == TIMEOUT) return;

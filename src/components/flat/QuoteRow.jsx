@@ -74,7 +74,7 @@ export function FlatHead(props){
   var c = useTheme().c;
   return (
     <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10,padding:props.pad || "14px 14px 8px",borderBottom:props.rule ? "1px solid " + c.border : "none"}}>
-      <span style={{fontSize:props.size || 17,fontWeight:900,color:c.text1,letterSpacing:-0.2}}>{props.title}</span>
+      <span style={{fontSize:props.size || 17,fontWeight:900,color:c.text1,letterSpacing:-0.2}}>{props.title}{props.sub ? <span style={{fontSize:12,fontWeight:700,color:c.text3,letterSpacing:0,marginLeft:8}}>{props.sub}</span> : null}</span>
       <span style={{display:"flex",gap:14,alignItems:"baseline"}}>
         {(props.links || []).map(function(l){
           return <button key={l.label} type="button" onClick={l.onClick} style={{background:"none",border:"none",padding:0,color:c.blue,fontSize:12.5,fontWeight:800,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{l.label} &#8250;</button>;

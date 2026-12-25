@@ -2,14 +2,14 @@ import { useState } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { whyText, expiryLine, resultsToday, resultsLine } from "./homeWhyModel.js";
 import { useCalendar, useNow } from "./hooks/useHomeFeeds.js";
-import { shell, Caption, WRAP } from "./HomeRangeMoodRow";
+import { shell, Caption, WRAP, subLine } from "./HomeRangeMoodRow";
 
 // BreakoutPro - home/HomeTopRows.jsx
 // Dec 25 (his ask), the second half of the features row, in the same cards as Range | Mood:
 //   Expiry Countdown: "NIFTY expiry: 2d 14h left" to 3:30 PM IST of the next NIFTY expiry (Dhan
 //     list, NSE contract list when Dhan does not answer). A tap opens Options.
 // Phone: one card per row; PC: the cards share the row, like Range | Mood | Breakouts above.
-//   Results Today: "Results Today: 12 companies" from NSE's event calendar; a tap opens the list.
+//   Results Today: "12 companies" from NSE's event calendar; a tap opens the list.
 // His rule: a card with no real data is not drawn; a row with no card is not drawn.
 // props: onOptions, onStock, setTab, wide
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -24,21 +24,22 @@ export default function HomeExpiryResultsRow(props){
   var ex = cal && cal.expiry && cal.expiry.status == "live" ? expiryLine(cal.expiry.items, now, tx) : null;
   var res = resultsToday(cal, now);
   var resText = resultsLine(res, tx);
-  var big = Object.assign({ display:"block", fontSize:wide ? 15 : 14, fontWeight:800, color:c.text1, marginTop:3, fontVariantNumeric:"tabular-nums" }, WRAP);
-  var small = Object.assign({ display:"block", fontSize:13, fontWeight:600, color:c.text2, marginTop:2 }, WRAP);
+  // Dec 25 (his ask): under the 16px card name, 12px grey lines.
+  var big = Object.assign(subLine(c), { fontVariantNumeric:"tabular-nums" }, WRAP);
+  var small = Object.assign({ display:"block", fontSize:12, fontWeight:600, color:c.text3, marginTop:1 }, WRAP);
   var cards = [];
   // Dec 25 (his ask, PC only): one line per card, and each card opens its own page (Expiry, Results).
   if(wide){
     var line = { display:"flex", alignItems:"baseline", gap:10, flexWrap:"wrap", minWidth:0 };
     var go = function(t){ return function(){ if(props.setTab) props.setTab(t); }; };
     if(ex) cards.push(
-      <button key="e" type="button" data-testid="home-expiry-card" onClick={go("expirypage")} title={tx.expiryTitle} style={Object.assign({}, shell(c, true), { padding:"7px 12px" })}>
-        <span style={line}><Caption c={c} text={tx.expiryTitle}/><span data-testid="home-expiry-text" style={{fontSize:13.5,fontWeight:800,color:c.text1,fontVariantNumeric:"tabular-nums"}}>{ex.text}</span><span style={{fontSize:12,fontWeight:600,color:c.text2}}>{ex.sub}</span></span>
+      <button key="e" type="button" data-testid="home-expiry-card" onClick={go("expirypage")} title={tx.expiryTitle} style={Object.assign({}, shell(c, true), { padding:"5px 12px" })}>
+        <span style={line}><span style={{flexShrink:0}}><Caption c={c} text={tx.expiryTitle}/></span><span data-testid="home-expiry-text" style={{fontSize:12,fontWeight:700,color:c.text2,fontVariantNumeric:"tabular-nums"}}>{ex.text}</span><span style={{fontSize:12,fontWeight:600,color:c.text3}}>{ex.sub}</span></span>
       </button>
     );
     if(resText) cards.push(
-      <button key="r" type="button" data-testid="home-results-card" onClick={go("resultspage")} title={tx.resultsTitle} style={Object.assign({}, shell(c, true), { padding:"7px 12px" })}>
-        <span style={line}><Caption c={c} text={tx.resultsTitle}/><span data-testid="home-results-text" style={{fontSize:13.5,fontWeight:800,color:c.text1}}>{resText}</span></span>
+      <button key="r" type="button" data-testid="home-results-card" onClick={go("resultspage")} title={tx.resultsTitle} style={Object.assign({}, shell(c, true), { padding:"5px 12px" })}>
+        <span style={line}><span style={{flexShrink:0}}><Caption c={c} text={tx.resultsTitle}/></span><span data-testid="home-results-text" style={{fontSize:12,fontWeight:700,color:c.text2}}>{resText}</span></span>
       </button>
     );
   }
@@ -56,7 +57,6 @@ export default function HomeExpiryResultsRow(props){
       <button key="r" type="button" data-testid="home-results-card" onClick={function(){ setOpen(true); }} title={tx.resultsTitle} style={shell(c, wide)}>
         <Caption c={c} text={tx.resultsTitle}/>
         <span data-testid="home-results-text" style={big}>{resText}</span>
-        <span style={small}>{tx.resultsTap}</span>
       </button>
     );
   }

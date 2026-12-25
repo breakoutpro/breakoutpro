@@ -13,6 +13,10 @@
 //                                   CDN-cached a week. &why=1 lists what each source answered.
 //                                   404 when the stock has no known site or the icon is missing or too
 //                                   small to look sharp: the app then shows the initials badge.
+// GET /api/news?img=<photo url>    Dec 25: a story photo from the publisher's own image host
+//                                   (src/utils/newsPhoto.js lists the hosts), passed through and
+//                                   CDN-cached a day, so the app shows the photo from its own address.
+//                                   404 for any other host, a non-image or a failed fetch.
 // Dec 23 (Investing.com-style cards): every item also carries image (the publisher's own photo
 // from its feed, "" when none) and sym (the NSE stock the headline names, null when none).
 // Zero cost: no API key is needed for RSS. If every RSS feed fails, the market feed falls back to
@@ -30,6 +34,7 @@ import { filterIndianMarketNews, dropAdviceHeadlines } from "./_lib/newsScope.js
 import { MARKET_FEEDS, stockSearchUrl, fetchFeed, mergeItems, stockKeywords, mentionsStock } from "./_lib/rss.js";
 import { tagStocks } from "./_lib/newsStock.js";
 import { logoDomain, pngWidth } from "../src/utils/stockLogos.js";
+import { photoAllowed } from "../src/utils/newsPhoto.js";
 
 var TIMEOUT_MS = 7000;
 var CACHE = { market:null, marketAt:0, stock:{} };
@@ -167,6 +172,32 @@ async function indianFallback(){
   finally{ if(timer) clearTimeout(timer); }
 }
 
+var PHOTO_MAX = 3000000;
+
+// The publisher's story photo, passed through (only the allowed image hosts). Never a stand-in.
+async function sendPhoto(res, url){
+  var miss = function(){ res.setHeader("Cache-Control", "s-maxage=600"); return res.status(404).json({ ok:false, reason:"no_photo" }); };
+  if(!photoAllowed(url)) return miss();
+  var ctl = typeof AbortController != "undefined" ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 6000) : null;
+  try{
+    var r = await fetch(url, { redirect:"follow", headers:{ "User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Accept":"image/avif,image/webp,image/*,*/*;q=0.8" }, signal:ctl ? ctl.signal : undefined });
+    if(!r || !r.ok) return miss();
+    var type = String(r.headers.get("content-type") || "").toLowerCase().split(";")[0].trim();
+    if(type.indexOf("image/") != 0 || type.indexOf("svg") >= 0) return miss();
+    var buf = Buffer.from(await r.arrayBuffer());
+    if(!buf.length || buf.length > PHOTO_MAX) return miss();
+    res.setHeader("Content-Type", type);
+    res.setHeader("Cache-Control", "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.status(200).send(buf);
+  }catch(e){
+    return miss();
+  }finally{
+    if(timer) clearTimeout(timer);
+  }
+}
+
 export default async function handler(req, res){
   if(req.method != "GET"){
     res.setHeader("Allow", "GET");
@@ -175,6 +206,7 @@ export default async function handler(req, res){
   var q = req.query || {};
   var sym = typeof q.sym == "string" ? q.sym.trim().toUpperCase() : "";
   var name = typeof q.name == "string" ? q.name.trim().slice(0, 80) : "";
+  if(typeof q.img == "string") return sendPhoto(res, q.img.slice(0, 600));
   if(typeof q.logo == "string"){
     var ls = q.logo.trim().toUpperCase();
     if(!/^[A-Z0-9][A-Z0-9&-]{0,19}$/.test(ls)) return noLogo(res);

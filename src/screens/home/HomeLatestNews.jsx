@@ -1,3 +1,4 @@
+import { photoSrc } from "../../utils/newsPhoto.js";
 import { memo, useMemo, useState } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useMarketNews } from "../../state/liveFeeds";
@@ -26,13 +27,15 @@ export function NewsThumb(props){
   var n = props.n || {};
   var size = props.size || 72;
   var [bad, setBad] = useState(false);
+  // Dec 25: the publisher photo loads through our own server (utils/newsPhoto.js).
+  var photo = photoSrc(n.image);
   var box = { width:size, height:size, borderRadius:8, flexShrink:0, overflow:"hidden", position:"relative", boxSizing:"border-box", border:"1px solid " + c.border, background:c.card2 || c.card };
   // No stock named: the publisher's logo (initials until it loads), never a random letter.
   var under = n.sym ? <StockLogo sym={n.sym} size={Math.round(size * 0.6)}/> : <SourceLogo item={n} size={Math.round(size * 0.6)}/>;
   return (
     <div data-testid="home-news-thumb" aria-hidden="true" style={Object.assign({ display:"flex", alignItems:"center", justifyContent:"center" }, box)}>
       {under}
-      {n.image && !bad ? <img src={n.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={function(){ setBad(true); }}
+      {photo && !bad ? <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={function(){ setBad(true); }}
         style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/> : null}
     </div>
   );
@@ -50,7 +53,7 @@ function HomeLatestNews(props){
   // story itself (the publisher's page). The phone keeps its cards and its tap to the News page.
   if(wide) return (
     <section data-testid="home-news" aria-label="Latest News" style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:"0 20px"}}>
-      <FlatHead title="Latest News" pad="12px 0 6px" links={[{ label:"View all news", onClick:go }]}/>
+      <FlatHead title="Latest News" size={16} pad="12px 0 6px" links={[{ label:"View all news", onClick:go }]}/>
       <div style={{display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",columnGap:20,borderTop:"1px solid " + c.border}}>
         {items.map(function(n, i){
           var open = n.link ? function(){ openStory(n.link); } : go;
@@ -74,7 +77,7 @@ function HomeLatestNews(props){
   );
   return (
     <section data-testid="home-news" aria-label="Latest News" style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:wide ? "0 20px" : 0}}>
-      <FlatHead title="Latest News" pad={wide ? "16px 0 8px" : "14px 10px 8px"} links={[{ label:"View all news", onClick:go }]}/>
+      <FlatHead title="Latest News" size={16} pad={wide ? "16px 0 8px" : "14px 10px 8px"} links={[{ label:"View all news", onClick:go }]}/>
       <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 12 : 0,padding:wide ? 0 : "0 10px"}}>
         {items.map(function(n, i){
           var src = fullSource(n.source);

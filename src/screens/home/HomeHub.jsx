@@ -39,7 +39,7 @@ function Workspace(props){
   var scan = useLiveScan(useScannerData());
   var brk = useMemo(function(){ return todayBreakouts(scan, 50); }, [scan]);
   var brkInfo = useMemo(function(){ return breakoutScanInfo(scan); }, [scan]);
-  // PC only: with no live quote to re-check, the last session's scanner tags (dated).
+  // PC and phone: with no live quote to re-check, the last session's scanner tags (dated).
   var brkPc = useMemo(function(){ return brk.length ? brk : lastSessionBreakouts(scan, 50); }, [brk, scan]);
   // Stable callbacks, so the memoized sections do not re-render on every index tick.
   var pr = useRef(props);
@@ -54,7 +54,7 @@ function Workspace(props){
   var openOptions = useCallback(function(){ var p = pr.current; if(p.onOptions) p.onOptions(); else if(p.setTab) p.setTab("optionsintelpro"); }, []);
   return (
     <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",width:"100%",minWidth:0,paddingBottom:24}}>
-      <HomeRangeMoodRow mm={props.mm} breakouts={wide ? brkPc : brk} brkInfo={brkInfo} setTab={goTab} wide={wide}/>
+      <HomeRangeMoodRow mm={props.mm} breakouts={brkPc} brkInfo={brkInfo} setTab={goTab} wide={wide}/>
       <HomeExpiryResultsRow onOptions={openOptions} onStock={openStock} setTab={goTab} wide={wide}/>
       <HomeLatestNews setTab={goTab} onStock={openStock} wide={wide}/>
       <HomeWhyMoving onStock={openStock} wide={wide}/>

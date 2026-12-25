@@ -1,3 +1,4 @@
+import { photoSrc } from "../../utils/newsPhoto.js";
 import { useState } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { logoUrl, logoInitials } from "../../utils/stockLogos";
@@ -71,10 +72,12 @@ export function NewsPhoto(props){
   var c = useTheme().c;
   var [bad, setBad] = useState(false);
   var box = { width:props.w || "100%", height:props.h, aspectRatio:props.ratio || undefined, borderRadius:props.radius || 0, overflow:"hidden", flexShrink:0, position:"relative", background:c.card2 || c.bg };
-  if(props.src && !bad){
+  // Dec 25: a publisher photo loads through our own server (utils/newsPhoto.js).
+  var photo = photoSrc(props.src);
+  if(photo && !bad){
     return (
       <div style={box}>
-        <img src={props.src} alt="" loading={props.eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer"
+        <img src={photo} alt="" loading={props.eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer"
           onError={function(){ setBad(true); }}
           style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/>
       </div>

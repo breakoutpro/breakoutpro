@@ -39,15 +39,16 @@ var UP = "#2BD06B", DOWN = "#FF5A5A";
 export function topSecurityItems(data, opts){ return securityItems(data, opts); }
 
 // Dec 25 (his ask): Home shows five market cards, NIFTY 50 | SENSEX | BANK NIFTY | INDIA VIX |
-// GIFT NIFTY, the same five on PC (one row) and phone (2-2-1). GIFT NIFTY shows its own trade time;
-// with no feed its card says "Data not available" (never a made-up number). When the market is
-// not open the label reads "Market Closed - 24 Dec" (the last session), never "Live".
-export var HOME_KEYS = ["NIFTY", "SENSEX", "BANKNIFTY", "VIX", "GIFT"];
+// USD/INR, the same five on PC (one row) and phone (2-2-1). GIFT NIFTY left Home (Dec 25: its two
+// sources - NSE's quote and Dhan - gave no value) and stays on the Markets page, where it shows
+// only when a real value comes. A card with no value is not drawn (never a made-up number).
+// When the market is not open the label reads "Market Closed - 24 Dec" (the last session).
+export var HOME_KEYS = ["NIFTY", "SENSEX", "BANKNIFTY", "VIX", "USDINR"];
 export function homeItems(all){
   return HOME_KEYS.map(function(k){
     var it = (all || []).filter(function(x){ return x.key == k; })[0];
-    if(it) return it;
-    return k == "GIFT" ? { key:"GIFT", label:"GIFT NIFTY", value:null, state:"unavailable", noData:true } : null;
+    if(k == "USDINR" && it && it.value == null) return null;
+    return it || null;
   }).filter(Boolean);
 }
 export function homeStamp(nifty, now, open){
@@ -108,7 +109,7 @@ export default function TopSecurities(props){
           var tap = props.onIndex ? function(){ props.onIndex(it.key); } : (it.route ? function(){ go(it.route); } : null);
           // Dec 25 (his ask, PC only): each Home market card opens its own page (NIFTY, SENSEX, BANK NIFTY,
           // INDIA VIX, GIFT NIFTY), not Markets. App.jsx listens for bp_open_index.
-          if(cmp) tap = function(){ try{ window.dispatchEvent(new CustomEvent("bp_open_index", { detail:{ key:it.key, label:it.label, value:it.value, pct:pct } })); }catch(e){} };
+          if(cmp && it.key != "USDINR") tap = function(){ try{ window.dispatchEvent(new CustomEvent("bp_open_index", { detail:{ key:it.key, label:it.label, value:it.value, pct:pct } })); }catch(e){} };
           return (
             <button key={it.key} type="button" data-testid={"top-sec-" + it.key} onClick={tap || undefined} title={it.label}
               style={{gridColumn:span ? "1 / -1" : undefined,flex:grid ? "1 1 0" : "0 0 auto",width:grid ? "auto" : 164,minWidth:0,textAlign:"left",background:cardBg,border:cardBd,borderRadius:10,padding:cmp ? "7px 10px 6px" : (ph ? "7px 9px 7px" : "9px 12px 8px"),cursor:tap ? "pointer" : "default",fontFamily:"inherit",color:"#FFFFFF",boxSizing:"border-box"}}>

@@ -83,7 +83,7 @@ test("laptop: the page itself scrolls (no 100vh box with overflow hidden), heade
 
 test("Home: five market cards, GIFT NIFTY with its time or Data not available", async function(){
   var top = read("src/components/TopSecurities.jsx");
-  assert.ok(top.indexOf("HOME_KEYS = [\"NIFTY\", \"SENSEX\", \"BANKNIFTY\", \"VIX\", \"GIFT\"]") > 0);
+  assert.ok(top.indexOf("HOME_KEYS = [\"NIFTY\", \"SENSEX\", \"BANKNIFTY\", \"VIX\", \"USDINR\"]") > 0);
   assert.ok(top.indexOf(">As of {it.asOf} IST<") > 0 && top.indexOf(">Data not available<") > 0);
 });
 

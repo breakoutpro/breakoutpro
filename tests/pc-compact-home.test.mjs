@@ -95,3 +95,10 @@ test("phone market cards are short (no graph) and GIFT NIFTY is not full width; 
   assert.equal(m.resultsLine([{}, {}]), "2 companies");
   assert.ok(read("src/screens/home/HomeTopRows.jsx").indexOf("tx.resultsTap") < 0);
 });
+
+test("Home market cards: USD/INR in place of GIFT NIFTY; GIFT NIFTY stays on Markets when it has a value", async function(){
+  var top = read("src/components/TopSecurities.jsx");
+  assert.ok(top.indexOf("HOME_KEYS = [\"NIFTY\", \"SENSEX\", \"BANKNIFTY\", \"VIX\", \"USDINR\"]") > 0);
+  assert.ok(top.indexOf("if(k == \"USDINR\" && it && it.value == null) return null;") > 0, "no value -> no card");
+  assert.ok(read("src/components/MarketsStrip.jsx").indexOf("var SMALL_KEYS = [\"GIFT\", \"VIX\", \"USDINR\"];") > 0);
+});

@@ -36,17 +36,16 @@ export function StockLogo(props){
   var size = props.size || 18;
   var url = logoUrl(props.sym);
   var [bad, setBad] = useState(false);
-  if(url && !bad){
-    return (
-      <img src={url} alt="" width={size} height={size} loading="lazy" decoding="async"
-        onError={function(){ setBad(true); }}
-        style={{ width:size, height:size, borderRadius:size > 24 ? 10 : 4, background:"#FFFFFF", objectFit:"contain", padding:size > 24 ? 4 : 1, boxSizing:"border-box", flexShrink:0 }}/>
-    );
-  }
+  var [ok, setOk] = useState(false);
   var txt = logoInitials(props.sym);
+  var radius = size > 24 ? 10 : 4;
   return (
-    <span aria-hidden="true" style={{ width:size, height:size, borderRadius:size > 24 ? 10 : 4, background:c.blue, color:"#FFFFFF", display:"inline-flex", alignItems:"center", justifyContent:"center",
-      fontSize:Math.max(7, Math.round(size * (txt.length > 3 ? 0.3 : 0.38))), fontWeight:900, letterSpacing:0.2, flexShrink:0, lineHeight:1 }}>{txt}</span>
+    <span aria-hidden="true" style={{ position:"relative", width:size, height:size, borderRadius:radius, background:c.blue, color:"#FFFFFF", display:"inline-flex", alignItems:"center", justifyContent:"center",
+      fontSize:Math.max(7, Math.round(size * (txt.length > 3 ? 0.3 : 0.38))), fontWeight:900, letterSpacing:0.2, flexShrink:0, lineHeight:1, overflow:"hidden" }}>
+      {txt}
+      {url && !bad ? <img src={url} alt="" width={size} height={size} loading="lazy" decoding="async" onLoad={function(){ setOk(true); }} onError={function(){ setBad(true); }}
+        style={{ position:"absolute", inset:0, width:"100%", height:"100%", background:"#FFFFFF", objectFit:"contain", padding:size > 24 ? 4 : 1, boxSizing:"border-box", opacity:ok ? 1 : 0 }}/> : null}
+    </span>
   );
 }
 
@@ -90,17 +89,22 @@ export function NewsPhoto(props){
   );
 }
 
-// The publisher's own logo (its site icon); initials when it has none.
+// The publisher's own logo (its site icon). Its initials sit underneath, so the box is never empty
+// while the icon loads, and stay when there is no icon.
 export function SourceLogo(props){
-  var c = useTheme().c;
   var url = sourceLogoUrl(props.item);
   var [bad, setBad] = useState(false);
+  var [ok, setOk] = useState(false);
   var size = props.size || 32;
-  var box = { width:size, height:size, borderRadius:size > 20 ? 8 : 4, flexShrink:0, border:"1px solid " + c.border, background:"#FFFFFF", boxSizing:"border-box" };
-  if(url && !bad){
-    return <img src={url} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={function(){ setBad(true); }} style={Object.assign({ objectFit:"contain", padding:size > 20 ? 5 : 1 }, box)}/>;
-  }
-  return <span aria-hidden="true" style={Object.assign({ display:"inline-flex", alignItems:"center", justifyContent:"center", fontSize:size > 20 ? 11 : 7, fontWeight:900, color:"#111827" }, box)}>{sourceInitials(fullSource(props.item ? props.item.source : ""))}</span>;
+  var big = size > 20;
+  return (
+    <span data-testid="news-source-logo" aria-hidden="true" style={{ position:"relative", display:"inline-flex", alignItems:"center", justifyContent:"center", width:size, height:size, borderRadius:big ? 8 : 4, flexShrink:0,
+      border:"1px solid #D5DBE5", background:"#FFFFFF", boxSizing:"border-box", overflow:"hidden", fontSize:big ? 11 : 7, fontWeight:900, color:"#111827", lineHeight:1 }}>
+      {sourceInitials(fullSource(props.item ? props.item.source : ""))}
+      {url && !bad ? <img src={url} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onLoad={function(){ setOk(true); }} onError={function(){ setBad(true); }}
+        style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"contain", padding:big ? 5 : 1, boxSizing:"border-box", background:"#FFFFFF", opacity:ok ? 1 : 0 }}/> : null}
+    </span>
+  );
 }
 
 // "24m ago - The Economic Times" with the publisher's logo. The name is never cut (Dec 25, his ask).

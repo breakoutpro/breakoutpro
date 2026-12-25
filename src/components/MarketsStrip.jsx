@@ -27,6 +27,16 @@ export default function MarketsStrip(props){
   var mm = useMarketData();
   var gift = useGiftNifty();
   var [now, setNow] = useState(Date.now());
+  // The strip sticks right under the app's own sticky header (laptop: logo bar + tab row; phone: logo bar).
+  var [top, setTop] = useState(0);
+  useEffect(function(){
+    try{
+      var g = document.querySelector("[data-testid=\"global-header\"]");
+      var a = document.querySelector("[data-testid=\"app-header\"]");
+      var h = g && g.parentElement ? g.parentElement.offsetHeight : (a ? a.offsetHeight : 0);
+      if(h > 0) setTop(h);
+    }catch(e){}
+  }, []);
   useEffect(function(){ var id = setInterval(function(){ setNow(Date.now()); }, 15000); return function(){ clearInterval(id); }; }, []);
   var all = securityItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm, gift:gift, wide:true });
   function pick(keys){ return keys.map(function(k){ return all.filter(function(x){ return x.key == k; })[0]; }).filter(function(x){ return x && fin(x.value); }); }
@@ -43,7 +53,7 @@ export default function MarketsStrip(props){
   return (
     <>
       {line.length ? (
-        <div data-testid="markets-strip" style={{position:"sticky",top:0,zIndex:20,background:c.bg,borderBottom:"1px solid " + c.border,display:"flex",alignItems:"center",gap:5,padding:"8px 8px",overflowX:"auto",scrollbarWidth:"none",whiteSpace:"nowrap",fontSize:"clamp(9px, 2.4vw, 12.5px)",letterSpacing:-0.15}}>
+        <div data-testid="markets-strip" style={{position:"sticky",top:top,zIndex:20,background:c.bg,borderBottom:"1px solid " + c.border,display:"flex",alignItems:"center",gap:5,padding:"8px 8px",overflowX:"auto",scrollbarWidth:"none",whiteSpace:"nowrap",fontSize:"clamp(9px, 2.4vw, 12.5px)",letterSpacing:-0.15}}>
           {line.map(function(it, i){
             return (
               <button key={it.key} type="button" onClick={tap(it.key)} data-testid={"markets-strip-" + it.key}

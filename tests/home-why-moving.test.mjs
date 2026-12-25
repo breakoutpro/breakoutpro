@@ -246,7 +246,7 @@ test("Home files: his Dec 25 order on the old design, rules", function(){
   assert.ok(bottom.indexOf("repeat(3, minmax(0, 1fr))") > 0 && bottom.indexOf("\"minmax(0, 1fr)\"") > 0, "PC three, phone one");
   assert.ok(read("src/screens/home/HomeWhyMoving.jsx").indexOf("WHY_HOME_MAX = 5") > 0, "5 stocks on Home");
   var top = read("src/components/TopSecurities.jsx");
-  assert.ok(top.indexOf("[\"NIFTY\", \"SENSEX\", \"BANKNIFTY\"]") > 0 && top.indexOf("\"Market Closed - \"") > 0);
+  assert.ok(top.indexOf("[\"NIFTY\", \"SENSEX\", \"BANKNIFTY\", \"VIX\", \"GIFT\"]") > 0 && top.indexOf("\"Market Closed - \"") > 0 && top.indexOf("Data not available") > 0);
   assert.ok(read("src/screens/SearchScreen.jsx").indexOf("<StockWhy") > 0 && read("src/screens/StockRange.jsx").indexOf("<StockWhy") > 0, "search shows the card on top");
   ["api/_lib/whyMoving.js", "api/_lib/bigDeals.js", "api/_lib/nseFetch.js", "src/screens/home/homeWhyModel.js", "src/screens/home/HomeWhyMoving.jsx", "src/screens/home/HomeTopRows.jsx",
    "src/screens/home/HomeBottomFeatures.jsx", "src/screens/home/HomeHub.jsx", "src/screens/home/HomeLatestNews.jsx", "src/components/MarketsStrip.jsx", "src/components/news/newsSource.js", "src/components/TopSecurities.jsx", "src/screens/home/hooks/useHomeFeeds.js", "src/screens/BigDealsUpload.jsx"].forEach(function(f){

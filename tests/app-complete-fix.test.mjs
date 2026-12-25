@@ -69,3 +69,30 @@ test("no cut words: Home cards wrap, news headlines are not clamped, footer line
   assert.ok(read("src/components/news/NewsCards.jsx").indexOf("WebkitLineClamp") < 0);
   assert.ok(read("src/components/DisclaimerTicker.jsx").indexOf("For education only. Not SEBI-registered investment advice.") >= 0);
 });
+
+test("laptop: the page itself scrolls (no 100vh box with overflow hidden), header stays on top", function(){
+  var app = read("src/App.jsx");
+  var shell = app.slice(app.indexOf("data-testid=\"desktop-shell\""));
+  shell = shell.slice(0, shell.indexOf("{appColumn}"));
+  assert.ok(shell.indexOf("minHeight:\"100vh\"") > 0, "at least the window height");
+  assert.ok(shell.indexOf("height:\"100vh\"") < 0 && shell.indexOf("overflow:\"hidden\"") < 0 && shell.indexOf("overflowY:\"auto\"") < 0, "no fixed-height scroll box");
+  assert.ok(shell.indexOf("position:\"sticky\",top:0") > 0, "header sticks");
+  assert.ok(app.indexOf("height:isDesktop?\"auto\":\"100vh\"") > 0, "laptop column grows with its content");
+  assert.ok(read("index.html").indexOf("overflow-x: clip") > 0 && read("index.html").indexOf("overflow-x: hidden") < 0, "body is not a scroll box");
+});
+
+test("Home: five market cards, GIFT NIFTY with its time or Data not available", async function(){
+  var top = read("src/components/TopSecurities.jsx");
+  assert.ok(top.indexOf("HOME_KEYS = [\"NIFTY\", \"SENSEX\", \"BANKNIFTY\", \"VIX\", \"GIFT\"]") > 0);
+  assert.ok(top.indexOf(">As of {it.asOf} IST<") > 0 && top.indexOf(">Data not available<") > 0);
+});
+
+test("News: Indian market news only; right-side picture never empty", async function(){
+  var m = await import("../api/_lib/newsScope.js");
+  assert.equal(m.isIndianMarketNews({ title:"China Stocks Erase Rally", link:"https://www.livemint.com/market/a.html" }), false);
+  assert.equal(m.isIndianMarketNews({ title:"Xerox stock rises over 110%", link:"https://www.livemint.com/market/b.html" }), false);
+  assert.equal(m.isIndianMarketNews({ title:"US markets today: rare earth stocks rise", link:"https://www.livemint.com/market/stock-market-news/c.html" }), false);
+  assert.equal(m.isIndianMarketNews({ title:"GMDC shares surge 7.5% on volume spike", link:"https://www.livemint.com/market/stock-market-news/d.html" }), true);
+  var hn = read("src/screens/home/HomeLatestNews.jsx");
+  assert.ok(hn.indexOf("<NewsThumb") > 0 && hn.indexOf("n.sym ? <StockLogo") > 0 && hn.indexOf(": <SourceLogo item={n}") > 0);
+});

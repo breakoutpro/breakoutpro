@@ -26,6 +26,10 @@ import { getGiftNifty } from "./_lib/giftNifty.js";
 import { getFiiDii } from "./_lib/fiiDii.js";
 import { getMarketCalendar } from "./_lib/marketCalendar.js";
 import { getFundamentals } from "./_lib/fundamentals.js";
+import { getWhyMoving, getWhyFor } from "./_lib/whyMoving.js";
+import { getBigDeals, saveUpload } from "./_lib/bigDeals.js";
+import { verifySession } from "./_lib/alertAuth.js";
+import { nseJson, NSE_HOME } from "./_lib/nseFetch.js";
 
 export default async function handler(req, res){
   res.setHeader("Cache-Control", "s-maxage=15, stale-while-revalidate=60");
@@ -124,6 +128,38 @@ export default async function handler(req, res){
     }
   }
 
+  // "Why is it moving?" (api/_lib/whyMoving.js, Dec 25 his ask): Home list of stocks that moved
+  // more than 3% with volume 1.5x+ and their confirmed reason; &symbol=X answers one stock (search).
+  if(action == "why"){
+    try{
+      var w = q.symbol ? await getWhyFor(String(q.symbol)) : await getWhyMoving();
+      res.setHeader("Cache-Control", w.ok ? "public, s-maxage=120, stale-while-revalidate=300" : "no-store");
+      return res.status(200).json(w);
+    }catch(e){
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ ok:false, reason:"error" });
+    }
+  }
+
+  // Big Deals (Bulk / Block) (api/_lib/bigDeals.js). GET = Home card. POST = admin CSV upload
+  // ({ csv, kind:"bulk"|"block", exchange:"NSE"|"BSE" }, admin session token only).
+  if(action == "deals"){
+    res.setHeader("Cache-Control", "no-store");
+    try{
+      if(req.method == "POST"){
+        if(!isAdmin(req)) return res.status(401).json({ ok:false, reason:"admin_only" });
+        var body = req.body && typeof req.body == "object" ? req.body : (function(){ try{ return JSON.parse(String(req.body || "")); }catch(e){ return {}; } })();
+        if(typeof body.csv != "string" || body.csv.length > 3000000) return res.status(200).json({ ok:false, reason:"bad_file" });
+        return res.status(200).json(await saveUpload(body));
+      }
+      var dl = await getBigDeals();
+      res.setHeader("Cache-Control", dl.ok ? "public, s-maxage=300, stale-while-revalidate=600" : "no-store");
+      return res.status(200).json(dl);
+    }catch(e){
+      return res.status(200).json({ ok:false, reason:"error" });
+    }
+  }
+
   // Live market calendar (api/_lib/marketCalendar.js): results / board meetings, F&O ban
   // list, IPOs, NSE holidays, RBI and Fed decision dates, plus the next NIFTY expiry from
   // Dhan. Each section carries its own status; a failed one says unavailable.
@@ -132,7 +168,13 @@ export default async function handler(req, res){
       var cal = await getMarketCalendar();
       var ex = await getExpiryListData("NIFTY").catch(function(){ return null; });
       var exList = ex && Array.isArray(ex.expiries) ? ex.expiries : [];
-      var out = Object.assign({}, cal, { expiry: exList.length ? { status:"live", items:exList.slice(0, 2) } : { status:"unavailable" } });
+      var exSource = "Dhan";
+      // Dec 25: when Dhan does not answer (it gave HTTP 502 on the Christmas holiday), NSE's own
+      // option contract list gives the NIFTY expiry dates.
+      if(!exList.length){ exList = await Promise.race([nseExpiries("NIFTY"), new Promise(function(r){ setTimeout(function(){ r([]); }, 5000); })]); exSource = "NSE"; }
+      var todayIso = cal.today || new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+      exList = exList.filter(function(d){ return String(d).slice(0, 10) >= todayIso; });
+      var out = Object.assign({}, cal, { expiry: exList.length ? { status:"live", source:exSource, items:exList.slice(0, 2) } : { status:"unavailable" } });
       res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=1800");
       return res.status(200).json(out);
     }catch(e){
@@ -735,4 +777,27 @@ async function quotesViaFeed(symbols){
     var x = r.quotes[k];
     return { sym:k, ltp:x.price, up:(x.change || 0) >= 0, chgPct:Math.abs(x.changePct || 0), status:x.status, asOf:x.asOf, source:x.source };
   });
+}
+
+// Admin session (api/auth.js admin login), same check as the Poster Studio.
+function isAdmin(req){
+  var h = req && req.headers ? String(req.headers["authorization"] || "") : "";
+  var tok = h.indexOf("Bearer ") == 0 ? h.slice(7).trim() : "";
+  var p = verifySession(tok, process.env.SESSION_SECRET || "");
+  return !!(p && p.role == "admin");
+}
+
+// NSE option contract info -> ["2026-12-29", ...] (ISO, sorted), or [].
+var EX_MON = { JAN:"01", FEB:"02", MAR:"03", APR:"04", MAY:"05", JUN:"06", JUL:"07", AUG:"08", SEP:"09", OCT:"10", NOV:"11", DEC:"12" };
+export function nseExpiryIso(s){
+  var m = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(String(s || "").trim());
+  if(!m || !EX_MON[m[2].toUpperCase()]) return null;
+  return m[3] + "-" + EX_MON[m[2].toUpperCase()] + "-" + (m[1].length < 2 ? "0" + m[1] : m[1]);
+}
+async function nseExpiries(sym){
+  try{
+    var j = await nseJson("https://www.nseindia.com/api/option-chain-contract-info?symbol=" + encodeURIComponent(sym), NSE_HOME + "option-chain");
+    var list = j && Array.isArray(j.expiryDates) ? j.expiryDates : (j && j.records && Array.isArray(j.records.expiryDates) ? j.records.expiryDates : []);
+    return list.map(nseExpiryIso).filter(Boolean).sort();
+  }catch(e){ return []; }
 }

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 import { useTheme } from "../theme/ThemeProvider";
 import { useStockSearch, findInstrument } from "../market/instruments";
+import { StockWhy } from "./home/HomeWhyMoving";
 // BreakoutPro - SearchScreen.jsx
 // Search every NSE-listed stock (2,000+, from Dhan's instrument list) and the main indices.
 // Tapping a result opens Range Intelligence for the stock. Recent searches are saved on the phone.
@@ -59,6 +60,13 @@ export default function SearchScreen(props){
   }
 
   var recentItems = recent.map(function(sym){ return findInstrument(sym) || { sym:sym, name:null }; });
+  // The top match, once typing pauses (so the card is not fetched for every letter).
+  var topSym = typed && typed.length >= 2 ? ((search.hits.filter(function(h){ return h.sym == typed; })[0] || search.hits[0] || {}).sym || null) : null;
+  var [whySym, setWhySym] = useState(null);
+  useEffect(function(){
+    var id = setTimeout(function(){ setWhySym(topSym); }, 600);
+    return function(){ clearTimeout(id); };
+  }, [topSym]);
   var canOpenTyped = typed && /^[A-Z0-9&-]{2,20}$/.test(typed) && !search.hits.some(function(h){ return h.sym == typed; });
 
   return (
@@ -74,6 +82,8 @@ export default function SearchScreen(props){
         {search.failed ? <div style={{ fontSize:12, color:c.warn, marginBottom:10 }}>The full NSE list did not load. Type the exact NSE symbol to open it.</div> : null}
         {q ? (
           <div>
+            {/* Dec 25 (his ask): the top match's "Why is it moving?" card above the list. */}
+            {whySym ? <StockWhy sym={whySym} onStock={function(st){ choose({ sym:st.sym, name:null }); }}/> : null}
             {search.hits.length ? (
               <div style={card}>
                 {search.hits.map(function(s, i){ return <Row key={s.sym} s={s} last={i == search.hits.length - 1 && !canOpenTyped}/>; })}

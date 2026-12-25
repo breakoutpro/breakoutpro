@@ -79,7 +79,7 @@ test("server sends tail + rsiAvg; Scanner and Home use the live re-check; files 
   assert.ok(api.indexOf("tail: withTail ? tailOf(candles) : undefined") > 0);
   assert.ok(read("src/screens/Scanner.jsx").indexOf("useLiveScan(useLiveScanner())") > 0);
   var hub = read("src/screens/home/HomeHub.jsx");
-  assert.ok(hub.indexOf("useLiveScan(useScannerData())") > 0 && hub.indexOf("<HomeTodayBreakouts") > 0);
+  assert.ok(hub.indexOf("useLiveScan(useScannerData())") > 0 && hub.indexOf("<HomeRow1 mm={props.mm} breakouts={brk}") > 0);
   ["src/market/liveScan.js", "src/market/useLiveScan.js", "src/screens/home/HomeTodayBreakouts.jsx", "src/screens/home/HomeHub.jsx", "src/screens/home/HomeSignalRows.jsx", "api/scanner-data.js"].forEach(function(f){
     var s = read(f);
     assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii");

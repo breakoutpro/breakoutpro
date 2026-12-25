@@ -1,22 +1,16 @@
 import { useMarketMood } from "../../hooks/useMarketMood";
 import { useSharedMood } from "../../state/sharedMood";
 import { useTheme } from "../../theme/ThemeProvider";
-import TopSecurities from "../../components/TopSecurities";
 import HomeHub from "./HomeHub";
-import HomeRangeMoodRow from "./HomeRangeMoodRow";
 
 // BreakoutPro - EquityHomeMobile.jsx
 // Mobile Home (360-430px).
-// Dec 24 (his ask, Bloomberg India look): the app shell draws the clean black header (logo | bell,
-// search, Get Pro), the tab row and the 5-icon bottom bar. Home itself is:
-//   1 "Top Securities" - NIFTY 50, SENSEX, BANK NIFTY, GIFT NIFTY dark mini cards with sparklines
-//   1b (Dec 24, his ask) one row of two half cards: NIFTY Range Intelligence | Market Mood
-//      (HomeRangeMoodRow; a card with no real data is not drawn)
-//   2 the editorial feed (HomeHub): full-width featured story, then flat news rows, then Live
-//     Breakout Signals and Bullish Swing Picks as borderless rows
-// Before login: the short about-the-app landing (HomeLanding), no market data.
-// DATA RULES (real data only): indices from the ONE app-wide market store; news from the live RSS
-// feed; rows from /api/scanner-data. Missing -> "Data unavailable" / "--" / "No feed".
+// Dec 25 (his ask): the app shell draws the header ([B] BREAKOUT PRO and the search icon) and the
+// bottom bar. Home itself is HomeHub, in his order: live ticker, Range | Mood | Breakouts,
+// Expiry Countdown | Results Today, "Why is it moving?", then Smart Scanners, Options Intelligence,
+// Smart Alerts and Big Deals. Before login: the short landing (HomeLanding), no market data.
+// DATA RULES (real data only): indices from the ONE app-wide market store; a section with no real
+// data is not drawn.
 // Rules: no backtick, no triple-equals, ASCII only, inline styles.
 
 export default function EquityHomeMobile(props){
@@ -36,8 +30,6 @@ function MobileHome(props){
   var guest = !props.user;
   return (
     <div data-testid="mobile-home" style={{background:c.bg,minHeight:"100%",width:"100%",boxSizing:"border-box",overflowX:"hidden",fontFamily:"'Inter',Arial,sans-serif",paddingBottom:16,color:c.text1}}>
-      {!guest ? <TopSecurities setTab={props.setTab}/> : null}
-      {!guest ? <HomeRangeMoodRow mm={props.mm} setTab={props.setTab}/> : null}
       <div style={{padding:guest ? "8px 10px 0" : 0,boxSizing:"border-box"}}>
         <HomeHub variant="mobile" mm={props.mm} news={props.news} setTab={props.setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
       </div>

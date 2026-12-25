@@ -75,18 +75,20 @@ test("one Scalper entry: navigation only, none on Home or the mobile top bar", f
   assert.ok(app.indexOf("background:BLUE,border:\"1px solid \"+BLUE,boxShadow") < 0, "no oversized Scalper pill");
 });
 
-test("Home: Top Securities + editorial feed after login, no price tables (Dec 24)", function(){
+test("Home: his Dec 25 order after login, no price tables", function(){
   ["src/screens/home/ProHomeTerminal.jsx", "src/screens/home/EquityHomeMobile.jsx"].forEach(function(f){
     var s = read(f);
-    ["TopSecurities", "HomeHub"].forEach(function(n){
+    ["HomeHub"].forEach(function(n){
       assert.ok(s.indexOf("<" + n) >= 0, f + " needs " + n);
     });
     assert.ok(!/<HomeSetupsTable|<HomeGainLose|<HomeCprCard|<HomeOptionsMini|<HomeSectorStrip|<HomeNiftyHeatmap|QUICK_CHIPS|<MarketNewsTicker|<HomeFeatureGrid/.test(s), f + " still has old Home blocks");
     assert.ok(s.indexOf("SEBI-registered") < 0, f + " repeats the disclaimer");
   });
   var hub = read("src/screens/home/HomeHub.jsx");
-  // Dec 24 (his ask): Options / FII-DII / News links, personal news groups, signal / swing rows.
-  ["<HomeQuickLinks", "<HomeNews", "<HomeSignalRows"].forEach(function(n){ assert.ok(hub.indexOf(n) >= 0, "HomeHub needs " + n); });
+  // Dec 25 (his ask): ticker, Range | Mood | Breakouts, Expiry | Results, Why is it moving?, bottom features - in this order.
+  var order = ["<HomeTicker", "<HomeRow1", "<HomeRow2", "<HomeWhyMoving", "<HomeBottomFeatures"].map(function(n){ var i = hub.indexOf(n); assert.ok(i >= 0, "HomeHub needs " + n); return i; });
+  for(var k = 1; k < order.length; k++) assert.ok(order[k] > order[k - 1], "Home order");
+  ["<HomeQuickLinks", "<HomeNews", "<HomeSignalRows", "<TopSecurities"].forEach(function(n){ assert.ok(hub.indexOf(n) < 0, "Dec 25: not on Home any more: " + n); });
   assert.ok(hub.indexOf("HomeDailyBanner") < 0, "no banner on Home");
   ["<HomeIntelHeader", "<HomeOptionsPulse", "<HomeVoiceCopilot", "<HomeQuickTiles", "<HomeTraderDesk", "<HomeFeatureGrid", "<HomeMarketPulse"].forEach(function(n){
     assert.ok(hub.indexOf(n) < 0, "Home stays clean, no " + n);
@@ -190,9 +192,9 @@ test("Dec 18 round 5 + Dec 22: breaking news shows the full headline with a 10s 
   assert.ok(s.indexOf("height:32,") < 0, "bar is no longer fixed to one line");
 });
 
-test("Dec 24: Home = editorial news, then Live Breakout Signals and Bullish Swing Picks rows", function(){
+test("Dec 25: Home has no editorial feed; the signal rows file keeps its own rules", function(){
   var hub = read("src/screens/home/HomeHub.jsx");
-  assert.ok(hub.indexOf("minmax(0, 65fr) minmax(320px, 35fr)") > 0, "laptop: news 65% | rows 35%");
+  assert.ok(hub.indexOf("<HomeNews") < 0 && hub.indexOf("<HomeSignalRows") < 0, "Home = his Dec 25 order only");
   var rows = read("src/screens/home/HomeSignalRows.jsx");
   assert.ok(rows.indexOf("Live Breakout Signals") > 0 && rows.indexOf("Bullish Swing Picks") > 0);
   assert.ok(rows.indexOf('go("scan")') > 0 && rows.indexOf('go("swing")') > 0 && rows.indexOf('go("sub")') > 0, "heads open Scanner / Swing, lock line opens plans");

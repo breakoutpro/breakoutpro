@@ -1,0 +1,378 @@
+// BreakoutPro - api/_lib/whyMoving.js
+// "Why is it moving?" for Home (Dec 25, his ask). Server only.
+//
+// Which stocks: NSE's own top gainers and losers lists (NIFTY 50, NIFTY NEXT 50 and F&O stocks).
+// A stock gets a card when it moved MORE than 3% (up or down) AND its volume is at least 1.5x its
+// normal (average of the 10 sessions before). Biggest move first, at most 8 cards.
+// Volume: today's volume from the live quote (Angel One / Yahoo), normal = 10 daily candles before
+// the move day (Yahoo). No volume number -> no card (the rule needs a volume rise).
+//
+// The reason comes ONLY from these four places, checked in this order (his list):
+//   a) NSE corporate announcements of that stock since the last session closed, and only the
+//      ones that name a real event (results, order / contract win, dividend, acquisition, ...).
+//      Shown as NSE's own text, its time and a link to NSE's file.
+//   b) A news headline that names the stock, published since the last close: headline only,
+//      the publisher's name, the time and the link. Never the article. Tip / target headlines
+//      are dropped (newsScope.js).
+//   c) Big Deals: a bulk / block deal in that stock on the last deal day (bigDeals.js).
+//   d) Sector: the stock's NSE sector index moved 1.5% or more the same way.
+// Nothing found -> reason null, and the app shows his line "Confirmed news ledu. Volume 4x
+// perigindi. Reason inka telidu." with the real volume multiple. A reason is never made up.
+// No buy / sell / target words: the card only says what moved and what the exchange or a
+// publisher said.
+// Rules: no backtick, no triple-equals, ASCII only.
+
+import { nseJson, NSE_HOME } from "./nseFetch.js";
+import * as feed from "./marketFeed.js";
+import { stockSearchUrl, fetchFeed, stockKeywords, mentionsStock } from "./rss.js";
+import { dropAdviceHeadlines } from "./newsScope.js";
+import { sectorIndexesOf } from "./sectorMembers.js";
+import { getBigDeals, dealsForSymbol } from "./bigDeals.js";
+import { getInstruments } from "./instruments.js";
+import { isTradingDayIndex } from "../../src/screens/BreakoutTfEngine.js";
+
+var URL_VAR = "https://www.nseindia.com/api/live-analysis-variations?index=";
+var URL_ANN = "https://www.nseindia.com/api/corporate-announcements?index=equities&symbol=";
+var URL_INDICES = "https://www.nseindia.com/api/allIndices";
+var REF_VAR = NSE_HOME + "market-data/top-gainers-losers";
+var REF_ANN = NSE_HOME + "companies-listing/corporate-filings-announcements";
+
+export var MOVE_MIN = 3;          // % move, more than this
+export var VOL_MIN = 1.5;         // x normal volume, at least this
+export var SECTOR_MIN = 1.5;      // % sector index move for reason d
+export var MAX_CARDS = 8;
+var GROUPS = ["NIFTY", "NIFTYNEXT50", "BANKNIFTY", "FOSec"];
+var IST = 19800000, DAY = 86400000, CLOSE_MIN = 930;
+
+var cache = { at:0, body:null };
+var symCache = {};
+export function _resetCache(){ cache = { at:0, body:null }; symCache = {}; }
+
+function num(v){
+  if(typeof v == "number") return isFinite(v) ? v : null;
+  var t = String(v == null ? "" : v).replace(/[,\s%]/g, "");
+  if(!t || t == "-") return null;
+  var n = Number(t);
+  return isFinite(n) ? n : null;
+}
+function r1(v){ return Math.round(v * 10) / 10; }
+function r2(v){ return Math.round(v * 100) / 100; }
+
+// ---- time helpers (pure) ---------------------------------------------------------------------
+
+function istDay(ms){ return Math.floor((ms + IST) / DAY); }
+function dayCloseMs(day){ return day * DAY - IST + CLOSE_MIN * 60000; }
+function dayOpenMs(day){ return day * DAY - IST + 555 * 60000; }
+
+// The session a move belongs to: today when it is a trading day and the market has opened,
+// else the last trading day before.
+export function moveDay(now){
+  var d = istDay(now);
+  if(isTradingDayIndex(d) && now >= dayOpenMs(d)) return d;
+  d--;
+  for(var i = 0; i < 15 && !isTradingDayIndex(d); i++) d--;
+  return d;
+}
+export function prevTradingDay(day){
+  var d = day - 1;
+  for(var i = 0; i < 15 && !isTradingDayIndex(d); i++) d--;
+  return d;
+}
+// News / announcements count from the close of the session before the move day.
+export function reasonWindow(now){
+  var md = moveDay(now);
+  var from = dayCloseMs(prevTradingDay(md));
+  var to = Math.min(now, dayCloseMs(md) + 3 * 3600000);
+  return { from:from, to:to, day:md };
+}
+
+// "24-Dec-2026 10:42:15" or "2026-12-24 10:42:15" (IST) -> ms, or null.
+var MON = { JAN:0, FEB:1, MAR:2, APR:3, MAY:4, JUN:5, JUL:6, AUG:7, SEP:8, OCT:9, NOV:10, DEC:11 };
+export function nseTime(s){
+  var t = String(s || "").trim();
+  var m = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(t);
+  var y, mo, d, hh, mm, ss;
+  if(m){
+    mo = MON[m[2].toUpperCase()];
+    if(mo == null) return null;
+    y = +m[3]; d = +m[1]; hh = +(m[4] || 0); mm = +(m[5] || 0); ss = +(m[6] || 0);
+  } else {
+    m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(t);
+    if(!m) return null;
+    y = +m[1]; mo = +m[2] - 1; d = +m[3]; hh = +(m[4] || 0); mm = +(m[5] || 0); ss = +(m[6] || 0);
+  }
+  return Date.UTC(y, mo, d, hh, mm, ss) - IST;
+}
+
+// ---- parsers (pure) ----------------------------------------------------------------------------
+
+// NSE live-analysis-variations JSON (gainers or loosers) -> [{ sym, pct, ltp }] from the groups.
+export function parseVariations(j){
+  if(!j || typeof j != "object") return [];
+  var out = [];
+  GROUPS.forEach(function(g){
+    var rows = j[g] && Array.isArray(j[g].data) ? j[g].data : null;
+    if(!rows) return;
+    rows.forEach(function(r){
+      if(!r || !r.symbol) return;
+      if(r.series && String(r.series).trim() != "EQ") return;
+      var pct = num(r.perChange != null ? r.perChange : (r.pChange != null ? r.pChange : r.net_price));
+      var ltp = num(r.ltp != null ? r.ltp : r.lastPrice);
+      if(pct == null) return;
+      out.push({ sym:String(r.symbol).trim().toUpperCase(), pct:r2(pct), ltp:ltp });
+    });
+  });
+  return out;
+}
+
+// Unique by symbol, |move| > MOVE_MIN, biggest move first.
+export function bigMovers(list, min){
+  var lim = min == null ? MOVE_MIN : min;
+  var seen = {}, out = [];
+  (list || []).forEach(function(x){
+    if(!x || seen[x.sym] || x.pct == null || Math.abs(x.pct) <= lim) return;
+    seen[x.sym] = true;
+    out.push(x);
+  });
+  out.sort(function(a, b){ return Math.abs(b.pct) - Math.abs(a.pct); });
+  return out;
+}
+
+// Volume multiple: today's volume / average of the 10 completed sessions before the move day.
+// candles: [{ time (s), volume }]. Returns null when there are fewer than 5 earlier sessions.
+export function volumeMultiple(candles, todayVol, day){
+  if(!Array.isArray(candles)) return null;
+  var before = candles.filter(function(c){ return c && num(c.volume) > 0 && istDay(c.time * 1000) < day; });
+  var tv = num(todayVol);
+  if(tv == null || tv <= 0){
+    var same = candles.filter(function(c){ return c && num(c.volume) > 0 && istDay(c.time * 1000) == day; });
+    tv = same.length ? same[same.length - 1].volume : null;
+  }
+  if(tv == null || before.length < 5) return null;
+  var last = before.slice(-10);
+  var avg = last.reduce(function(s, c){ return s + c.volume; }, 0) / last.length;
+  if(!(avg > 0)) return null;
+  return r1(tv / avg);
+}
+
+// Announcements that name a real event. Routine filings (trading window, newspaper copies,
+// share certificates, investor meets schedule, ...) are not a reason.
+var EVENT_RE = /(financial result|results?\b|outcome of board meeting|order|contract|award|letter of (intent|acceptance)|dividend|bonus|split|buy.?back|acqui|merger|amalgamation|demerger|fund rais|qip|preferential|rights issue|allotment of|stake|joint venture|agreement|partnership|approval|usfda|launch|commission|capacity|expansion|credit rating|guidance|business update|operational update|sales update|production|resignation|appointment of (md|ceo|managing)|search|raid|penalty|default|insolvency|fire|accident|strike)/i;
+var ROUTINE_RE = /(trading window|newspaper|copy of|share certificate|loss of share|duplicate|regulation 74|closure of|schedule of analyst|investor meet|analysts? ?\/? ?institutional investor meet|compliance certificate|reg\.? 7|record date|intimation of record|change in registrar)/i;
+
+function firstSentence(t, max){
+  var s = String(t || "").replace(/\s+/g, " ").trim();
+  if(!s) return "";
+  var cut = s.search(/\.\s/);
+  if(cut > 30) s = s.slice(0, cut + 1);
+  if(s.length > (max || 170)) s = s.slice(0, (max || 170) - 3).replace(/\s+\S*$/, "") + "...";
+  return s;
+}
+
+// NSE announcements JSON -> the newest event announcement inside the window, or null.
+export function pickAnnouncement(rows, win){
+  if(!Array.isArray(rows)) return null;
+  var best = null;
+  rows.forEach(function(r){
+    if(!r) return;
+    var t = nseTime(r.sort_date) || nseTime(r.an_dt) || nseTime(r.exchdisstime);
+    if(t == null || t < win.from || t > win.to) return;
+    var desc = String(r.desc || "").trim();
+    var text = String(r.attchmntText || "").trim();
+    var both = desc + " " + text;
+    if(!EVENT_RE.test(both) || (ROUTINE_RE.test(desc) && !/result|order|dividend/i.test(desc))) return;
+    if(best && best.time >= t) return;
+    var link = String(r.attchmntFile || "").trim();
+    best = {
+      kind:"announcement", exchange:"NSE", time:t, title:desc || null,
+      text:firstSentence(text, 170) || desc,
+      link:/^https:\/\/(nsearchives|www|archives)\.nseindia\.com\//.test(link) ? link : null,
+      company:String(r.sm_name || "").trim() || null
+    };
+  });
+  return best;
+}
+
+// News items -> the newest headline that names the stock inside the window, or null.
+export function pickHeadline(items, keys, win){
+  var list = dropAdviceHeadlines(items || []).filter(function(it){
+    return it && it.title && it.link && num(it.pubDate) != null && it.pubDate >= win.from && it.pubDate <= win.to && mentionsStock(it.title, keys);
+  });
+  list.sort(function(a, b){ return b.pubDate - a.pubDate; });
+  var it = list[0];
+  if(!it) return null;
+  return { kind:"news", headline:it.title, source:it.source || null, time:it.pubDate, link:it.link };
+}
+
+// Deals of the stock -> one reason (the biggest deal), or null.
+export function pickDeal(deals, dealDate){
+  if(!deals || !deals.length) return null;
+  var d = deals.slice().sort(function(a, b){ return b.value - a.value; })[0];
+  return { kind:"deal", dealKind:d.kind, exchange:d.exchange, date:dealDate || d.date, client:d.client, side:d.side, qty:d.qty, price:d.price, value:d.value, count:deals.length };
+}
+
+// NSE allIndices JSON -> { "NIFTY IT": pct, ... }
+export function parseIndices(j){
+  var rows = j && Array.isArray(j.data) ? j.data : null;
+  if(!rows) return null;
+  var out = {};
+  rows.forEach(function(r){
+    if(!r || !r.index) return;
+    var p = num(r.percentChange != null ? r.percentChange : r.pChange);
+    if(p != null) out[String(r.index).trim().toUpperCase()] = r2(p);
+  });
+  return out;
+}
+
+// Sector reason: a sector index of the stock that moved SECTOR_MIN% or more the same way.
+export function pickSector(sym, pct, indices){
+  if(!indices) return null;
+  var best = null;
+  sectorIndexesOf(sym).forEach(function(name){
+    var p = indices[String(name).toUpperCase()];
+    if(p == null || Math.abs(p) < SECTOR_MIN || (p > 0) != (pct > 0)) return;
+    if(!best || Math.abs(p) > Math.abs(best.pct)) best = { kind:"sector", index:name.toUpperCase(), pct:p };
+  });
+  return best;
+}
+
+// First reason in his order a, b, c, d - or null.
+export function pickReason(parts){
+  return parts.announcement || parts.news || parts.deal || parts.sector || null;
+}
+
+// ---- fetch -------------------------------------------------------------------------------------
+
+function withTimeout(p, ms, fallback){
+  return Promise.race([p, new Promise(function(r){ setTimeout(function(){ r(fallback); }, ms); })]).catch(function(){ return fallback; });
+}
+
+async function moversFromNse(){
+  var list = [];
+  try{ list = list.concat(parseVariations(await nseJson(URL_VAR + "gainers", REF_VAR))); }catch(e){}
+  try{ list = list.concat(parseVariations(await nseJson(URL_VAR + "loosers", REF_VAR))); }catch(e){}
+  return list;
+}
+
+var nameMemo = { at:0, map:null };
+async function nameOf(sym){
+  if(!nameMemo.map || Date.now() - nameMemo.at > 12 * 3600000){
+    try{
+      var ins = await withTimeout(getInstruments(), 6000, null);
+      if(ins && ins.ok && Array.isArray(ins.items)){
+        var m = {};
+        ins.items.forEach(function(r){ if(r && r[0] && !r[4]) m[r[0]] = r[1]; });
+        nameMemo = { at:Date.now(), map:m };
+      }
+    }catch(e){}
+  }
+  return nameMemo.map ? (nameMemo.map[sym] || null) : null;
+}
+
+async function volumeFor(sym, day, quote){
+  var h = await withTimeout(feed.getHistory(sym, "1mo", "1d"), 7000, null);
+  if(!h || !Array.isArray(h.candles)) return null;
+  var qv = quote && quote.volume ? quote.volume : null;
+  // A quote from before the move day (e.g. stale cache) is not today's volume.
+  if(quote && quote.asOf && istDay(quote.asOf) != day) qv = null;
+  return volumeMultiple(h.candles, qv, day);
+}
+
+async function reasonsFor(sym, pct, win, ctx){
+  var parts = { announcement:null, news:null, deal:null, sector:null };
+  var company = null;
+  try{
+    var rows = await nseJson(URL_ANN + encodeURIComponent(sym), REF_ANN);
+    var arr = Array.isArray(rows) ? rows : (rows && Array.isArray(rows.data) ? rows.data : null);
+    parts.announcement = pickAnnouncement(arr, win);
+    if(arr && arr[0] && arr[0].sm_name) company = String(arr[0].sm_name).trim();
+  }catch(e){}
+  if(!parts.announcement){
+    var name = company || await nameOf(sym);
+    var keys = stockKeywords(sym, name);
+    var q = (name ? "\"" + name.replace(/"/g, "").replace(/\s+(ltd|limited)\.?$/i, "") + "\"" : sym) + " share";
+    var got = await withTimeout(fetchFeed(stockSearchUrl(q), "", { timeoutMs:5000, limit:30 }), 6000, { items:[] });
+    parts.news = pickHeadline(got.items, keys, win);
+  }
+  if(!parts.announcement && !parts.news) parts.deal = pickDeal(dealsForSymbol(ctx.deals, sym), ctx.deals && ctx.deals.date);
+  if(!parts.announcement && !parts.news && !parts.deal) parts.sector = pickSector(sym, pct, ctx.indices);
+  return pickReason(parts);
+}
+
+async function context(now){
+  var deals = await withTimeout(getBigDeals({ now:now }), 8000, null);
+  var indices = null;
+  try{ indices = parseIndices(await nseJson(URL_INDICES, NSE_HOME)); }catch(e){}
+  return { deals:deals, indices:indices };
+}
+
+function card(sym, pct, ltp, volX, reason, day){
+  return { sym:sym, pct:pct, ltp:ltp, volX:volX, reason:reason, day:new Date(day * DAY).toISOString().slice(0, 10) };
+}
+
+// Home list. opts: { now }
+export async function getWhyMoving(opts){
+  opts = opts || {};
+  var now = opts.now != null ? opts.now : Date.now();
+  var open = isTradingDayIndex(istDay(now)) && now >= dayOpenMs(istDay(now)) && now < dayCloseMs(istDay(now)) + 600000;
+  var ttl = open ? 4 * 60000 : 30 * 60000;
+  if(cache.body && now - cache.at < ttl) return cache.body;
+  var win = reasonWindow(now);
+  var started = Date.now();
+  var all = await moversFromNse();
+  var source = "nse";
+  var cands = bigMovers(all).slice(0, 16);
+  var body;
+  if(!all.length){
+    body = { ok:false, reason:"movers_unavailable", fetchedAt:new Date(now).toISOString() };
+    cache = { at:now - ttl + 60000, body:body };
+    return body;
+  }
+  var quotes = {};
+  if(cands.length){
+    try{ quotes = (await withTimeout(feed.getQuotes(cands.map(function(c){ return c.sym; })), 7000, { quotes:{} })).quotes || {}; }catch(e){ quotes = {}; }
+  }
+  var vols = await Promise.all(cands.map(function(c){ return volumeFor(c.sym, win.day, quotes[c.sym]).catch(function(){ return null; }); }));
+  var picked = [];
+  cands.forEach(function(c, i){ if(vols[i] != null && vols[i] >= VOL_MIN && picked.length < MAX_CARDS) picked.push({ c:c, volX:vols[i] }); });
+  var ctx = picked.length ? await context(now) : { deals:null, indices:null };
+  var cards = [];
+  for(var i = 0; i < picked.length; i++){
+    // Keep inside the function time limit: after 20 s the rest are left out (never shown without a check).
+    if(Date.now() - started > 20000) break;
+    var p = picked[i];
+    var reason = await reasonsFor(p.c.sym, p.c.pct, win, ctx).catch(function(){ return null; });
+    var q = quotes[p.c.sym];
+    cards.push(card(p.c.sym, p.c.pct, p.c.ltp != null ? p.c.ltp : (q && q.price) || null, p.volX, reason, win.day));
+  }
+  body = { ok:true, source:source, day:new Date(win.day * DAY).toISOString().slice(0, 10), rule:{ moveMin:MOVE_MIN, volMin:VOL_MIN }, checked:cands.length, cards:cards, fetchedAt:new Date(now).toISOString() };
+  cache = { at:now, body:body };
+  return body;
+}
+
+// One stock (search). Same sources, no threshold: the card says what is known.
+export async function getWhyFor(symIn, opts){
+  opts = opts || {};
+  var now = opts.now != null ? opts.now : Date.now();
+  var sym = String(symIn || "").toUpperCase().trim();
+  if(!/^[A-Z0-9][A-Z0-9&-]{0,19}$/.test(sym)) return { ok:false, reason:"bad_symbol" };
+  var hit = symCache[sym];
+  if(hit && now - hit.at < 5 * 60000) return hit.body;
+  var win = reasonWindow(now);
+  var quotes = {};
+  try{ quotes = (await withTimeout(feed.getQuotes([sym]), 7000, { quotes:{} })).quotes || {}; }catch(e){}
+  var q = quotes[sym];
+  var pct = q && num(q.changePct) != null ? r2(q.changePct) : null;
+  var ltp = q && num(q.price) != null ? q.price : null;
+  if(pct == null || ltp == null){
+    var body0 = { ok:false, reason:"no_quote", sym:sym };
+    symCache[sym] = { at:now, body:body0 };
+    return body0;
+  }
+  var volX = await volumeFor(sym, win.day, q).catch(function(){ return null; });
+  var ctx = await context(now);
+  var reason = await reasonsFor(sym, pct, win, ctx).catch(function(){ return null; });
+  var body = { ok:true, card:card(sym, pct, ltp, volX, reason, win.day), fetchedAt:new Date(now).toISOString() };
+  symCache[sym] = { at:now, body:body };
+  return body;
+}

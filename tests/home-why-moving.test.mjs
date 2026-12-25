@@ -61,6 +61,7 @@ test("news reason: headline that names the stock, in the window; tip / target he
     { title:"Reliance Industries Q3 profit rises 18%", link:"https://b.example/2", source:"Economic Times", pubDate:new Date(ist("2026-12-24T10:50:00")).toISOString() },
     { title:"Reliance old story", link:"https://c.example/3", source:"Y", pubDate:ist("2026-12-20T10:50:00") },
     { title:"TCS wins deal", link:"https://d.example/4", source:"Z", pubDate:ist("2026-12-24T11:50:00") },
+    { title:"Reliance Share Price Analysis 2027: Q3 Results, Levels and Risks", link:"https://g.example/7", source:"U", pubDate:ist("2026-12-24T12:40:00") },
     { title:"Compare RELIANCE with ONGC.", link:"https://e.example/5", source:"Equitymaster", pubDate:ist("2026-12-24T12:30:00") },
     { title:"Stock Picks Today: Reliance Industries, HAL and more", link:"https://f.example/6", source:"Q", pubDate:ist("2026-12-24T12:20:00") }
   ];

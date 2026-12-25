@@ -86,3 +86,17 @@ export function homeNewsGroups(feed, watchFeed, list, names, now){
     .filter(function(g){ return g[1].length; })
     .map(function(g){ return { key:g[0], title:GROUP_TITLES[g[0]], items:g[1] }; });
 }
+
+// Dec 25 (his ask): "Latest News" on Home = the 5 newest headlines (no crypto, no repeats).
+export var HOME_NEWS_MAX = 5;
+export function latestNews(items, max){
+  var seen = {}, out = [];
+  (items || []).slice().sort(function(a, b){ return (Date.parse(b.pubDateRaw) || 0) - (Date.parse(a.pubDateRaw) || 0); }).forEach(function(n){
+    if(out.length >= (max || HOME_NEWS_MAX) || !n || !n.title || CRYPTO_RX.test(n.title)) return;
+    var k = n.title.toLowerCase().replace(/\W+/g, " ").trim();
+    if(seen[k]) return;
+    seen[k] = true;
+    out.push(n);
+  });
+  return out;
+}

@@ -6,6 +6,7 @@ import { useResponsive } from "../hooks/useResponsive";
 import NewsSidePanel from "./news/NewsSidePanel";
 import { useQuotes } from "../market/useQuotes";
 import { TopStoryCard, NewsListCard, newsSymbols, openStory } from "../components/news/NewsCards";
+import { NEWS_CATS, newsCategory } from "../components/news/newsSource.js";
 var DB = "#07111F";
 var CB = "#12233D";
 var BD = "#203A5A";
@@ -44,9 +45,10 @@ export default function NewsScreen(props) {
   // Dec 23 audit (his ask): laptop / desktop = 2 columns, news feed 65% + movers / sector impact 35%.
   var wide = useResponsive().winW >= 1024;
 
-  var nowHour = new Date().getHours();
-  var showOvernightToggle = nowHour < 9 && overnightNews.length > 0;
-  var news = filter=="overnight" ? overnightNews : filter=="good" ? allNews.filter(function(n){return n.sentiment=="good";}) : filter=="bad" ? allNews.filter(function(n){return n.sentiment=="bad";}) : allNews;
+  // Dec 25 (his ask): all news in one place, by category: Market, Results, Stocks, Economy.
+  var counts = {};
+  allNews.forEach(function(n){ var k = newsCategory(n); counts[k] = (counts[k] || 0) + 1; });
+  var news = filter=="all" ? allNews : allNews.filter(function(n){ return newsCategory(n)==filter; });
   // Dec 23 (his ask): live % change for each stock named in the headlines (one shared quote call).
   var quotes = useQuotes(newsSymbols(news, 20)).quotes;
 
@@ -86,12 +88,12 @@ export default function NewsScreen(props) {
       <div style={wide ? {padding:"12px 16px 0",display:"grid",gridTemplateColumns:"minmax(0, 65fr) minmax(300px, 35fr)",gap:16,alignItems:"start"} : {padding:"12px 16px 0"}}>
       <div style={{minWidth:0}}>
 
-        {/* Filters */}
-        <div style={{display:"flex",gap:8,marginBottom:12,overflowX:"auto"}}>
-          {[["all",t("news.f.all")],["good",t("news.f.good")],["bad",t("news.f.bad")]].concat(showOvernightToggle?[["overnight",t("news.f.overnight")]]:[]).map(function(f){
-            var act = filter==f[0];
-            var col = f[0]=="good"?G2:f[0]=="bad"?R:f[0]=="overnight"?BLUE:BLUE;
-            return <button key={f[0]} onClick={function(){setFilter(f[0]);}} style={{flexShrink:0,background:act?col+"18":"rgba(255,255,255,0.04)",border:"1px solid "+(act?col:BD),borderRadius:20,padding:"8px 12px",color:act?col:T2,fontSize:12,fontWeight:act?700:400,cursor:"pointer",fontFamily:"inherit"}}>{f[1]}</button>;
+        {/* Categories */}
+        <div data-testid="news-cats" style={{display:"flex",gap:8,marginBottom:12,overflowX:"auto",scrollbarWidth:"none"}}>
+          {NEWS_CATS.map(function(f){
+            var act = filter==f.id;
+            var n = f.id=="all" ? allNews.length : (counts[f.id] || 0);
+            return <button key={f.id} data-testid={"news-cat-"+f.id} onClick={function(){setFilter(f.id);}} style={{flexShrink:0,background:act?T1:"transparent",border:"1px solid "+(act?T1:BD),borderRadius:20,padding:"8px 14px",color:act?DB:T2,fontSize:13,fontWeight:act?800:600,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{f.label}{n?" ("+n+")":""}</button>;
           })}
         </div>
 

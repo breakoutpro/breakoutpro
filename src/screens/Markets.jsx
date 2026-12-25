@@ -7,9 +7,9 @@ import { t, useLang } from "../i18n/translations";
 import { useDensity } from "../theme/density";
 import { useQuotes } from "../market/useQuotes";
 import QuoteBadge from "../market/QuoteBadge";
-import { useStockSearch, INDEX_ITEMS } from "../market/instruments";
+import { INDEX_ITEMS } from "../market/instruments";
 import { useScannerData } from "./home/hooks/useScannerData";
-import TopSecurities from "../components/TopSecurities";
+import MarketsStrip from "../components/MarketsStrip";
 import QuoteRow from "../components/flat/QuoteRow";
 import { quoteSubtitle, istClock } from "../market/sectorOf";
 import { mergeLive, priceStamp } from "../market/priceStamp";
@@ -22,7 +22,10 @@ import { mergeLive, priceStamp } from "../market/priceStamp";
 //  - Indices: live quotes for the index keys the server supports.
 //  - Sectors, 52-week and volume: computed by /api/scanner-data from real daily candles.
 // Circuit limits and delivery % have no data source in this app, so those tabs were removed.
-// Dec 24 (his ask, Investing.com look): Top Securities strip on top, plain underline tabs, and flat
+// Dec 25 (his ask, no duplicates): a slim one-line NIFTY | SENSEX | BANK NIFTY strip that stays on
+// top, GIFT NIFTY / INDIA VIX / USD/INR small cards, then the Stocks list. No search box (the
+// header has the one search), no Range Intelligence / Breakouts chips (they live on Home).
+// Dec 24 (his ask, Investing.com look): plain underline tabs, and flat
 // divider-line rows (QuoteRow) instead of rounded boxes: bold name + "time | NSE &bull; sector" left,
 // bold tabular price + green / red change right. A tap opens Range Intelligence.
 // Rules: no backtick, no triple-equals, ASCII only.
@@ -43,7 +46,8 @@ export default function MarketsScreen(props) {
   var DB=TH.bg,CB=TH.card,BD=TH.border;
   var BLUE=TH.blue;
   var T1=TH.text1,T2=TH.text2,T3=TH.text3;
-  var [search,setSearch]=useState("");
+  // Dec 25 (his ask): one search box per page - the header's. Markets has no search box of its own.
+  var search="";
   var [sort,setSort]=useState("pct");
   var [activeTab,setActiveTab]=useState(props.initialTab||"stocks"); // "indices" when opened from the Indices top tab
   var [selSector,setSelSector]=useState(null);
@@ -58,8 +62,6 @@ export default function MarketsScreen(props) {
   var idxKeys = INDEX_ITEMS.map(function(x){ return x.sym; });
   var liveQ = useQuotes(idxKeys.concat(movers.map(function(m){ return m.sym; })));
   var quotes = liveQ.quotes;
-
-  var srch = useStockSearch(search, 25);
 
   // Every stock tap opens Range Intelligence (real data).
   function openStock(st){ if(st && props.onStock) props.onStock({ sym:st.sym, name:st.name || null }); }
@@ -120,13 +122,8 @@ export default function MarketsScreen(props) {
 
   return (
     <div style={{background:DB,minHeight:"100%",paddingBottom:80,fontFamily:"Inter,Arial,sans-serif"}}>
-      <TopSecurities setTab={props.setTab} flat={D.on} onIndex={function(){ setSearch(""); setActiveTab("indices"); }}/>
-      <div style={{background:DB,padding:D.on?"10px 16px 0":"10px 12px 0",borderBottom:"1px solid "+BD}}>
-        <div style={{display:"flex",alignItems:"center",gap:8,background:TH.card2,border:"1px solid "+TH.border2,borderRadius:6,padding:"8px 12px",marginBottom:4}}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={T2} strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input style={{flex:1,background:"none",border:"none",outline:"none",fontSize:12,color:T1,fontFamily:"inherit"}} placeholder={t("mk.search_all","Search any NSE stock")+(srch.count?" ("+srch.count.toLocaleString("en-IN")+")":"")} value={search} onChange={function(e){setSearch(e.target.value);}}/>
-          {search?<button onClick={function(){setSearch("");}} style={{background:"none",border:"none",cursor:"pointer",color:T2,fontSize:12}}>X</button>:null}
-        </div>
+      <MarketsStrip onIndex={function(){ setActiveTab("indices"); }}/>
+      <div style={{background:DB,padding:D.on?"4px 16px 0":"4px 12px 0",borderBottom:"1px solid "+BD}}>
         {!search?(
           <div style={{display:"flex",gap:2,overflowX:"auto",alignItems:"stretch",scrollbarWidth:"none"}}>
             {TABS.map(function(tb){
@@ -143,31 +140,6 @@ export default function MarketsScreen(props) {
         ):null}
       </div>
 
-      {/* SEARCH: full NSE instrument list */}
-      {search?(
-        <div style={{margin:D.on?"8px 16px 0":"8px 10px 0"}}>
-          <div style={{borderTop:"1px solid "+BD}}>
-            {srch.hits.length==0?(
-              <Unavailable loading={!srch.ready&&!srch.failed} text={srch.failed?t("mk.list_unavail","Stock list unavailable right now. Indices can still be searched."):t("mk.no_stocks")}/>
-            ):srch.hits.map(function(h){
-              return (
-                <div key={h.sym} onClick={function(){ if(h.index){ setSearch(""); setActiveTab("indices"); } else openStock({sym:h.sym,name:h.name}); }} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 16px",borderBottom:"1px solid "+BD,cursor:"pointer"}}>
-                  <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontSize:12,fontWeight:700,color:T1}}>{h.sym}</div>
-                    <div style={{fontSize:11,color:T3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{h.name}</div>
-                  </div>
-                  {h.fno?<span style={{fontSize:10,fontWeight:700,color:BLUE,border:"1px solid "+BD,borderRadius:5,padding:"1px 5px"}}>F&amp;O</span>:null}
-                  {h.index?<span style={{fontSize:10,fontWeight:700,color:T2,border:"1px solid "+BD,borderRadius:5,padding:"1px 5px"}}>INDEX</span>:null}
-                  <span style={{color:T2,fontSize:14}}>&#8250;</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ):null}
-
-      {!search&&activeTab=="stocks"?<MarketsTop setTab={props.setTab} onStock={openStock} onTool={props.onTool}/>:null}
-
       {/* STOCKS: NIFTY 50 constituents */}
       {!search&&activeTab=="stocks"?(
         <div style={{margin:D.on?"4px 16px 0":"4px 0 0"}}>
@@ -182,6 +154,9 @@ export default function MarketsScreen(props) {
           </div>
         </div>
       ):null}
+
+      {/* FII / DII and global markets, below the stocks list (Dec 25: Stocks list starts right after the cards) */}
+      {!search&&activeTab=="stocks"?<div style={{marginTop:14}}><MarketsTop setTab={props.setTab}/></div>:null}
 
       {/* INDICES */}
       {!search&&activeTab=="indices"?(

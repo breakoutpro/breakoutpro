@@ -54,6 +54,7 @@ export function parseItems(data) {
       link: item.link || "",
       time: timeStr,
       source: item.source || "",
+      site: typeof item.site == "string" ? item.site : "",
       pubDate: timeStr,
       pubDateRaw: hasTime ? item.pubDate : null,
       summary: item.summary || "",

@@ -45,7 +45,7 @@ export function homeStamp(nifty, now, open){
   if(!open) return "Market Closed - " + dayLabel(closeSessionDay(now));
   return stripStamp(nifty, now);
 }
-function marketOpen(){ try{ var s = getMarketStatus().status; return s == "open" || s == "muhurat"; }catch(e){ return false; } }
+export function marketOpen(){ try{ var s = getMarketStatus().status; return s == "open" || s == "muhurat"; }catch(e){ return false; } }
 
 export default function TopSecurities(props){
   var c = useTheme().c;

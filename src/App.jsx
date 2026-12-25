@@ -811,7 +811,7 @@ function DesktopRightSidebar(props){
   var BG=theme.c.bgAlt,CARD=theme.c.card,CARD2=theme.c.card2,BD=theme.c.border,BD2=theme.c.border2,T1=theme.c.text1,T2=theme.c.text2,T3=theme.c.text3,BLUE=theme.c.blue,UP=theme.c.up,DOWN=theme.c.down;
   var W=props.width||320;
   var wl = useWatchlist();
-  var [wlQuery,setWlQuery] = useState("");
+  var wlQuery = "";
   function Card(p){
     return (
       <div style={{background:BG,border:"1px solid "+BD,borderRadius:14,padding:12,marginBottom:12}}>
@@ -829,12 +829,7 @@ function DesktopRightSidebar(props){
   return (
     <div style={{width:W,flexShrink:0,height:"calc(100vh - 88px)",position:"sticky",top:12,overflowY:"auto",overflowX:"hidden",paddingRight:4}}>
       <Card title="Watchlist" action="All" onAction={function(){props.setTab("watchlist");}}>
-        <input
-          value={wlQuery}
-          onChange={function(e){setWlQuery(e.target.value);}}
-          placeholder="Search watchlist..."
-          style={{width:"100%",boxSizing:"border-box",background:CARD2,border:"1px solid "+BD,borderRadius:8,padding:"6px 10px",color:T1,fontSize:11,fontFamily:"inherit",marginBottom:8}}
-        />
+        {/* Dec 25 (his ask): one search box per page - the header's. No watchlist filter box here. */}
         {!wl.hasStoredWatchlist || wl.list.length===0 ? (
           <div style={{fontSize:11,color:T3,padding:"6px 0"}}>No watchlist symbols added yet</div>
         ) : filteredWl.length===0 ? (

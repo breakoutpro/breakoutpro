@@ -31,11 +31,10 @@ export default function HomeRangeMoodRow(props){
   var mood = homeMood(props.mm ? props.mm.mood : null, data, fd && fd.state == "live" ? fd.data : null);
   // Dec 25 (his ask): one features row Range | Mood | Breakouts, same cards as before.
   var brk = props.breakouts || [];
-  // Dec 25 (his ask, PC only): Range | Mood | Breakouts always one row. With no breakout on the
-  // last session the card says so from the live re-check (how many stocks, which day). The phone
-  // keeps its rule: no breakout, no card.
-  var brkEmpty = props.wide && !brk.length && props.brkInfo ? props.brkInfo : null;
-  var showBrk = brk.length > 0 || !!brkEmpty;
+  // Dec 25 (his ask): Range | Mood | BREAKOUTS / BREAKDOWNS on PC and phone. With no breakout or
+  // breakdown on the last session the card says so from the scanner check (how many stocks, which
+  // day). Volume-only rows are not counted.
+  var showBrk = brk.some(function(b){ return b.kind == "up" || b.kind == "down"; }) || !!props.brkInfo;
   if(!range && !mood && !showBrk) return null;
   var go = function(){ if(props.setTab) props.setTab("markets"); };
   // Dec 25 (his ask, PC only): each card opens its own page - Range Intelligence (NIFTY), Market
@@ -51,49 +50,48 @@ export default function HomeRangeMoodRow(props){
       style={{display:"grid",gridTemplateColumns:props.wide ? "repeat(" + n + ", minmax(0, 1fr))" : "minmax(0, 1fr)",gap:props.wide ? 10 : 8,alignItems:"stretch",padding:props.wide ? "8px 20px 2px" : "10px 10px 8px",boxSizing:"border-box",width:"100%"}}>
       {range ? <RangeCard c={c} tx={tx} r={range} go={props.wide ? wideGo.range : go} wide={props.wide}/> : null}
       {mood ? <MoodCard c={c} tx={tx} m={mood} go={props.wide ? wideGo.mood : go} wide={props.wide}/> : null}
-      {brk.length ? <BreakoutsCard c={c} items={brk} go={props.wide ? wideGo.brk : function(){ if(props.setTab) props.setTab("scan"); }} wide={props.wide}/> : null}
-      {brkEmpty ? <NoBreakoutsCard c={c} info={brkEmpty} go={wideGo.brk}/> : null}
+      {showBrk ? <BreakoutsCard c={c} items={brk} info={props.brkInfo} go={props.wide ? wideGo.brk : function(){ if(props.setTab) props.setTab("scan"); }} wide={props.wide}/> : null}
     </section>
   );
 }
 
-// "3 today" and the first stocks with their % (the Scanner's live re-check, market/liveScan.js).
-function BreakoutsCard(props){
-  var c = props.c, items = props.items, wide = props.wide;
-  var first = items[0] || {};
-  var today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
-  var head = items.length + (first.date && first.date != today ? " on " + isoDayLabel(first.date) : " today");
-  var small = { fontSize:wide ? 12 : 13, fontWeight:600, color:c.text2, marginTop:wide ? 1 : 2, fontVariantNumeric:"tabular-nums" };
-  return (
-    <button type="button" data-testid="home-breakouts-card" onClick={props.go} title="Breakouts" style={shell(c, wide)}>
-      <Caption c={c} text="Breakouts"/>
-      <span style={Object.assign({display:"block",fontSize:wide ? 13.5 : 14,fontWeight:800,color:c.text1,marginTop:wide ? 2 : 3}, WRAP)}>{head}</span>
-      {wide ? (
-        // PC: the first three on one line, so the card is no taller than Range / Mood.
-        <span style={Object.assign({display:"block"}, small, WRAP)}>{items.slice(0, 3).map(function(b, i){
-          var p = typeof b.chgPct == "number" && isFinite(b.chgPct) ? b.chgPct : null;
-          var col = p > 0 ? c.up : (p < 0 ? c.down : c.text2);
-          return <span key={b.sym}>{i ? " \u2022 " : ""}<b style={{color:c.text1}}>{b.sym}</b> <span style={{color:col,fontWeight:700}}>{p == null ? "" : (p > 0 ? "+" : "") + p.toFixed(1) + "%"}</span></span>;
-        })}</span>
-      ) : items.slice(0, 3).map(function(b){
-        var p = typeof b.chgPct == "number" && isFinite(b.chgPct) ? b.chgPct : null;
-        var col = p > 0 ? c.up : (p < 0 ? c.down : c.text2);
-        return <span key={b.sym} style={Object.assign({display:"block"}, small, WRAP)}><b style={{color:c.text1}}>{b.sym}</b> <span style={{color:col,fontWeight:700}}>{p == null ? "" : (p > 0 ? "+" : "") + p.toFixed(1) + "%"}</span></span>;
-      })}
-    </button>
-  );
+// Dec 25 (his ask): one card "BREAKOUTS / BREAKDOWNS" on PC and phone, from real scanner data.
+//   up only:   "3 breakouts on 24 Dec"      down only: "7 breakdowns on 24 Dec"
+//   both:      "3 breakouts, 7 breakdowns on 24 Dec"
+//   neither:   "No breakouts or breakdowns on 24 Dec" + how many stocks were checked
+// A stock that fell below its 15-day low is a breakdown, never a breakout. Volume-only rows are
+// not counted here. The first three stocks follow with their %.
+export function brkHead(items, date, today){
+  var up = 0, down = 0;
+  (items || []).forEach(function(b){ if(b.kind == "up") up++; else if(b.kind == "down") down++; });
+  var when = date && date != today ? " on " + isoDayLabel(date) : " today";
+  var parts = [];
+  if(up) parts.push(up + (up == 1 ? " breakout" : " breakouts"));
+  if(down) parts.push(down + (down == 1 ? " breakdown" : " breakdowns"));
+  return { up:up, down:down, text:parts.length ? parts.join(", ") + when : "No breakouts or breakdowns" + when };
 }
 
-// PC only: the last session had no stock above its 15-day high or below its 15-day low.
-function NoBreakoutsCard(props){
-  var c = props.c, info = props.info;
+function BreakoutsCard(props){
+  var c = props.c, wide = props.wide;
+  var items = (props.items || []).filter(function(b){ return b.kind == "up" || b.kind == "down"; });
   var today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
-  var head = "No breakouts " + (info.date && info.date != today ? "on " + isoDayLabel(info.date) : "today");
+  var date = (items[0] && items[0].date) || (props.items && props.items[0] && props.items[0].date) || (props.info && props.info.date) || null;
+  var h = brkHead(items, date, today);
+  var small = { fontSize:wide ? 12 : 13, fontWeight:600, color:c.text2, marginTop:wide ? 1 : 2, fontVariantNumeric:"tabular-nums" };
+  var stock = function(b){
+    var p = typeof b.chgPct == "number" && isFinite(b.chgPct) ? b.chgPct : null;
+    var col = p > 0 ? c.up : (p < 0 ? c.down : c.text2);
+    return [<b key="s" style={{color:c.text1}}>{b.sym}</b>, " ", <span key="p" style={{color:col,fontWeight:700}}>{p == null ? "" : (p > 0 ? "+" : "") + p.toFixed(1) + "%"}</span>];
+  };
   return (
-    <button type="button" data-testid="home-breakouts-card" data-empty="1" onClick={props.go} title="Breakouts" style={shell(c, true)}>
-      <Caption c={c} text="Breakouts"/>
-      <span style={Object.assign({display:"block",fontSize:13.5,fontWeight:800,color:c.text1,marginTop:2}, WRAP)}>{head}</span>
-      <span style={Object.assign({display:"block",fontSize:12,fontWeight:600,color:c.text2,marginTop:1}, WRAP)}>{info.checked} stocks checked: none above the 15-day high or below the 15-day low</span>
+    <button type="button" data-testid="home-breakouts-card" data-empty={items.length ? "0" : "1"} onClick={props.go} title="Breakouts / Breakdowns" style={shell(c, wide)}>
+      <Caption c={c} text="Breakouts / Breakdowns"/>
+      <span data-testid="home-breakouts-head" style={Object.assign({display:"block",fontSize:wide ? 13.5 : 14,fontWeight:800,color:c.text1,marginTop:wide ? 2 : 3}, WRAP)}>{h.text}</span>
+      {!items.length && props.info ? <span style={Object.assign({display:"block"}, small, WRAP)}>{props.info.checked} stocks checked against their 15-day high and low</span> : null}
+      {items.length && wide ? (
+        // PC: the first three on one line, so the card is no taller than Range / Mood.
+        <span style={Object.assign({display:"block"}, small, WRAP)}>{items.slice(0, 3).map(function(b, i){ return <span key={b.sym}>{i ? " \u2022 " : ""}{stock(b)}</span>; })}</span>
+      ) : items.slice(0, 3).map(function(b){ return <span key={b.sym} style={Object.assign({display:"block"}, small, WRAP)}>{stock(b)}</span>; })}
     </button>
   );
 }

@@ -161,7 +161,7 @@ export function breakoutScanInfo(live){
 // Dec 25 (his ask, PC Home: "Breakouts card missing"): when no stock has a live quote to re-check
 // (holiday, quote feed down) the PC card falls back to the scanner's own tags from the LAST
 // session's daily candles (/api/scanner-data), same shape as todayBreakouts, each row carrying its
-// session date so the card says "on 24 Dec". Only rows of the newest session. Phone does not use it.
+// session date so the card says "on 24 Dec". Only rows of the newest session.
 export function lastSessionBreakouts(live, n){
   var movers = (live && live.movers) || [];
   if(movers.some(function(m){ return m && m.liveTags; })) return [];

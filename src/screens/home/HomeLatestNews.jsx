@@ -1,3 +1,4 @@
+import { photoSrc } from "../../utils/newsPhoto.js";
 import { memo, useMemo, useState } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useMarketNews } from "../../state/liveFeeds";
@@ -26,13 +27,15 @@ export function NewsThumb(props){
   var n = props.n || {};
   var size = props.size || 72;
   var [bad, setBad] = useState(false);
+  // Dec 25: the publisher photo loads through our own server (utils/newsPhoto.js).
+  var photo = photoSrc(n.image);
   var box = { width:size, height:size, borderRadius:8, flexShrink:0, overflow:"hidden", position:"relative", boxSizing:"border-box", border:"1px solid " + c.border, background:c.card2 || c.card };
   // No stock named: the publisher's logo (initials until it loads), never a random letter.
   var under = n.sym ? <StockLogo sym={n.sym} size={Math.round(size * 0.6)}/> : <SourceLogo item={n} size={Math.round(size * 0.6)}/>;
   return (
     <div data-testid="home-news-thumb" aria-hidden="true" style={Object.assign({ display:"flex", alignItems:"center", justifyContent:"center" }, box)}>
       {under}
-      {n.image && !bad ? <img src={n.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={function(){ setBad(true); }}
+      {photo && !bad ? <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={function(){ setBad(true); }}
         style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/> : null}
     </div>
   );

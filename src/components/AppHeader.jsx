@@ -5,7 +5,8 @@ import AuthButton from "./AuthButton";
 // BreakoutPro - components/AppHeader.jsx
 // Dec 24 (his ask, Bloomberg India + Investing.com look): the clean top header.
 //   Left : B BREAKOUT PRO logo (tap = Home)
-//   Right: notification bell, search icon and a crisp orange "Get Pro" button
+//   Right: (Dec 25, his ask "[B] BREAKOUT PRO, pakkana search icon") only the search icon.
+//          Alerts now open from Home's Smart Alerts card; Go Premium stays in More and Settings.
 // A black bar in Light and Dark mode, like the Bloomberg app. A Pro member sees no Get Pro
 // button. A visitor (not logged in) sees the theme switch and the Login / Sign Up button.
 // Used on phone and tablet by App.jsx; the laptop header (GlobalHeader) uses the same pieces.
@@ -58,9 +59,7 @@ export default function AppHeader(props){
       <div style={{display:"flex",alignItems:"center",gap:2,flexShrink:0}}>
         {guest ? <ThemeSwitch/> : null}
         {guest ? <span style={{marginLeft:4,display:"flex"}}><AuthButton short={true} height={30} fontSize={12} onClick={props.onLogin}/></span> : null}
-        {!guest ? <button type="button" aria-label="Alerts" title="Alerts" onClick={function(){ setTab("alerts"); }} style={icon}><BellIcon/></button> : null}
-        {!guest ? <button type="button" aria-label="Search" title="Search" onClick={function(){ setTab("search"); }} style={icon}><SearchIcon/></button> : null}
-        {!guest && !props.isPrem ? <span style={{marginLeft:6,display:"flex"}}><GetProButton onClick={function(){ setTab("sub"); }}/></span> : null}
+        {!guest ? <button type="button" aria-label="Search" title="Search" data-testid="header-search" onClick={function(){ setTab("search"); }} style={icon}><SearchIcon/></button> : null}
       </div>
     </header>
   );

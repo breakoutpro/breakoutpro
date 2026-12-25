@@ -9,7 +9,7 @@ import { useStockSearch, findInstrument } from "./market/instruments";
 import MarketStatusDot from "./components/MarketStatusDot";
 import { ThemeProvider, useTheme } from "./theme/ThemeProvider";
 import BrandLogo from "./components/BrandLogo";
-import DisclaimerTicker from "./components/DisclaimerTicker";
+import DisclaimerTicker, { HOME_FOOTER_LINE } from "./components/DisclaimerTicker";
 // SAFETY PATCH: useWatchlistAlerts import removed - fabricated candle-based
 // pattern detection was firing real OS notifications on simulated data.
 // See audit findings. PatternAlertBanner import removed with it (no other
@@ -46,6 +46,7 @@ export var FULL_SCREEN = {
   optionsintelpro:{ own:true, onlyWhen:"optsTool" },
   optsellhub:{ own:true },
   share:{ own:true },
+  dealsupload:{ own:true },
   oi:{ title:"Option Chain (OI)" },
   mtfcandles:{ title:"Multi-TF Candle Station" }
 };
@@ -106,6 +107,7 @@ var DailyBannerScreen = lazyR(function(){ return import("./screens/DailyBannerSc
 var SwingScreen = lazyR(function(){ return import("./screens/SwingScreen"); });
 var MomentumScreen = lazyR(function(){ return import("./screens/MomentumScreen"); });
 var SocialStudio = lazyR(function(){ return import("./screens/SocialStudio"); });
+var BigDealsUpload = lazyR(function(){ return import("./screens/BigDealsUpload"); });
 var MorningPulse = lazyR(function(){ return import("./screens/MorningPulse"); });
 // Dec 24 (his ask): Watchlist is a main tab, so it ships with the app (no separate file to wait for
 // and no "taking longer than usual" screen); its prices open from the quote cache.
@@ -254,6 +256,7 @@ function MoreScreen(props) {
   // Daily Market Banner (Download / Share): admin only, listed here (not in the 5-tool More menu).
   if(props.isAdmin) sections[sections.length - 1].items.splice(0, 0, {id:"banner", label:"Daily Market Banner", sub:"Download or share today's banner (admin)"});
   // Auto-Poster Studio: admin only (never in the public menu or on Home).
+  if(props.isAdmin) sections[sections.length - 1].items.splice(0, 0, {id:"dealsupload", label:"Big Deals CSV Upload", sub:"NSE / BSE bulk and block deals file for Home (admin)"});
   if(props.isAdmin) sections[sections.length - 1].items.splice(0, 0, {id:"studio", label:"Auto-Poster Studio", sub:"Posters every 30 min, Generate Now, copy title & hashtags (admin)"});
 
   return (
@@ -562,7 +565,7 @@ function AppInner() {
   var hp={news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","mtfcandles","marketmood","breakoutscan","smartwatch","pazones","sector","rotation","banner","swing","momentum","practice","heatrotation","calendar","calculators","account","portfolioanalytics","disclaimer"];
+  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","mtfcandles","marketmood","breakoutscan","smartwatch","pazones","sector","rotation","banner","swing","momentum","practice","heatrotation","calendar","calculators","account","portfolioanalytics","disclaimer","dealsupload"];
 
   var wsAlias = WORKSPACE_ALIASES[tab] || null;
   var wsId = WORKSPACES[tab] ? tab : (wsAlias ? wsAlias[0] : null);
@@ -602,6 +605,8 @@ function AppInner() {
         {tab=="briefing" ? <AIBriefing/> : null}
         {tab=="alerts"   ? <AlertsScreen setTab={setTab}/> : null}
         {tab=="studio" && isAdmin ? <SocialStudio setTab={setTab} isAdmin={isAdmin}/> : null}
+        {tab=="dealsupload" && isAdmin ? <BigDealsUpload isAdmin={isAdmin} onBack={function(){goBack("more");}}/> : null}
+        {tab=="dealsupload" && !isAdmin ? <MoreScreen setTab={setTab} isAdmin={isAdmin}/> : null}
         {tab=="studio" && !isAdmin ? <MoreScreen setTab={setTab} isAdmin={isAdmin}/> : null}
         {tab=="newsstudio"? <NewsStudio news={LIVE_NEWS} onBack={function(){goBack("more");}}/> : null}
         {tab=="academy"   ? <AcademyHome initialModuleId={academyDeepLink} onBack={function(){setAcademyDeepLink(null);goBack("more");}} onOpenLearnTopic={function(topicId){ setLearnTopicDeepLink(topicId); setAcademyDeepLink(null); setTab("home"); }}/> : null}
@@ -718,7 +723,7 @@ function AppInner() {
       </div>
       {/* BUILD FIX: ExpiryAlertPopup render removed with its import above. */}
       {/* No alert-permission banner on open: alerts ask for permission from Settings and the Watchlist Bot. */}
-      <DisclaimerTicker onOpen={function(){setTab("disclaimer");}}/>
+      <DisclaimerTicker text={tab=="home" && user ? HOME_FOOTER_LINE : null} onOpen={function(){setTab("disclaimer");}}/>
       {/* Dec 24 (his ask): the fixed 5-icon bottom bar, after login: the ONE navigation on phone and tablet. */}
       {!isDesktop && showMainNav(user) && !full ? <BottomNav tab={tab} setTab={setTab} onMore={function(){setSidebar(true);}}/> : null}
       {sidebar?(

@@ -11,6 +11,7 @@ import FullScreenBar from "../components/FullScreenBar";
 import { Card, CapTag, SectorTags, RangeBox, LevelCounter, SummaryCard, KeyLevels, UNAVAILABLE, rs } from "./range/RangeParts";
 import { withPrice } from "../utils/rangeIntel";
 import { useResponsive } from "../hooks/useResponsive";
+import { StockWhy } from "./home/HomeWhyMoving";
 
 // BreakoutPro - StockRange.jsx
 // Range Intelligence (Dec 22, his ask): the one stock view, opened from the top search, Scanner,
@@ -112,6 +113,8 @@ export default function StockRange(props){
     <div style={{ padding:wide ? "12px 16px 40px" : "8px 10px 90px", maxWidth:wide ? 1440 : 900, margin:"0 auto", boxSizing:"border-box" }}>
 
       {!sym ? <Picker onPick={setStock}/> : null}
+      {/* Dec 25 (his ask): the "Why is it moving?" card of this stock on top, when there is one. */}
+      {sym ? <StockWhy sym={sym}/> : null}
 
       {sym ? <Card>
         <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:10 }}>

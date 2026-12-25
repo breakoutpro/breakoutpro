@@ -79,7 +79,7 @@ test("Pro banner, gate and empty note are wired in Home card and full screen", f
     assert.ok(s.indexOf("go(\"sub\")") > 0, "banner opens plans");
     assert.ok(s.indexOf("swingView(") > 0 && s.indexOf("EMPTY_TEXT") > 0);
   });
-  assert.ok(hub.indexOf("isPrem={!!(props.isPrem || props.isAdmin)}") > 0, "Home card gets the subscription flag");
+  assert.ok(hub.indexOf("<HomeSwingCard") < 0, "Dec 25: swing picks are not on Home (his order)");
   assert.ok(read("src/App.jsx").indexOf("<SwingScreen isPrem={isPrem || isAdmin}") > 0, "full screen uses the same Pro check");
   assert.ok(screen.indexOf("Matches (2 of 3)") < 0 && screen.indexOf("All stocks") < 0, "no list that shows red stocks");
   [card, screen, read("src/screens/home/swingModel.js")].forEach(function(s){

@@ -141,7 +141,7 @@ test("every stock tap and the search open Range Intelligence; the old 360 view i
   assert.ok(app.indexOf("<ScannerScreen onStock={openRange}") > 0, "Live Scanner");
   assert.ok(app.indexOf("<BreakoutScanner onStock={openRange}") > 0, "Breakout scanner");
   assert.ok(read("src/screens/BreakoutScanner.jsx").indexOf("props.onStock({ sym:r.sym })") > 0);
-  assert.ok(read("src/screens/home/HomeHub.jsx").indexOf("<HomeSignalRows scan={scan} onStock={openRange}") > 0, "Home breakout rows");
+  assert.ok(read("src/screens/home/HomeHub.jsx").indexOf("<HomeWhyMoving onStock={openStock}") > 0, "Home cards open the stock");
   assert.ok(read("src/screens/Markets.jsx").indexOf("onClick={function(){openStock(s);}}") > 0 && read("src/screens/Scanner.jsx").indexOf("onClick={function(){ open(r.sym); }}") > 0, "flat rows open Range Intelligence");
   var v = read("src/screens/StockRange.jsx") + read("src/screens/range/RangeParts.jsx");
   ["3-Month Range Bound Analyzer", "Price Rejection & Bounce Counter", "Range Summary", "SectorTags", "CapTag"].forEach(function(s){ assert.ok(v.indexOf(s) > 0, s); });

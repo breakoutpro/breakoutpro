@@ -30,6 +30,24 @@ export function WhyCard(props){
   var lab = { fontWeight:700, color:c.text3, marginRight:4 };
   var line = { fontSize:12.5, lineHeight:1.45, color:c.text2, marginTop:4, overflowWrap:"anywhere" };
   var open = props.onStock ? function(){ props.onStock({ sym:L.sym }); } : null;
+  // Dec 25 (his ask, PC Home only): a short row - name, %, volume on the first line, then the reason
+  // and its source. About half the height of the full card. The phone keeps the full card.
+  if(props.compact){
+    var sm = { fontSize:12, lineHeight:1.35, color:c.text2, marginTop:2, overflowWrap:"anywhere" };
+    return (
+      <article data-testid="why-card" data-sym={L.sym} data-adjusted={L.adjusted ? "1" : "0"} onClick={open || undefined}
+        style={{background:c.card,border:"1px solid " + c.border,borderRadius:8,padding:"6px 10px",boxSizing:"border-box",minWidth:0,cursor:open ? "pointer" : "default"}}>
+        <div style={{display:"flex",alignItems:"baseline",gap:8,minWidth:0}}>
+          <span style={{fontSize:13,fontWeight:800,color:c.text1}}>{L.sym}</span>
+          <span data-testid="why-pct" style={{fontSize:13,fontWeight:800,color:col,fontVariantNumeric:"tabular-nums"}}>{L.pct}</span>
+          {L.volume ? <span data-testid="why-volume" style={{marginLeft:"auto",fontSize:11.5,fontWeight:700,color:c.text3,whiteSpace:"nowrap"}}>{tx.volume}: {L.volume}</span> : null}
+        </div>
+        <div data-testid="why-reason" style={sm}><span style={lab}>{tx.reason}:</span>{L.reason}</div>
+        {L.source ? <div data-testid="why-source" style={Object.assign({}, sm, { color:c.text3 })}><span style={lab}>{tx.source}:</span>{L.source}
+          {L.link ? <a href={L.link} target="_blank" rel="noopener noreferrer nofollow" onClick={function(e){ e.stopPropagation(); }} style={{marginLeft:8,color:c.blue,fontWeight:800,textDecoration:"none",whiteSpace:"nowrap"}}>{tx.openLink} &#8250;</a> : null}</div> : null}
+      </article>
+    );
+  }
   return (
     <article data-testid="why-card" data-sym={L.sym} data-adjusted={L.adjusted ? "1" : "0"} onClick={open || undefined}
       style={{background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:"10px 12px",boxSizing:"border-box",minWidth:0,cursor:open ? "pointer" : "default"}}>
@@ -61,9 +79,9 @@ function HomeWhyMoving(props){
   var title = w.day && w.day != istTodayIso() ? tx.whyTitle + " (" + isoShort(w.day) + ")" : tx.whyTitle;
   return (
     <section data-testid="home-why" aria-label={tx.whyTitle} style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:wide ? "0 20px" : 0}}>
-      <FlatHead title={title} pad={wide ? "16px 0 8px" : "14px 10px 8px"}/>
-      <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 12 : 8,padding:wide ? 0 : "0 8px"}}>
-        {cards.map(function(cd){ return <WhyCard key={cd.sym} card={cd} tx={tx} onStock={props.onStock}/>; })}
+      <FlatHead title={title} pad={wide ? "12px 0 6px" : "14px 10px 8px"}/>
+      <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 8 : 8,padding:wide ? 0 : "0 8px"}}>
+        {cards.map(function(cd){ return <WhyCard key={cd.sym} card={cd} tx={tx} onStock={props.onStock} compact={wide}/>; })}
       </div>
     </section>
   );

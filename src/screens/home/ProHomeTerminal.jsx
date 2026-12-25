@@ -44,7 +44,7 @@ function Terminal(props){
   // (HomeRangeMoodRow), then the editorial feed (HomeHub: news 65% | signal rows 35% on laptop).
   return (
     <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",padding:guest ? "6px 10px 12px" : "0 0 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
-      {!guest ? <TopSecurities setTab={setTab} flat={true} home={true}/> : null}
+      {!guest ? <TopSecurities setTab={setTab} flat={true} home={true} compact={props.variant != "tablet"}/> : null}
       <HomeHub variant={props.variant} mm={mm} news={props.news} setTab={setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
     </div>
   );

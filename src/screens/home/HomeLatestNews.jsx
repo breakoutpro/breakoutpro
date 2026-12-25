@@ -4,7 +4,7 @@ import { useMarketNews } from "../../state/liveFeeds";
 import { parseItems } from "../../hooks/newsParse";
 import { useQuotes } from "../../market/useQuotes";
 import { FlatHead } from "../../components/flat/QuoteRow";
-import { StockBadge, SourceLogo, StockLogo, newsSymbols } from "../../components/news/NewsCards";
+import { StockBadge, SourceLogo, StockLogo, newsSymbols, openStory } from "../../components/news/NewsCards";
 import { fullSource } from "../../components/news/newsSource.js";
 import { latestNews, HOME_NEWS_MAX } from "./homeNewsModel.js";
 
@@ -46,6 +46,32 @@ function HomeLatestNews(props){
   if(!items.length) return null;
   var wide = props.wide;
   var go = function(){ if(props.setTab) props.setTab("news"); };
+  // Dec 25 (his ask, PC only): small rows - photo, headline and time on one row; a tap opens that
+  // story itself (the publisher's page). The phone keeps its cards and its tap to the News page.
+  if(wide) return (
+    <section data-testid="home-news" aria-label="Latest News" style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:"0 20px"}}>
+      <FlatHead title="Latest News" pad="12px 0 6px" links={[{ label:"View all news", onClick:go }]}/>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",columnGap:20,borderTop:"1px solid " + c.border}}>
+        {items.map(function(n, i){
+          var open = n.link ? function(){ openStory(n.link); } : go;
+          return (
+            <article key={(n.link || n.title) + i} data-testid="home-news-item" role="button" tabIndex={0} onClick={open}
+              onKeyDown={function(e){ if(e.key == "Enter") open(); }}
+              style={{display:"flex",gap:10,alignItems:"center",borderBottom:"1px solid " + c.border,padding:"7px 0",cursor:"pointer",minWidth:0}}>
+              <NewsThumb n={n} size={44}/>
+              <div style={{flex:1,minWidth:0}}>
+                <div data-testid="home-news-title" style={{fontSize:13.5,fontWeight:800,color:c.text1,lineHeight:1.3,overflowWrap:"anywhere"}}>{n.title}</div>
+                <div data-testid="home-news-meta" style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",fontSize:11.5,color:c.text3,marginTop:3}}>
+                  <span>{n.time ? n.time + " - " : ""}{fullSource(n.source)}</span>
+                  {n.sym ? <StockBadge sym={n.sym} quote={quotes[n.sym]} onStock={props.onStock}/> : null}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
   return (
     <section data-testid="home-news" aria-label="Latest News" style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:wide ? "0 20px" : 0}}>
       <FlatHead title="Latest News" pad={wide ? "16px 0 8px" : "14px 10px 8px"} links={[{ label:"View all news", onClick:go }]}/>

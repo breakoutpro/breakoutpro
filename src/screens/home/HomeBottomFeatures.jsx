@@ -22,8 +22,8 @@ function Tile(props){
   return (
     <button type="button" data-testid={props.testid} onClick={props.onClick} title={props.title} style={shell(c, wide)}>
       <Caption c={c} text={props.cap}/>
-      <span style={{display:"block",fontSize:wide ? 15 : 14,fontWeight:800,color:c.text1,marginTop:3}}>{props.title}</span>
-      <span style={{display:"block",fontSize:13,fontWeight:600,color:c.text2,marginTop:2,lineHeight:1.35}}>{props.sub}</span>
+      <span style={{display:"block",fontSize:wide ? 13.5 : 14,fontWeight:800,color:c.text1,marginTop:wide ? 2 : 3}}>{props.title}</span>
+      <span style={{display:"block",fontSize:wide ? 12 : 13,fontWeight:600,color:c.text2,marginTop:wide ? 1 : 2,lineHeight:1.35}}>{props.sub}</span>
       {props.extra || null}
     </button>
   );
@@ -38,14 +38,14 @@ function HomeBottomFeatures(props){
   var wide = props.wide;
   var top = deals ? deals.rows[0] : null;
   return (
-    <section data-testid="home-bottom" aria-label="Features" style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:wide ? "0 20px 14px" : "0 0 12px"}}>
-      <FlatHead title="Features" pad={wide ? "18px 0 8px" : "16px 10px 8px"}/>
-      <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 14 : 8,alignItems:"stretch",padding:wide ? 0 : "0 10px"}}>
+    <section data-testid="home-bottom" aria-label="Features" style={{boxSizing:"border-box",width:"100%",minWidth:0,padding:wide ? "0 20px 10px" : "0 0 12px"}}>
+      <FlatHead title="Features" pad={wide ? "12px 0 6px" : "16px 10px 8px"}/>
+      <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 10 : 8,alignItems:"stretch",padding:wide ? 0 : "0 10px"}}>
         <Tile c={c} wide={wide} testid="home-f-options" cap="Options" title={tx.options} sub={tx.optionsSub} onClick={function(){ if(props.onOptions) props.onOptions(); else go("optionsintelpro"); }}/>
         <Tile c={c} wide={wide} testid="home-f-alerts" cap="Alerts" title={tx.alerts} sub={tx.alertsSub} onClick={function(){ go("alerts"); }}/>
         {deals ? (
           <Tile c={c} wide={wide} testid="home-deals" cap={tx.dealsSub} title={tx.deals} sub={deals.updated} onClick={function(){ setOpen(true); }}
-            extra={top ? <span data-testid="home-deals-top" style={Object.assign({display:"block",fontSize:13,fontWeight:700,color:c.text1,marginTop:3,fontVariantNumeric:"tabular-nums"}, WRAP)}>{top.sym} <span style={{color:top.sell ? c.down : c.up}}>{top.side}</span> {top.value}</span> : null}/>
+            extra={top ? <span data-testid="home-deals-top" style={Object.assign({display:"block",fontSize:wide ? 12 : 13,fontWeight:700,color:c.text1,marginTop:wide ? 2 : 3,fontVariantNumeric:"tabular-nums"}, WRAP)}>{top.sym} <span style={{color:top.sell ? c.down : c.up}}>{top.side}</span> {top.value}</span> : null}/>
         ) : null}
       </div>
       {open && deals ? <DealsSheet c={c} tx={tx} d={deals} onClose={function(){ setOpen(false); }} onStock={props.onStock}/> : null}

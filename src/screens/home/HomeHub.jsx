@@ -52,7 +52,7 @@ function Workspace(props){
   return (
     <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",width:"100%",minWidth:0,paddingBottom:24}}>
       <HomeRangeMoodRow mm={props.mm} breakouts={brk} setTab={goTab} wide={wide}/>
-      <HomeExpiryResultsRow onOptions={openOptions} onStock={openStock} wide={wide}/>
+      <HomeExpiryResultsRow onOptions={openOptions} onStock={openStock} setTab={goTab} wide={wide}/>
       <HomeLatestNews setTab={goTab} onStock={openStock} wide={wide}/>
       <HomeWhyMoving onStock={openStock} wide={wide}/>
       <HomeBottomFeatures setTab={goTab} onOptions={openOptions} onStock={openStock} wide={wide}/>

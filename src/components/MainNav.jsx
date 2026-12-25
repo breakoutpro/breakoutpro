@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTheme } from "../theme/ThemeProvider";
 
 // BreakoutPro - components/MainNav.jsx
@@ -50,6 +50,47 @@ export function moreItemsFor(){
   return MORE_EXTRA.concat(MORE_ITEMS);
 }
 
+// Dec 25 (his ask, laptop only): More opens a small two-column menu - TRADE | TOOLS, an icon and
+// the name on one line (no description), and one row under it: Scalper Mode | Voice Co-Pilot |
+// Theme | Settings | Disclaimer | Logout. Every place of the phone's More menu is here too.
+// It closes on a click outside it and on Esc. The phone's side menu is not changed.
+export var MORE_COLUMNS = [
+  { head:"TRADE", items:[
+    { id:"optionsintelpro", label:"Options", icon:"options" },
+    { id:"fiidii", label:"FII / DII", icon:"flows" },
+    { id:"news", label:"News", icon:"news" },
+    { id:"portfolio", label:"Portfolio", icon:"wallet" }
+  ] },
+  { head:"TOOLS", items:[
+    { id:"heatrotation", label:"Heatmap & Sectors", icon:"grid" },
+    { id:"calendar", label:"Economic Calendar", icon:"calendar" },
+    { id:"calculators", label:"Calculators", icon:"calc" },
+    { id:"practice", label:"Paper Trading & Journal", icon:"journal" }
+  ] }
+];
+export var MORE_ROW = [
+  { id:"scalper", label:"Scalper Mode" },
+  { id:"voice", label:"Voice Co-Pilot" },
+  { id:"theme", label:"Theme" },
+  { id:"account", label:"Settings" },
+  { id:"disclaimer", label:"Disclaimer" },
+  { id:"logout", label:"Logout" }
+];
+
+var ICON_PATHS = {
+  options:"M4 19V5M4 19h16M8 15l3-4 3 2 5-6",
+  flows:"M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3",
+  news:"M5 5h11v14H5zM16 9h3v8a2 2 0 01-2 2M8 9h5M8 12h5M8 15h3",
+  wallet:"M4 7h14a2 2 0 012 2v8a2 2 0 01-2 2H4zM4 7l11-3v3M16 13h2",
+  grid:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  calendar:"M5 6h14v14H5zM5 10h14M9 3v5M15 3v5",
+  calc:"M6 3h12v18H6zM9 7h6M9 12h1M14 12h1M9 16h1M14 16h1",
+  journal:"M6 4h11a1 1 0 011 1v15H7a1 1 0 01-1-1zM9 8h6M9 12h6M9 16h3"
+};
+function MenuIcon(props){
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{flexShrink:0}}><path d={ICON_PATHS[props.name] || ICON_PATHS.grid}/></svg>;
+}
+
 export function navActive(item, tab){ return item.match.indexOf(tab || "home") >= 0; }
 
 export default function MainNav(props){
@@ -58,6 +99,23 @@ export default function MainNav(props){
   var setTab = props.setTab || function(){};
   var header = props.variant == "header";
   var [moreOpen, setMoreOpen] = useState(false);
+  var theme = useTheme();
+  var boxRef = useRef(null);
+  // Laptop More menu: a click outside it or Esc closes it.
+  useEffect(function(){
+    if(!moreOpen) return undefined;
+    function onDown(e){ if(boxRef.current && !boxRef.current.contains(e.target)) setMoreOpen(false); }
+    function onKey(e){ if(e.key == "Escape") setMoreOpen(false); }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return function(){ document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [moreOpen]);
+  function pick(id){
+    setMoreOpen(false);
+    if(id == "theme"){ theme.setTheme(theme.c.scheme == "dark" ? "light" : "dark"); return; }
+    if(id == "logout"){ if(props.onLogout) props.onLogout(); return; }
+    setTab(id);
+  }
   var font = props.font || (header ? 14 : 14.5);
   var all = moreItemsFor();
   var moreAct = all.some(function(m){ return m.id == tab; });
@@ -78,24 +136,50 @@ export default function MainNav(props){
         return tabBtn(n.id, n.label, act, function(){ if(!act || header) setTab(n.id); });
       })}
       {header ? (
-        <div style={{position:"relative",display:"flex"}}>
+        <div ref={boxRef} style={{position:"relative",display:"flex"}}>
           {tabBtn("more", "More \u25BE", moreAct, function(){ setMoreOpen(function(p){ return !p; }); },
-            { onBlur:function(){ setTimeout(function(){ setMoreOpen(false); }, 150); }, "aria-haspopup":"menu", "aria-expanded":moreOpen })}
-          {moreOpen ? (
-            <div role="menu" style={{position:"absolute",top:"100%",left:0,width:300,background:c.card,border:"1px solid " + c.border,borderRadius:8,overflow:"hidden",zIndex:30,boxShadow:"0 8px 24px rgba(0,0,0,0.25)",padding:"4px 0"}}>
-              {all.map(function(n){
-                var on = tab == n.id;
-                return <button key={n.id} type="button" role="menuitem" onMouseDown={function(){ setTab(n.id); }}
-                  style={{width:"100%",boxSizing:"border-box",background:on ? c.blueSoft : "none",border:"none",textAlign:"left",padding:"9px 14px",cursor:"pointer",fontFamily:"inherit",display:"block"}}>
-                  <span style={{display:"block",fontSize:13,fontWeight:700,color:on ? c.blue : c.text1}}>{n.label}</span>
-                  <span style={{display:"block",fontSize:11,color:c.text3,marginTop:2}}>{n.sub}</span>
-                </button>;
-              })}
-            </div>
-          ) : null}
+            { "aria-haspopup":"menu", "aria-expanded":moreOpen })}
+          {moreOpen ? <MoreMenu c={c} tab={tab} pick={pick} theme={theme}/> : null}
         </div>
       ) : null}
       {!header && props.onMore ? tabBtn("more", "More \u25BE", moreAct, props.onMore) : null}
     </nav>
+  );
+}
+
+function MoreMenu(props){
+  var c = props.c, tab = props.tab;
+  return (
+    <div role="menu" data-testid="more-menu" style={{position:"absolute",top:"calc(100% + 6px)",left:0,width:500,boxSizing:"border-box",background:c.card,border:"1px solid " + c.border,borderRadius:12,zIndex:40,boxShadow:"0 12px 32px rgba(15,23,42,0.18)",padding:"14px 14px 10px"}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(2, minmax(0, 1fr))",columnGap:14}}>
+        {MORE_COLUMNS.map(function(col){
+          return (
+            <div key={col.head}>
+              <div style={{fontSize:10.5,fontWeight:800,letterSpacing:0.6,color:c.text3,padding:"0 8px 6px"}}>{col.head}</div>
+              {col.items.map(function(n){
+                var on = tab == n.id;
+                return (
+                  <button key={n.id} type="button" role="menuitem" data-testid={"more-" + n.id} onClick={function(){ props.pick(n.id); }}
+                    style={{display:"flex",alignItems:"center",gap:9,width:"100%",boxSizing:"border-box",background:on ? c.blueSoft : "none",border:"none",borderRadius:8,textAlign:"left",padding:"8px 8px",cursor:"pointer",fontFamily:"inherit"}}>
+                    <MenuIcon name={n.icon}/>
+                    <span style={{fontSize:13.5,fontWeight:700,color:on ? c.blue : c.text1,whiteSpace:"nowrap"}}>{n.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{display:"flex",alignItems:"center",flexWrap:"nowrap",marginTop:10,paddingTop:8,borderTop:"1px solid " + c.border2}}>
+        {MORE_ROW.map(function(r, i){
+          var col = r.id == "logout" ? c.down : c.text2;
+          return [
+            i ? <span key={r.id + "-sep"} aria-hidden="true" style={{color:c.border,padding:"0 2px"}}>|</span> : null,
+            <button key={r.id} type="button" role="menuitem" data-testid={"more-row-" + r.id} onClick={function(){ props.pick(r.id); }}
+              style={{background:"none",border:"none",padding:"4px 6px",cursor:"pointer",fontFamily:"inherit",fontSize:12,fontWeight:700,color:col,whiteSpace:"nowrap"}}>{r.label}</button>
+          ];
+        })}
+      </div>
+    </div>
   );
 }

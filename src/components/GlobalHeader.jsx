@@ -118,7 +118,7 @@ export default function GlobalHeader(props){
         )}
       </div>
     </div>
-    {props.user ? <MainNav variant="header" tab={props.tab} setTab={props.setTab} isAdmin={props.isAdmin} font={L.navFont} padX={L.padX}/> : null}
+    {props.user ? <MainNav variant="header" tab={props.tab} setTab={props.setTab} isAdmin={props.isAdmin} font={L.navFont} padX={L.padX} onLogout={props.onLogout}/> : null}
     </div>
   );
 }

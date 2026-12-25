@@ -59,10 +59,10 @@ function HomeWhyMoving(props){
   var sub = w.day && w.day != istTodayIso() ? fill(tx.whySubDay, { d:isoShort(w.day) }) : tx.whySub;
   return (
     <section data-testid="home-why" aria-label={tx.whyTitle} style={{padding:wide ? "18px 20px 0" : "14px 8px 0",boxSizing:"border-box",width:"100%",minWidth:0}}>
-      <div style={{display:"flex",alignItems:"center",gap:7,margin:"0 2px 8px"}}>
+      <div style={{display:"flex",alignItems:wide ? "center" : "flex-start",gap:7,margin:"0 2px 8px",flexWrap:wide ? "nowrap" : "wrap"}}>
         <IconWhy size={wide ? 20 : 18}/>
-        <h2 style={{margin:0,fontSize:wide ? 19 : 17,fontWeight:800,color:c.text1,letterSpacing:0.1}}>{tx.whyTitle}</h2>
-        <span style={{marginLeft:"auto",fontSize:wide ? 12 : 10.5,fontWeight:600,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0}}>{sub}</span>
+        <h2 style={{margin:0,fontSize:wide ? 19 : 17,fontWeight:800,color:c.text1,letterSpacing:0.1,whiteSpace:"nowrap"}}>{tx.whyTitle}</h2>
+        <span style={{marginLeft:wide ? "auto" : 0,flexBasis:wide ? "auto" : "100%",fontSize:wide ? 12 : 11,fontWeight:600,color:c.text3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0}}>{sub}</span>
       </div>
       <div style={{display:"grid",gridTemplateColumns:wide ? "repeat(" + (props.cols || 2) + ", minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 12 : 8}}>
         {cards.map(function(cd){ return <WhyCard key={cd.sym} card={cd} tx={tx} onStock={props.onStock}/>; })}

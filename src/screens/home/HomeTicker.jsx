@@ -24,9 +24,10 @@ function HomeTicker(props){
   var live = st.status == "open" || st.status == "muhurat";
   var wide = props.wide;
   var pill = (
-    <span data-testid="home-ticker-state" data-live={live ? "1" : "0"} style={{display:"inline-flex",alignItems:"center",gap:5,flexShrink:0,padding:"3px 8px",borderRadius:20,
-      background:live ? "rgba(34,197,94,0.14)" : c.card2 || c.card,border:"1px solid " + (live ? "rgba(34,197,94,0.45)" : c.border),fontSize:10.5,fontWeight:800,letterSpacing:0.4,color:live ? c.up : c.text2,whiteSpace:"nowrap"}}>
-      <span style={{width:6,height:6,borderRadius:3,background:live ? c.up : c.text3,animation:live ? "bp-pulse 2s infinite" : "none"}}/>
+    <span data-testid="home-ticker-state" data-live={live ? "1" : "0"} style={{display:"inline-flex",alignItems:"center",gap:5,flexShrink:0,padding:wide ? "3px 8px" : "4px 7px",borderRadius:wide ? 20 : 8,
+      background:live ? "rgba(34,197,94,0.14)" : c.card2 || c.card,border:"1px solid " + (live ? "rgba(34,197,94,0.45)" : c.border),fontSize:wide ? 10.5 : 10,lineHeight:1.2,fontWeight:800,letterSpacing:0.3,color:live ? c.up : c.text2,
+      whiteSpace:wide ? "nowrap" : "normal",maxWidth:wide ? "none" : 70,textAlign:"left"}}>
+      <span style={{width:6,height:6,borderRadius:3,flexShrink:0,background:live ? c.up : c.text3,animation:live ? "bp-pulse 2s infinite" : "none"}}/>
       {live ? tx.live : tx.closed}
     </span>
   );
@@ -49,11 +50,9 @@ function HomeTicker(props){
           }
           return (
             <div key={it.key} data-testid="home-ticker-item" style={{minWidth:0,lineHeight:1.25,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap",overflow:"hidden"}}>
-              <div style={{display:"flex",alignItems:"baseline",gap:6,minWidth:0}}>
-                <span style={{fontSize:10.5,fontWeight:800,color:c.text3,letterSpacing:0.2}}>{it.label}</span>
-                <span style={{fontSize:13.5,fontWeight:800,color:c.text1,overflow:"hidden",textOverflow:"ellipsis"}}>{fmtPrice(it.price)}</span>
-              </div>
-              <div style={{fontSize:11.5,fontWeight:700,color:col,overflow:"hidden",textOverflow:"ellipsis"}}>{ch}</div>
+              <div style={{fontSize:10,fontWeight:800,color:c.text3,letterSpacing:0.3}}>{it.label}</div>
+              <div style={{fontSize:14,fontWeight:800,color:c.text1,overflow:"hidden",textOverflow:"ellipsis"}}>{fmtPrice(it.price)}</div>
+              <div style={{fontSize:11,fontWeight:700,color:col,overflow:"hidden",textOverflow:"ellipsis",letterSpacing:-0.1}}>{ch}</div>
             </div>
           );
         })}

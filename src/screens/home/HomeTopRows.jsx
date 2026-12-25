@@ -11,7 +11,7 @@ import { shell, Caption, WRAP } from "./HomeRangeMoodRow";
 // Phone: one card per row; PC: the cards share the row, like Range | Mood | Breakouts above.
 //   Results Today: "Results Today: 12 companies" from NSE's event calendar; a tap opens the list.
 // His rule: a card with no real data is not drawn; a row with no card is not drawn.
-// props: onOptions, onStock, wide
+// props: onOptions, onStock, setTab, wide
 // Rules: no backtick, no triple-equals, ASCII only.
 
 export default function HomeExpiryResultsRow(props){
@@ -27,7 +27,22 @@ export default function HomeExpiryResultsRow(props){
   var big = Object.assign({ display:"block", fontSize:wide ? 15 : 14, fontWeight:800, color:c.text1, marginTop:3, fontVariantNumeric:"tabular-nums" }, WRAP);
   var small = Object.assign({ display:"block", fontSize:13, fontWeight:600, color:c.text2, marginTop:2 }, WRAP);
   var cards = [];
-  if(ex){
+  // Dec 25 (his ask, PC only): one line per card, and each card opens its own page (Expiry, Results).
+  if(wide){
+    var line = { display:"flex", alignItems:"baseline", gap:10, flexWrap:"wrap", minWidth:0 };
+    var go = function(t){ return function(){ if(props.setTab) props.setTab(t); }; };
+    if(ex) cards.push(
+      <button key="e" type="button" data-testid="home-expiry-card" onClick={go("expirypage")} title={tx.expiryTitle} style={Object.assign({}, shell(c, true), { padding:"7px 12px" })}>
+        <span style={line}><Caption c={c} text={tx.expiryTitle}/><span data-testid="home-expiry-text" style={{fontSize:13.5,fontWeight:800,color:c.text1,fontVariantNumeric:"tabular-nums"}}>{ex.text}</span><span style={{fontSize:12,fontWeight:600,color:c.text2}}>{ex.sub}</span></span>
+      </button>
+    );
+    if(resText) cards.push(
+      <button key="r" type="button" data-testid="home-results-card" onClick={go("resultspage")} title={tx.resultsTitle} style={Object.assign({}, shell(c, true), { padding:"7px 12px" })}>
+        <span style={line}><Caption c={c} text={tx.resultsTitle}/><span data-testid="home-results-text" style={{fontSize:13.5,fontWeight:800,color:c.text1}}>{resText}</span></span>
+      </button>
+    );
+  }
+  if(ex && !wide){
     cards.push(
       <button key="e" type="button" data-testid="home-expiry-card" onClick={function(){ if(props.onOptions) props.onOptions(); }} title={tx.expiryTitle} style={shell(c, wide)}>
         <Caption c={c} text={tx.expiryTitle}/>
@@ -36,7 +51,7 @@ export default function HomeExpiryResultsRow(props){
       </button>
     );
   }
-  if(resText){
+  if(resText && !wide){
     cards.push(
       <button key="r" type="button" data-testid="home-results-card" onClick={function(){ setOpen(true); }} title={tx.resultsTitle} style={shell(c, wide)}>
         <Caption c={c} text={tx.resultsTitle}/>
@@ -49,7 +64,7 @@ export default function HomeExpiryResultsRow(props){
   return (
     <>
       <section data-testid="home-expiry-results" aria-label="Expiry countdown and results today"
-        style={{display:"grid",gridTemplateColumns:wide ? "repeat(" + cards.length + ", minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 14 : 8,alignItems:"stretch",padding:wide ? "4px 20px 4px" : "0 10px 8px",boxSizing:"border-box",width:"100%"}}>
+        style={{display:"grid",gridTemplateColumns:wide ? "repeat(" + cards.length + ", minmax(0, 1fr))" : "minmax(0, 1fr)",gap:wide ? 10 : 8,alignItems:"stretch",padding:wide ? "8px 20px 2px" : "0 10px 8px",boxSizing:"border-box",width:"100%"}}>
         {cards}
       </section>
       {open ? <ResultsSheet c={c} tx={tx} list={res} onClose={function(){ setOpen(false); }} onStock={props.onStock}/> : null}

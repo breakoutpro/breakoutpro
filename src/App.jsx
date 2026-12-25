@@ -47,6 +47,12 @@ export var FULL_SCREEN = {
   optsellhub:{ own:true },
   share:{ own:true },
   dealsupload:{ own:true },
+  // Dec 25: pages behind the Home cards on PC (index pages draw their own Back bar).
+  indexpage:{ own:true },
+  vixpage:{ own:true },
+  giftpage:{ own:true },
+  expirypage:{ title:"NIFTY Expiry" },
+  resultspage:{ title:"Results" },
   oi:{ title:"Option Chain (OI)" },
   mtfcandles:{ title:"Multi-TF Candle Station" }
 };
@@ -98,6 +104,12 @@ var OIChain = lazyR(function(){ return import("./screens/OIChain"); });
 var PriceActionZones = lazyR(function(){ return import("./screens/PriceActionZones"); });
 var MultiTfStation = lazyR(function(){ return import("./screens/home/RangeIntelligence"); });
 var MarketMood = lazyR(function(){ return import("./screens/MarketMood"); });
+// Dec 25 (his ask, PC Home card links): each Home card opens its own page.
+var IndexFullPage = lazyR(function(){ return import("./screens/IndexFullPage"); });
+var VIXDetailPage = lazyR(function(){ return import("./screens/MarketsTopDetail").then(function(m){ return { default:m.VIXDetailPage }; }); });
+var GiftDetailPage = lazyR(function(){ return import("./screens/MarketsTopDetail").then(function(m){ return { default:function(p){ return <m.IndexDetailPage idxKey="GIFT" onBack={p.onBack}/>; } }; }); });
+var ExpiryPage = lazyR(function(){ return import("./screens/home/HomeDetailPages").then(function(m){ return { default:m.ExpiryPage }; }); });
+var ResultsPage = lazyR(function(){ return import("./screens/home/HomeDetailPages").then(function(m){ return { default:m.ResultsPage }; }); });
 var BreakoutScanner = lazyR(function(){ return import("./screens/BreakoutScanner"); });
 var AlertsScreen = lazyR(function(){ return import("./screens/Alerts"); });
 var ExpiryAlerts = lazyR(function(){ return import("./screens/ExpiryAlerts"); });
@@ -420,6 +432,25 @@ function AppInner() {
     try{ window.addEventListener("bp_open_stock", onOpenStock); }catch(e){}
     return function(){ try{ window.removeEventListener("bp_open_stock", onOpenStock); }catch(e){} };
   },[]);
+  // Dec 25 (his ask, PC Home): a market card opens its own page (components/TopSecurities.jsx sends
+  // bp_open_index): NIFTY / SENSEX / BANK NIFTY = the index page, INDIA VIX and GIFT NIFTY their pages.
+  var [indexPage,setIndexPage] = useState(null);
+  var setTabRef = useRef(null);
+  setTabRef.current = setTab;
+  useEffect(function(){
+    function onOpenIndex(e){
+      try{
+        var d = e && e.detail; if(!d || !d.key) return;
+        var go = setTabRef.current; if(!go) return;
+        if(d.key == "VIX"){ go("vixpage"); return; }
+        if(d.key == "GIFT"){ go("giftpage"); return; }
+        setIndexPage({ key:d.key, label:d.label, ltp:d.value, up:(d.pct || 0) >= 0, pct:typeof d.pct == "number" ? parseFloat(d.pct.toFixed(2)) : 0 });
+        go("indexpage");
+      }catch(err){}
+    }
+    try{ window.addEventListener("bp_open_index", onOpenIndex); }catch(e){}
+    return function(){ try{ window.removeEventListener("bp_open_index", onOpenIndex); }catch(e){} };
+  },[]);
   // Live tools opened from a hub (Options Live Tools, Markets tool row). Range Intelligence opens its stock picker.
   function openTool(t){
     if(t == "rangeintel"){ setRangeStock(null); setRangeBack(tab); }
@@ -568,7 +599,7 @@ function AppInner() {
   var hp={news:LIVE_NEWS,briefing:briefing,briefingLoading:briefingLoading,
     onBriefing:loadBriefing,user:user,setTab:setTab,glTab:glTab,setGlTab:setGlTab};
 
-  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","mtfcandles","marketmood","breakoutscan","smartwatch","pazones","sector","rotation","banner","swing","momentum","practice","heatrotation","calendar","calculators","account","portfolioanalytics","disclaimer","dealsupload"];
+  var KNOWN_TABS = ["home","markets","indices","scan","scanner","learn","ai","briefing","alerts","settings","share","morning","commodity","watchlist","patterns","paper","news","candle","chart","detector","analysis","scalper","more","quiz","global","heatmap","fiidii","journal","prodesk","challenges","sub","oi","tools","breakdown","volspike","gap","rsiscan","macdscan","supertrend","orb","mf","portfolio","voice","backtest","strategy","profile","referral","datahub","marketclose","search","stockprofile","ipo","signals","optsell","optsellhub","guardian","expiryalerts","alerthistory","studio","newsstudio","academy","aimentor","optionsintelpro","stockresearchpro","marketreplay","econcalendar","fiidiipro","marketheatmap","dividendtracker","globalmarketspro","alertcenterpro","rangeintel","mtfcandles","marketmood","breakoutscan","smartwatch","pazones","sector","rotation","banner","swing","momentum","practice","heatrotation","calendar","calculators","account","portfolioanalytics","disclaimer","dealsupload","indexpage","vixpage","giftpage","expirypage","resultspage"];
 
   var wsAlias = WORKSPACE_ALIASES[tab] || null;
   var wsId = WORKSPACES[tab] ? tab : (wsAlias ? wsAlias[0] : null);
@@ -654,6 +685,11 @@ function AppInner() {
         {tab=="marketmood" ? <MarketMood mm={mm} onClose={function(){goBack("home");}}/> : null}
         {tab=="disclaimer" ? <DisclaimerScreen onBack={function(){goBack("home");}}/> : null}
         {tab=="breakoutscan" ? <BreakoutScanner onStock={openRange} onBack={function(){goBack("home");}}/> : null}
+        {tab=="indexpage" && indexPage ? <IndexFullPage idx={indexPage} onBack={function(){goBack("home");}}/> : null}
+        {tab=="vixpage" ? <VIXDetailPage onBack={function(){goBack("home");}}/> : null}
+        {tab=="giftpage" ? <GiftDetailPage onBack={function(){goBack("home");}}/> : null}
+        {tab=="expirypage" ? <ExpiryPage/> : null}
+        {tab=="resultspage" ? <ResultsPage onStock={openRange}/> : null}
         {KNOWN_TABS.indexOf(tab)==-1 ? <MoreScreen setTab={setTab}/> : null}
       </Suspense>
       </ErrorBoundary>

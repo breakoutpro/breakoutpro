@@ -33,13 +33,20 @@ export default function HomeRangeMoodRow(props){
   var brk = props.breakouts || [];
   if(!range && !mood && !brk.length) return null;
   var go = function(){ if(props.setTab) props.setTab("markets"); };
+  // Dec 25 (his ask, PC only): each card opens its own page - Range Intelligence (NIFTY), Market
+  // Mood, Breakouts - not Markets. The phone keeps its taps as they were.
+  var wideGo = {
+    range:function(){ try{ window.dispatchEvent(new CustomEvent("bp_open_stock", { detail:{ sym:"NIFTY" } })); }catch(e){} },
+    mood:function(){ if(props.setTab) props.setTab("marketmood"); },
+    brk:function(){ if(props.setTab) props.setTab("breakoutscan"); }
+  };
   var n = (range ? 1 : 0) + (mood ? 1 : 0) + (brk.length ? 1 : 0);
   return (
     <section data-testid="home-range-mood" aria-label="NIFTY range, market mood and breakouts"
-      style={{display:"grid",gridTemplateColumns:props.wide ? "repeat(" + n + ", minmax(0, 1fr))" : "minmax(0, 1fr)",gap:props.wide ? 14 : 8,alignItems:"stretch",padding:props.wide ? "12px 20px 4px" : "10px 10px 8px",boxSizing:"border-box",width:"100%"}}>
-      {range ? <RangeCard c={c} tx={tx} r={range} go={go} wide={props.wide}/> : null}
-      {mood ? <MoodCard c={c} tx={tx} m={mood} go={go} wide={props.wide}/> : null}
-      {brk.length ? <BreakoutsCard c={c} items={brk} go={function(){ if(props.setTab) props.setTab("scan"); }} wide={props.wide}/> : null}
+      style={{display:"grid",gridTemplateColumns:props.wide ? "repeat(" + n + ", minmax(0, 1fr))" : "minmax(0, 1fr)",gap:props.wide ? 10 : 8,alignItems:"stretch",padding:props.wide ? "8px 20px 2px" : "10px 10px 8px",boxSizing:"border-box",width:"100%"}}>
+      {range ? <RangeCard c={c} tx={tx} r={range} go={props.wide ? wideGo.range : go} wide={props.wide}/> : null}
+      {mood ? <MoodCard c={c} tx={tx} m={mood} go={props.wide ? wideGo.mood : go} wide={props.wide}/> : null}
+      {brk.length ? <BreakoutsCard c={c} items={brk} go={props.wide ? wideGo.brk : function(){ if(props.setTab) props.setTab("scan"); }} wide={props.wide}/> : null}
     </section>
   );
 }
@@ -50,11 +57,11 @@ function BreakoutsCard(props){
   var first = items[0] || {};
   var today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
   var head = items.length + (first.date && first.date != today ? " on " + isoDayLabel(first.date) : " today");
-  var small = { fontSize:13, fontWeight:600, color:c.text2, marginTop:2, fontVariantNumeric:"tabular-nums" };
+  var small = { fontSize:wide ? 12 : 13, fontWeight:600, color:c.text2, marginTop:wide ? 1 : 2, fontVariantNumeric:"tabular-nums" };
   return (
     <button type="button" data-testid="home-breakouts-card" onClick={props.go} title="Breakouts" style={shell(c, wide)}>
       <Caption c={c} text="Breakouts"/>
-      <span style={Object.assign({display:"block",fontSize:wide ? 15 : 14,fontWeight:800,color:c.text1,marginTop:3}, WRAP)}>{head}</span>
+      <span style={Object.assign({display:"block",fontSize:wide ? 13.5 : 14,fontWeight:800,color:c.text1,marginTop:wide ? 2 : 3}, WRAP)}>{head}</span>
       {items.slice(0, 3).map(function(b){
         var p = typeof b.chgPct == "number" && isFinite(b.chgPct) ? b.chgPct : null;
         var col = p > 0 ? c.up : (p < 0 ? c.down : c.text2);
@@ -65,7 +72,7 @@ function BreakoutsCard(props){
 }
 
 export function shell(c, wide){
-  return {display:"flex",flexDirection:"column",alignItems:"stretch",width:"100%",minWidth:0,height:"100%",textAlign:"left",background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:wide ? "16px" : "9px 9px",cursor:"pointer",fontFamily:"inherit",color:c.text1,boxSizing:"border-box"};
+  return {display:"flex",flexDirection:"column",alignItems:"stretch",width:"100%",minWidth:0,height:"100%",textAlign:"left",background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:wide ? "8px 12px" : "9px 9px",cursor:"pointer",fontFamily:"inherit",color:c.text1,boxSizing:"border-box"};
 }
 
 export function Caption(props){
@@ -79,10 +86,10 @@ function RangeCard(props){
   var headCol = r.state == "above_high" ? c.up : (r.state == "below_low" ? c.down : c.text1);
   var resLine = r.res != null ? tx.res + " " + fmtLevel(r.res) + " \u2022 " + r.resPts + " pts " + tx.away : tx.high3m + " " + fmtLevel(r.high3m);
   var supLine = r.sup != null ? tx.sup + " " + fmtLevel(r.sup) + " \u2022 " + r.supPts + " pts " + tx.away : tx.low3m + " " + fmtLevel(r.low3m);
-  var small = { fontSize:13, fontWeight:600, color:c.text2, marginTop:2, fontVariantNumeric:"tabular-nums" };
+  var small = { fontSize:props.wide ? 12 : 13, fontWeight:600, color:c.text2, marginTop:props.wide ? 1 : 2, fontVariantNumeric:"tabular-nums" };
   var dotLeft = "clamp(0px, calc(" + r.pos + "% - 6px), calc(100% - 12px))";
   var bar = (
-    <span aria-hidden="true" style={{display:"block",width:"100%",marginTop:"auto",paddingTop:props.wide ? 10 : 9}}>
+    <span aria-hidden="true" style={{display:"block",width:"100%",marginTop:"auto",paddingTop:props.wide ? 6 : 9}}>
       <span data-testid="home-range-bar" style={{position:"relative",display:"block",width:"100%",height:6,borderRadius:3,background:c.border}}>
         <span data-testid="home-range-dot" data-pos={r.pos} style={{position:"absolute",top:-3,left:dotLeft,width:12,height:12,borderRadius:6,background:c.blue,border:"2px solid " + c.card,boxSizing:"border-box"}}/>
       </span>
@@ -91,7 +98,7 @@ function RangeCard(props){
   return (
     <button type="button" data-testid="home-range-card" onClick={props.go} title={tx.rangeTitle} style={shell(c, props.wide)}>
       <Caption c={c} text={tx.rangeTitle}/>
-      <span style={Object.assign({display:"block",fontSize:props.wide ? 15 : 14,fontWeight:800,color:headCol,marginTop:3}, WRAP)}>{head}</span>
+      <span style={Object.assign({display:"block",fontSize:props.wide ? 13.5 : 14,fontWeight:800,color:headCol,marginTop:props.wide ? 2 : 3}, WRAP)}>{head}</span>
       <span data-testid="home-range-res" style={Object.assign({display:"block"}, small, WRAP)}>{resLine}</span>
       <span data-testid="home-range-sup" style={Object.assign({display:"block"}, small, WRAP)}>{supLine}</span>
       {bar}
@@ -104,7 +111,7 @@ function MoodCard(props){
   var col = m.tone == "down" ? c.down : (m.tone == "up" ? c.up : c.gold);
   var reasons = m.reasons.map(function(k){ return tx[k]; }).join(" \u2022 ");
   var moodBar = (
-    <span aria-hidden="true" style={{display:"block",width:"100%",marginTop:"auto",paddingTop:props.wide ? 10 : 9}}>
+    <span aria-hidden="true" style={{display:"block",width:"100%",marginTop:"auto",paddingTop:props.wide ? 6 : 9}}>
       <span style={{position:"relative",display:"block",width:"100%",height:6,borderRadius:3,background:c.border,overflow:"hidden"}}>
         <span style={{position:"absolute",left:0,top:0,bottom:0,width:m.score + "%",background:col,borderRadius:3}}/>
       </span>
@@ -114,10 +121,10 @@ function MoodCard(props){
     <button type="button" data-testid="home-mood-card" onClick={props.go} title={tx.moodTitle} style={shell(c, props.wide)}>
       <Caption c={c} text={tx.moodTitle}/>
       <span style={Object.assign({display:"block",marginTop:3,fontVariantNumeric:"tabular-nums"}, WRAP)}>
-        <span data-testid="home-mood-word" style={{fontSize:props.wide ? 15 : 14,fontWeight:800,color:col}}>{tx[m.wordKey]}</span>
-        <span style={{fontSize:props.wide ? 15 : 14,fontWeight:800,color:col,marginLeft:6}}>{m.score}<span style={{fontSize:props.wide ? 12 : 11,fontWeight:700,color:c.text3}}>/100</span></span>
+        <span data-testid="home-mood-word" style={{fontSize:props.wide ? 13.5 : 14,fontWeight:800,color:col}}>{tx[m.wordKey]}</span>
+        <span style={{fontSize:props.wide ? 13.5 : 14,fontWeight:800,color:col,marginLeft:6}}>{m.score}<span style={{fontSize:props.wide ? 12 : 11,fontWeight:700,color:c.text3}}>/100</span></span>
       </span>
-      {reasons ? <span data-testid="home-mood-reasons" style={{display:"block",fontSize:13,fontWeight:600,color:c.text2,marginTop:2,lineHeight:1.35}}>{reasons}</span> : null}
+      {reasons ? <span data-testid="home-mood-reasons" style={{display:"block",fontSize:props.wide ? 12 : 13,fontWeight:600,color:c.text2,marginTop:2,lineHeight:1.35}}>{reasons}</span> : null}
       {moodBar}
     </button>
   );

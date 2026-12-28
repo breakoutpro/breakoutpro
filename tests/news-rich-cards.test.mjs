@@ -73,7 +73,7 @@ test("News screen and Reader use the rich cards; badge opens Range Intelligence"
   assert.ok(news.indexOf("<TopStoryCard") > 0 && news.indexOf("<NewsListCard") > 0 && news.indexOf("useQuotes(") > 0);
   assert.ok(news.indexOf("minmax(0, 65fr) minmax(300px, 35fr)") > 0, "laptop 65/35 layout kept");
   assert.ok(reader.indexOf("<TopStoryCard") > 0 && reader.indexOf("<NewsListCard") > 0);
-  assert.ok(cards.indexOf("onError") > 0 && cards.indexOf("news-photo-fallback") > 0, "fallback, never a broken image");
+  assert.ok(cards.indexOf("onError") > 0 && cards.indexOf("data-kind=\"category\"") > 0, "fallback, never a broken image");
   assert.ok(app.indexOf("bp_open_stock") > 0 && cards.indexOf("bp_open_stock") > 0);
   [news, reader, cards].forEach(function(f){ assert.ok(f.indexOf("===") < 0 && f.indexOf("!==") < 0); });
 });

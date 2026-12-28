@@ -29,6 +29,7 @@
 //   ok:false { ok:false, reason:"no_items"|"provider_error"|"bad_symbol", items:[] }
 // Rules: no backtick, no triple-equals, ASCII only.
 
+import { fillPhotos } from "./_lib/newsPhotoFill.js";
 import * as indian from "./_lib/providers/indianapi.js";
 import { filterIndianMarketNews, dropAdviceHeadlines } from "./_lib/newsScope.js";
 import { MARKET_FEEDS, stockSearchUrl, fetchFeed, mergeItems, stockKeywords, mentionsStock } from "./_lib/rss.js";
@@ -154,6 +155,8 @@ async function marketRss(){
   var got = await Promise.all(MARKET_FEEDS.map(function(f){ return fetchFeed(f.url, f.source, { timeoutMs:TIMEOUT_MS, limit:30 }); }));
   var ok = got.filter(function(g){ return g.ok; });
   var out = { items:mergeItems(ok.map(function(g){ return g.items; }), 40), sources:ok.map(function(g){ return g.source; }) };
+  // Dec 28: a story with no feed photo gets its own page's photo (newsPhotoFill.js).
+  out.items = await fillPhotos(out.items).catch(function(){ return out.items; });
   if(out.items.length){ CACHE.market = out; CACHE.marketAt = now; }
   return out;
 }
@@ -181,14 +184,17 @@ async function sendPhoto(res, url){
   var ctl = typeof AbortController != "undefined" ? new AbortController() : null;
   var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 6000) : null;
   try{
-    var r = await fetch(url, { redirect:"follow", headers:{ "User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Accept":"image/avif,image/webp,image/*,*/*;q=0.8" }, signal:ctl ? ctl.signal : undefined });
+    var r = await fetch(url, { redirect:"follow", headers:{ "User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Accept":"image/webp,image/jpeg,image/png;q=0.9" }, signal:ctl ? ctl.signal : undefined });
     if(!r || !r.ok) return miss();
     var type = String(r.headers.get("content-type") || "").toLowerCase().split(";")[0].trim();
     if(type.indexOf("image/") != 0 || type.indexOf("svg") >= 0) return miss();
     var buf = Buffer.from(await r.arrayBuffer());
     if(!buf.length || buf.length > PHOTO_MAX) return miss();
     res.setHeader("Content-Type", type);
-    res.setHeader("Cache-Control", "public, s-maxage=86400, max-age=86400, stale-while-revalidate=604800");
+    // Dec 28 (his ask: "photo mana server lo cache chesi ivvu"): our server (Vercel CDN) keeps each
+    // photo 7 days, so the publisher is asked once, not on every view. WebP/JPEG/PNG only, so the
+    // kept copy suits every phone.
+    res.setHeader("Cache-Control", "public, s-maxage=604800, max-age=86400, stale-while-revalidate=604800");
     res.setHeader("X-Content-Type-Options", "nosniff");
     return res.status(200).send(buf);
   }catch(e){

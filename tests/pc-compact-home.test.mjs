@@ -70,8 +70,9 @@ test("news photos load through our server, only from the publishers' image hosts
   assert.equal(m.photoSrc(""), "");
   var api = read("api/news.js");
   assert.ok(api.indexOf("if(typeof q.img == \"string\") return sendPhoto(res, q.img.slice(0, 600));") > 0 && api.indexOf("if(!photoAllowed(url)) return miss();") > 0);
-  assert.ok(read("src/screens/home/HomeLatestNews.jsx").indexOf("var photo = photoSrc(n.image);") > 0);
-  assert.ok(read("src/components/news/NewsCards.jsx").indexOf("var photo = photoSrc(props.src);") > 0);
+  assert.ok(read("src/screens/home/HomeLatestNews.jsx").indexOf("<NewsPhoto src={n.image}") > 0);
+  assert.ok(read("src/components/news/NewsCards.jsx").indexOf("var ph = photoSrc(src);") > 0);
+  assert.ok(api.indexOf("s-maxage=604800") > 0, "our server keeps each photo a week");
 });
 
 test("card names: 16px bold, normal case; the line under them 12px grey", function(){

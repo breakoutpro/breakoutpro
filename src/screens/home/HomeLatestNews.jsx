@@ -1,12 +1,10 @@
-import { photoSrc } from "../../utils/newsPhoto.js";
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useMarketNews } from "../../state/liveFeeds";
 import { parseItems } from "../../hooks/newsParse";
 import { useQuotes } from "../../market/useQuotes";
 import { FlatHead } from "../../components/flat/QuoteRow";
-import { StockBadge, SourceLogo, newsSymbols, openStory } from "../../components/news/NewsCards";
-import { BrandMark } from "../../components/BrandLogo";
+import { StockBadge, SourceLogo, NewsPhoto, newsSymbols, openStory } from "../../components/news/NewsCards";
 import { fullSource } from "../../components/news/newsSource.js";
 import { latestNews, HOME_NEWS_MAX } from "./homeNewsModel.js";
 
@@ -21,23 +19,16 @@ import { latestNews, HOME_NEWS_MAX } from "./homeNewsModel.js";
 // Rules: no backtick, no triple-equals, ASCII only.
 
 // Dec 25 (his ask): a small picture on the right of every headline: the story's own photo.
-// Dec 28 (his ask): with no photo, the Breakout Pro logo (no stock / publisher letters).
+// Dec 28 (his ask, later the same day): with no photo, the company logo, then the story-kind picture.
 export function NewsThumb(props){
   var c = useTheme().c;
   var n = props.n || {};
   var size = props.size || 72;
-  var [bad, setBad] = useState(false);
-  // Dec 25: the publisher photo loads through our own server (utils/newsPhoto.js).
-  var photo = photoSrc(n.image);
-  var box = { width:size, height:size, borderRadius:8, flexShrink:0, overflow:"hidden", position:"relative", boxSizing:"border-box", border:"1px solid " + c.border, background:c.card2 || c.card };
-  // Dec 28 (his ask): no photo, or one that fails or is still loading -> the Breakout Pro logo
-  // underneath, never an empty box. The photo loads lazily (only when it scrolls into view) and is
-  // decoded off the main thread, so the page does not slow down.
+  // Dec 28 (his ask): the story's own photo, then the company logo, then the story-kind picture
+  // (IPO / Results / Market) - never the Breakout Pro logo. Lazy, decoded off the main thread.
   return (
-    <div data-testid="home-news-thumb" aria-hidden="true" style={Object.assign({ display:"flex", alignItems:"center", justifyContent:"center" }, box, { background:c.scheme == "dark" ? "#0E131C" : "#EEF2F8" })}>
-      <BrandMark size={Math.max(16, Math.round(size * 0.42))}/>
-      {photo && !bad ? <img src={photo} alt="" width={size} height={size} loading="lazy" decoding="async" fetchpriority="low" referrerPolicy="no-referrer" onError={function(){ setBad(true); }}
-        style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/> : null}
+    <div data-testid="home-news-thumb" aria-hidden="true" style={{ width:size, height:size, borderRadius:8, flexShrink:0, overflow:"hidden", border:"1px solid " + c.border, boxSizing:"border-box" }}>
+      <NewsPhoto src={n.image} sym={n.sym} title={n.title} link={n.link} w={size - 2} h={size - 2}/>
     </div>
   );
 }

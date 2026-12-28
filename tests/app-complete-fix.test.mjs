@@ -94,7 +94,14 @@ test("News: Indian market news only; right-side picture never empty", async func
   assert.equal(m.isIndianMarketNews({ title:"US markets today: rare earth stocks rise", link:"https://www.livemint.com/market/stock-market-news/c.html" }), false);
   assert.equal(m.isIndianMarketNews({ title:"GMDC shares surge 7.5% on volume spike", link:"https://www.livemint.com/market/stock-market-news/d.html" }), true);
   var hn = read("src/screens/home/HomeLatestNews.jsx");
-  // Dec 28 (his ask): no photo -> the Breakout Pro logo (never an empty box), photo loads lazily.
-  assert.ok(hn.indexOf("<NewsThumb") > 0 && hn.indexOf("<BrandMark size=") > 0 && hn.indexOf("loading=\"lazy\"") > 0);
-  assert.ok(read("src/components/news/NewsCards.jsx").indexOf("return <BrandPhoto box={box}") > 0);
+  // Dec 28 (his ask, later): story photo -> company logo -> story-kind picture; never the app logo.
+  assert.ok(hn.indexOf("<NewsThumb") > 0 && hn.indexOf("<NewsPhoto src={n.image} sym={n.sym}") > 0 && hn.indexOf("BrandMark") < 0);
+  var cards = read("src/components/news/NewsCards.jsx");
+  assert.ok(cards.indexOf("return <CategoryPhoto box={box}") > 0 && cards.indexOf("loading={props.eager ? \"eager\" : \"lazy\"}") > 0);
+  assert.ok(cards.indexOf("BrandMark") < 0 && cards.indexOf("BrandPhoto") < 0, "never the Breakout Pro logo as a news photo");
+  var nc = await import("../src/components/news/NewsCards.jsx").catch(function(){ return null; });
+  if(nc && nc.storyPics){
+    assert.deepEqual(nc.storyPics("https://img.etimg.com/photo/a.cms", "TCS").map(function(x){ return x.kind; }), ["photo", "logo"]);
+    assert.deepEqual(nc.storyPics("", "").length, 0);
+  }
 });

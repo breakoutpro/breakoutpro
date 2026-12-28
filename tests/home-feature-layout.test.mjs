@@ -281,3 +281,13 @@ test("Home index line on phone: fixed Closed/Live pill, slow looping ticker that
   var m = await import("../src/screens/home/HomeIndexStrip.jsx").catch(function(){ return null; });
   if(m) assert.ok(m.tickerSeconds(6) >= 30, "slow: about 6 s per index");
 });
+
+test("Phone index line shows points and %: up green triangle, down red triangle", async function(){
+  var src = read("src/screens/home/HomeIndexStrip.jsx");
+  assert.ok(src.indexOf("if(!wide) pct = changeText(it);") > 0);
+  var m = await import("../src/screens/home/HomeIndexStrip.jsx").catch(function(){ return null; });
+  if(!m) return;
+  assert.equal(m.changeText({ value:25942.1, chgAbs:123.45, chgPct:0.48, digits:2 }), "\u25B2123.45 (+0.48%)");
+  assert.equal(m.changeText({ value:25942.1, chgAbs:-1234.5, chgPct:-4.5, digits:2 }), "\u25BC1,234.50 (-4.50%)");
+  assert.equal(m.changeText({ value:93.35, chgAbs:null, chgPct:0.45, digits:2 }).indexOf("\u25B20.42"), 0);
+});

@@ -255,6 +255,13 @@ test("Marketaux rules: name in headline or summary, aliases, rejected tags count
   var end = t + 86400000;
   while(t < end){ calls++; t += m.mxCacheSeconds(t) * 1000; }
   assert.ok(calls <= 25, "calls on a weekday: " + calls);
+  // fund units / ETFs are not stock tags; one entity counted once
+  var mf = m.mxCheck({ data:[{ title:"Investment environment becomes more complex in 2027, says Axis Mutual Fund", entities:[
+    { symbol:"AXISCBGPG", name:"Axis Mutual Fund", country:"in", type:"mutualfund" }, { symbol:"AXISHETF", name:"Axis Mutual Fund", country:"in", type:"etf" }] }] });
+  assert.deepEqual(mf.items[0].syms, []); assert.equal(mf.kept, 0);
+  var dup = m.mxCheck({ data:[{ title:"Sensex, Nifty rebound in banking stocks", entities:[
+    { symbol:"INDIGO", name:"InterGlobe Aviation Limited", country:"in", type:"equity" }, { symbol:"INDIGO", name:"InterGlobe Aviation Limited", country:"in", type:"equity" }] }] });
+  assert.equal(dup.rejected.length, 1);
   var api = read("api/_lib/marketaux.js");
   assert.ok(api.indexOf("countries=in") > 0 && api.indexOf("entity_types=equity") > 0 && api.indexOf("[marketaux] call") > 0);
   var src = read("api/_lib/marketaux.js") + read("api/news.js");

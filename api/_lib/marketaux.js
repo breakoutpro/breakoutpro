@@ -81,11 +81,14 @@ export function mxCheck(json){
   var kept = 0, rejected = [];
   var items = data.map(function(a){
     var title = String(a.title || ""), text = title + " " + String(a.description || a.snippet || "");
-    var syms = [], names = {};
+    var syms = [], names = {}, seen = {};
     (Array.isArray(a.entities) ? a.entities : []).forEach(function(e){
       if(!e || String(e.country || "").toLowerCase() != "in" || typeof e.symbol != "string") return;
+      // India stocks only: mutual fund units and ETFs (type mutualfund / etf) are no stock tag.
+      if(e.type && String(e.type).toLowerCase() != "equity") return;
       var sym = cleanSym(e.symbol);
-      if(!/^[A-Z0-9][A-Z0-9&-]{0,19}$/.test(sym) || syms.indexOf(sym) >= 0) return;
+      if(!/^[A-Z0-9][A-Z0-9&-]{0,19}$/.test(sym) || seen[sym]) return;
+      seen[sym] = 1;
       if(!storyNames(text, sym, e.name)){ rejected.push(sym + " on: " + title.slice(0, 60)); return; }
       syms.push(sym); names[sym] = String(e.name || ""); kept++;
     });
@@ -97,7 +100,16 @@ export function mxCheck(json){
 export function mxItems(json){ return mxCheck(json).items; }
 
 // The one call to Marketaux (used by the CDN-cached route only).
-export async function fetchMarketaux(env){
+var INFLIGHT = null;
+
+// Two requests on one server at the same moment share one Marketaux call.
+export function fetchMarketaux(env){
+  if(INFLIGHT) return INFLIGHT;
+  INFLIGHT = callMarketaux(env).finally(function(){ INFLIGHT = null; });
+  return INFLIGHT;
+}
+
+async function callMarketaux(env){
   var key = marketauxKey(env);
   if(!key) return { ok:false, reason:"no_key", items:[] };
   var url = "https://api.marketaux.com/v1/news/all?countries=in&filter_entities=true&must_have_entities=true&language=en&limit=3&entity_types=equity&api_token=" + encodeURIComponent(key);

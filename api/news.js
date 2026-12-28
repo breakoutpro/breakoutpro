@@ -229,7 +229,8 @@ export default async function handler(req, res){
   if(q.marketaux == "1"){
     var mxr = await fetchMarketaux();
     var mxs = mxCacheSeconds();
-    res.setHeader("Cache-Control", mxr.ok ? "public, s-maxage=" + mxs : "s-maxage=600");
+    // stale-while-revalidate: when a slot ends, one background refresh, others get the last answer.
+    res.setHeader("Cache-Control", mxr.ok ? "public, s-maxage=" + mxs + ", stale-while-revalidate=600" : "s-maxage=600");
     return res.status(200).json({ ok:mxr.ok, reason:mxr.reason, items:mxr.items });
   }
   if(typeof q.img == "string") return sendPhoto(res, q.img.slice(0, 600), photoWidth(q.w));

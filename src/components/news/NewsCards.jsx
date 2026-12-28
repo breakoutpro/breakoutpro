@@ -74,9 +74,9 @@ export function StockBadge(props){
 // loads a drawn picture of the story's kind (IPO / Results / Market). Never the Breakout Pro logo.
 // Photos load through our server (utils/newsPhoto.js), which keeps a copy, lazily and decoded off
 // the main thread.
-export function storyPics(src, sym){
+export function storyPics(src, sym, w){
   var out = [];
-  var ph = photoSrc(src);
+  var ph = photoSrc(src, w);
   if(ph) out.push({ kind:"photo", url:ph });
   var lg = sym ? logoUrl(sym) : "";
   if(lg) out.push({ kind:"logo", url:lg });
@@ -85,7 +85,7 @@ export function storyPics(src, sym){
 
 export function NewsPhoto(props){
   var c = useTheme().c;
-  var pics = storyPics(props.src, props.sym);
+  var pics = storyPics(props.src, props.sym, typeof props.w == "number" ? props.w : (props.big ? 480 : 160));
   var [at, setAt] = useState(0);
   var box = { width:props.w || "100%", height:props.h, aspectRatio:props.ratio || undefined, borderRadius:props.radius || 0, overflow:"hidden", flexShrink:0, position:"relative", background:c.card2 || c.bg };
   var pic = pics[at];

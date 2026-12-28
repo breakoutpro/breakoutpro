@@ -69,9 +69,10 @@ test("news photos load through our server, only from the publishers' image hosts
   assert.equal(m.photoSrc("https://img.etimg.com/photo/a.cms"), "/api/news?img=" + encodeURIComponent("https://img.etimg.com/photo/a.cms"));
   assert.equal(m.photoSrc(""), "");
   var api = read("api/news.js");
-  assert.ok(api.indexOf("if(typeof q.img == \"string\") return sendPhoto(res, q.img.slice(0, 600));") > 0 && api.indexOf("if(!photoAllowed(url)) return miss();") > 0);
+  assert.ok(api.indexOf("if(typeof q.img == \"string\") return sendPhoto(res, q.img.slice(0, 600), photoWidth(q.w));") > 0 && api.indexOf("if(!photoAllowed(url)) return miss();") > 0);
   assert.ok(read("src/screens/home/HomeLatestNews.jsx").indexOf("<NewsPhoto src={n.image}") > 0);
-  assert.ok(read("src/components/news/NewsCards.jsx").indexOf("var ph = photoSrc(src);") > 0);
+  assert.ok(read("src/components/news/NewsCards.jsx").indexOf("var ph = photoSrc(src, w);") > 0);
+  assert.equal(m.photoSrc("https://img.etimg.com/photo/a.cms", 72), "/api/news?img=" + encodeURIComponent("https://img.etimg.com/photo/a.cms") + "&w=144");
   assert.ok(api.indexOf("s-maxage=604800") > 0, "our server keeps each photo a week");
 });
 

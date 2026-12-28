@@ -26,6 +26,7 @@ import { brandMarkDataUri } from "../../../src/brand/brandMark.js";
 import { storyCategory, categorySvg, CATEGORY_LABEL } from "../../../src/news/categoryArt.js";
 import { publicBase } from "./publish.js";
 import { renderPng } from "./poster.js";
+import { jpegPhoto } from "../imageShrink.js";
 
 export var SHARE_W = 1200, SHARE_H = 630;
 var STORY_HOSTS = ["economictimes.indiatimes.com", "www.livemint.com", "www.moneycontrol.com", "m.economictimes.com"];
@@ -158,17 +159,20 @@ async function imageUri(url, maxBytes, log){
     var r = await fetch(url, { redirect:"follow", headers:{ "User-Agent":"Mozilla/5.0 (compatible; BreakoutProBot/1.0; +https://breakoutpro.in)", "Accept":"image/jpeg,image/png;q=0.9" }, signal:ctl ? ctl.signal : undefined });
     if(!r || !r.ok){ if(log) log.push(url.split("?")[0] + ": http " + (r ? r.status : "none")); return ""; }
     var type = String(r.headers.get("content-type") || "").toLowerCase().split(";")[0].trim();
-    if(type != "image/jpeg" && type != "image/png" && type != "image/jpg"){ if(log) log.push(url.split("?")[0] + ": type " + type); return ""; }
+    if(type.indexOf("image/") != 0 || type.indexOf("svg") >= 0){ if(log) log.push(url.split("?")[0] + ": type " + type); return ""; }
     var buf = Buffer.from(await r.arrayBuffer());
-    if(!buf.length || buf.length > maxBytes) return "";
-    return "data:" + (type == "image/png" ? "image/png" : "image/jpeg") + ";base64," + buf.toString("base64");
+    if(!buf.length || buf.length > maxBytes){ if(log) log.push(url.split("?")[0] + ": size " + buf.length); return ""; }
+    if(type == "image/jpeg" || type == "image/jpg" || type == "image/png") return "data:" + (type == "image/png" ? "image/png" : "image/jpeg") + ";base64," + buf.toString("base64");
+    // WebP / AVIF (Economic Times): re-encoded as JPEG on our server, which the renderer can draw.
+    var jp = await jpegPhoto(buf, SHARE_W, 556);
+    if(!jp){ if(log) log.push(url.split("?")[0] + ": could not convert " + type); return ""; }
+    return "data:image/jpeg;base64," + jp.toString("base64");
   }catch(e){ if(log) log.push(url.split("?")[0] + ": error"); return ""; }
   finally{ if(timer) clearTimeout(timer); }
 }
 
-// The renderer draws only JPEG / PNG. Economic Times serves its photos as AVIF / WebP, but its
-// /thumb/ address gives a JPEG of the same photo, so that is asked for first. Its image server picks
-// WebP for a phone browser, so the request names itself as a plain bot that asks for JPEG.
+// The renderer draws only JPEG / PNG. Economic Times serves its photos as WebP; its /thumb/ address
+// gives the same photo at the share picture's size, so that is asked for first (and re-encoded).
 export function jpegVariants(url){
   var m = /^https:\/\/img\.etimg\.com\/photo\/msid-(\d+)(?:,imgsize-(\d+))?\.cms$/i.exec(String(url || ""));
   if(!m) return [url];

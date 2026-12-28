@@ -24,6 +24,10 @@ export function photoAllowed(url){
 }
 
 // The address the app loads a story photo from ("" when there is no usable photo).
-export function photoSrc(url){
-  return photoAllowed(url) ? "/api/news?img=" + encodeURIComponent(url) : "";
+// Dec 28: w = the width the card shows (CSS px); the server sends a small copy (2x for sharp
+// phones), so a list of thumbnails stays light.
+export function photoSrc(url, w){
+  if(!photoAllowed(url)) return "";
+  var n = Math.round(Number(w) * 2);
+  return "/api/news?img=" + encodeURIComponent(url) + (n > 0 ? "&w=" + n : "");
 }

@@ -30,6 +30,7 @@
 // Rules: no backtick, no triple-equals, ASCII only.
 
 import { fillPhotos } from "./_lib/newsPhotoFill.js";
+import { shrinkPhoto, photoWidth } from "./_lib/imageShrink.js";
 import * as indian from "./_lib/providers/indianapi.js";
 import { filterIndianMarketNews, dropAdviceHeadlines } from "./_lib/newsScope.js";
 import { MARKET_FEEDS, stockSearchUrl, fetchFeed, mergeItems, stockKeywords, mentionsStock } from "./_lib/rss.js";
@@ -178,7 +179,7 @@ async function indianFallback(){
 var PHOTO_MAX = 3000000;
 
 // The publisher's story photo, passed through (only the allowed image hosts). Never a stand-in.
-async function sendPhoto(res, url){
+async function sendPhoto(res, url, width){
   var miss = function(){ res.setHeader("Cache-Control", "s-maxage=600"); return res.status(404).json({ ok:false, reason:"no_photo" }); };
   if(!photoAllowed(url)) return miss();
   var ctl = typeof AbortController != "undefined" ? new AbortController() : null;
@@ -190,6 +191,10 @@ async function sendPhoto(res, url){
     if(type.indexOf("image/") != 0 || type.indexOf("svg") >= 0) return miss();
     var buf = Buffer.from(await r.arrayBuffer());
     if(!buf.length || buf.length > PHOTO_MAX) return miss();
+    // Dec 28 (his ask: "chinna size"): a card asks for the width it shows; the photo is shrunk to
+    // a small WebP once and kept. If shrinking cannot run, the original photo is sent.
+    var small = width ? await shrinkPhoto(buf, width) : null;
+    if(small && small.length < buf.length){ buf = small; type = "image/webp"; }
     res.setHeader("Content-Type", type);
     // Dec 28 (his ask: "photo mana server lo cache chesi ivvu"): our server (Vercel CDN) keeps each
     // photo 7 days, so the publisher is asked once, not on every view. WebP/JPEG/PNG only, so the
@@ -212,7 +217,7 @@ export default async function handler(req, res){
   var q = req.query || {};
   var sym = typeof q.sym == "string" ? q.sym.trim().toUpperCase() : "";
   var name = typeof q.name == "string" ? q.name.trim().slice(0, 80) : "";
-  if(typeof q.img == "string") return sendPhoto(res, q.img.slice(0, 600));
+  if(typeof q.img == "string") return sendPhoto(res, q.img.slice(0, 600), photoWidth(q.w));
   if(typeof q.logo == "string"){
     var ls = q.logo.trim().toUpperCase();
     if(!/^[A-Z0-9][A-Z0-9&-]{0,19}$/.test(ls)) return noLogo(res);

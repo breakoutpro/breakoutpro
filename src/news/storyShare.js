@@ -31,7 +31,9 @@ export function shareTexts(n, url){
   var u = url || (n && n.link) || "https://breakoutpro.in";
   return {
     url:u,
-    whatsapp:title + "\n\n" + u,
+    // Dec 28 (his ask: "rendu sarlu vaddhu"): the preview card already shows the headline, so a
+    // story link goes alone; only a plain publisher link (no preview card of ours) keeps the headline.
+    whatsapp:url ? u : title + "\n\n" + u,
     telegram:{ url:u, text:title },
     twitter:title.slice(0, 200) + " " + u,
     copy:title + "\n" + u

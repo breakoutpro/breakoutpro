@@ -157,7 +157,8 @@ test("news share: one story link + share picture per story; the server, not the 
   var cfg = read("vercel.json");
   assert.ok(cfg.indexOf("\"/story/:id\"") > 0 && cfg.indexOf("\"/story-img/:id\"") > 0);
   var share = await import("../src/news/storyShare.js");
-  assert.equal(share.shareTexts({ title:"T", link:"https://www.livemint.com/a" }, u.url).whatsapp, "T\n\n" + u.url);
+  assert.equal(share.shareTexts({ title:"T", link:"https://www.livemint.com/a" }, u.url).whatsapp, u.url, "headline once: the card shows it");
+  assert.equal(share.shareTexts({ title:"T", link:"https://www.livemint.com/a" }, null).whatsapp, "T\n\nhttps://www.livemint.com/a");
 });
 
 test("news photo order: feed photo, story page photo, company logo, story-kind picture", async function(){

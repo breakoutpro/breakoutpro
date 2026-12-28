@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useMarketData } from "../../state/MarketDataContext.jsx";
 import { useGiftNifty } from "../../hooks/useGiftNifty";
@@ -18,6 +18,10 @@ import { useFastIndexQuotes, withFastPrices } from "../../hooks/useFastIndexQuot
 // DATA: the ONE app-wide market store (same values as every other screen) through
 // state/marketTickerModel.js. GIFT NIFTY: its own NSE IX feed; with no real value it is left
 // out, never a number. An index with no value yet reads "--".
+// Dec 28 (his ask, phone only): a small fixed pill on the left - red dot + "Closed", or green
+// dot + "Live" while the market is open, no date - and the indexes beside it move slowly to the
+// left as a ticker that loops with no gap or jump (two copies of the row, moved by exactly one
+// copy). A finger on it stops it; lifting the finger starts it again. Laptop stays as it was.
 // props: setTab, wide (laptop / desktop padding)
 // Rules: no backtick, no triple-equals, ASCII only.
 
@@ -35,11 +39,22 @@ export function stripItems(all){
   });
 }
 
+// Seconds for one full loop: slow enough to read, about 6 s per index.
+export function tickerSeconds(n){ return Math.max(18, (n || 0) * 6); }
+
+var TICKER_CSS = "@keyframes bpTicker{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}" +
+  "[data-bp-ticker]{animation:bpTicker var(--bp-dur) linear infinite;will-change:transform}" +
+  "[data-bp-ticker][data-paused='1']{animation-play-state:paused}" +
+  "@media (prefers-reduced-motion: reduce){[data-bp-ticker]{animation:none}}";
+
 export default function HomeIndexStrip(props){
   var c = useTheme().c;
   var mm = useMarketData();
   var gift = useGiftNifty();
   var [now, setNow] = useState(Date.now());
+  var [held, setHeld] = useState(false);
+  var boxRef = useRef(null);
+  var touchAt = useRef(0), longHold = useRef(false), lastTouch = useRef(0);
   useEffect(function(){ var id = setInterval(function(){ setNow(Date.now()); }, 15000); return function(){ clearInterval(id); }; }, []);
   var failed = mm && (mm.status == "error" || mm.status == "offline") && !mm.data;
   // Dec 28 (his ask): the prices move in place every few seconds (hooks/useFastIndexQuotes.js).
@@ -60,27 +75,60 @@ export default function HomeIndexStrip(props){
     if(it.key == "USDINR"){ if(props.setTab) props.setTab("markets"); return; }
     try{ window.dispatchEvent(new CustomEvent("bp_open_index", { detail:{ key:it.key, label:it.label, value:it.value, pct:it.chgPct } })); }catch(e){}
   };
+  var cell = function(it, dup){
+    var has = it.value != null;
+    var dir = has ? changeDir(it.chgAbs, it.chgPct) : 0;
+    if(it.key == "VIX") dir = -dir; // VIX up = red, as on the old cards
+    var col = dir > 0 ? UP : (dir < 0 ? DOWN : "#AEB7C6");
+    var pct = it.chgPct == null ? "" : (it.chgPct > 0 ? "+" : "") + it.chgPct.toFixed(2) + "%";
+    var val = has ? fmtPrice(it.value, it.digits) : "--";
+    return (
+      <button key={(dup ? "d-" : "") + it.key} type="button" data-testid={dup ? null : "strip-" + it.key} aria-hidden={dup ? "true" : null} tabIndex={dup ? -1 : null}
+        onClick={function(){ if(longHold.current){ longHold.current = false; return; } open(it); }} title={it.label}
+        style={{flex:"0 0 auto",display:"flex",alignItems:"baseline",gap:wide ? 4 : 6,background:"none",border:"none",borderLeft:"1px solid #3A4558",padding:wide ? "0 5px" : "0 10px",height:"100%",alignSelf:"stretch",alignContent:"center",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",color:"#FFFFFF",fontVariantNumeric:"tabular-nums"}}>
+        <span style={{alignSelf:"center",fontSize:wide ? 11 : 11.5,fontWeight:800,color:"#AEB7C6"}}>{it.label}</span>
+        <span style={{alignSelf:"center",fontSize:wide ? 12 : 13,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6"}}>{val}</span>
+        {pct ? <span style={{alignSelf:"center",fontSize:wide ? 11.5 : 12,fontWeight:800,color:col}}>{pct}</span> : null}
+      </button>
+    );
+  };
+  var shell = {background:bg,borderBottom:"1px solid " + (dark ? "#33405A" : "#14181F"),width:"100%",boxSizing:"border-box"};
+  if(wide){
+    return (
+      <section data-testid="home-index-strip" aria-label="Index prices" style={shell}>
+        <div data-testid="home-index-scroll" style={{display:"flex",alignItems:"center",gap:0,overflowX:"auto",scrollbarWidth:"none",WebkitOverflowScrolling:"touch",padding:"0 8px",height:34,justifyContent:"space-between"}}>
+          {stamp ? <span data-testid="top-sec-stamp" style={{flex:"0 0 auto",fontSize:11,fontWeight:800,color:stamp.charAt(0) == "L" ? UP : "#AEB7C6",whiteSpace:"nowrap",padding:"0 6px 0 2px"}}>{stamp}</span> : null}
+          {items.map(function(it){ return cell(it, false); })}
+        </div>
+      </section>
+    );
+  }
+  // Phone: fixed pill + looping ticker.
+  var live = marketOpen();
+  // A finger held to read (longer than a tap) stops the ticker and does not open the index page
+  // when it is lifted; a quick tap still opens it.
+  var pause = function(){ touchAt.current = Date.now(); longHold.current = false; setHeld(true); };
+  var play = function(){ longHold.current = touchAt.current > 0 && Date.now() - touchAt.current > 350; touchAt.current = 0; setHeld(false); };
+  // A phone sends mouse events right after the touch ones: those are skipped.
+  var tStart = function(){ lastTouch.current = Date.now(); pause(); };
+  var tEnd = function(){ lastTouch.current = Date.now(); play(); };
+  var mouse = function(fn){ return function(){ if(Date.now() - lastTouch.current > 1000) fn(); }; };
   return (
-    <section data-testid="home-index-strip" aria-label="Index prices"
-      style={{background:bg,borderBottom:"1px solid " + (dark ? "#33405A" : "#14181F"),width:"100%",boxSizing:"border-box"}}>
-      <div data-testid="home-index-scroll" style={{display:"flex",alignItems:"center",gap:0,overflowX:"auto",scrollbarWidth:"none",WebkitOverflowScrolling:"touch",padding:wide ? "0 8px" : "0 6px",height:wide ? 34 : 36,justifyContent:wide ? "space-between" : "flex-start"}}>
-        {stamp ? <span data-testid="top-sec-stamp" style={{flex:"0 0 auto",fontSize:11,fontWeight:800,color:stamp.charAt(0) == "L" ? UP : "#AEB7C6",whiteSpace:"nowrap",padding:wide ? "0 6px 0 2px" : "0 8px 0 4px"}}>{stamp}</span> : null}
-        {items.map(function(it){
-          var has = it.value != null;
-          var dir = has ? changeDir(it.chgAbs, it.chgPct) : 0;
-          if(it.key == "VIX") dir = -dir; // VIX up = red, as on the old cards
-          var col = dir > 0 ? UP : (dir < 0 ? DOWN : "#AEB7C6");
-          var pct = it.chgPct == null ? "" : (it.chgPct > 0 ? "+" : "") + it.chgPct.toFixed(2) + "%";
-          var val = has ? fmtPrice(it.value, it.digits) : "--";
-          return (
-            <button key={it.key} type="button" data-testid={"strip-" + it.key} onClick={function(){ open(it); }} title={it.label}
-              style={{flex:"0 0 auto",display:"flex",alignItems:"baseline",gap:wide ? 4 : 6,background:"none",border:"none",borderLeft:"1px solid #3A4558",padding:wide ? "0 5px" : "0 10px",height:"100%",alignSelf:"stretch",alignContent:"center",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",color:"#FFFFFF",fontVariantNumeric:"tabular-nums"}}>
-              <span style={{alignSelf:"center",fontSize:wide ? 11 : 11.5,fontWeight:800,color:"#AEB7C6"}}>{it.label}</span>
-              <span style={{alignSelf:"center",fontSize:wide ? 12 : 13,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6"}}>{val}</span>
-              {pct ? <span style={{alignSelf:"center",fontSize:wide ? 11.5 : 12,fontWeight:800,color:col}}>{pct}</span> : null}
-            </button>
-          );
-        })}
+    <section data-testid="home-index-strip" aria-label="Index prices" style={Object.assign({}, shell, {display:"flex",alignItems:"center",height:36,overflow:"hidden"})}>
+      <style>{TICKER_CSS}</style>
+      <span data-testid="strip-status" style={{flex:"0 0 auto",display:"flex",alignItems:"center",gap:5,padding:"0 8px 0 10px",height:"100%",fontSize:11,fontWeight:800,color:live ? UP : "#AEB7C6",whiteSpace:"nowrap",background:bg,position:"relative",zIndex:1}}>
+        <span aria-hidden="true" style={{width:7,height:7,borderRadius:"50%",background:live ? UP : DOWN,display:"inline-block"}}/>
+        {live ? "Live" : "Closed"}
+      </span>
+      <div data-testid="home-index-scroll" ref={boxRef}
+        onTouchStart={tStart} onTouchEnd={tEnd} onTouchCancel={tEnd}
+        onMouseDown={mouse(pause)} onMouseUp={mouse(play)} onMouseLeave={mouse(play)}
+        style={{flex:"1 1 auto",minWidth:0,height:"100%",overflow:"hidden",position:"relative"}}>
+        <div data-bp-ticker="1" data-testid="home-index-track" data-paused={held ? "1" : "0"}
+          style={{display:"flex",width:"max-content",height:"100%","--bp-dur":tickerSeconds(items.length) + "s"}}>
+          {items.map(function(it){ return cell(it, false); })}
+          {items.map(function(it){ return cell(it, true); })}
+        </div>
       </div>
     </section>
   );

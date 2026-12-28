@@ -268,3 +268,13 @@ test("Marketaux rules: name in headline or summary, aliases, rejected tags count
   assert.ok(src.indexOf("MARKETAUX_API_KEY") > 0 && !/api_token=[A-Za-z0-9]{8,}/.test(src), "no key written in code");
   assert.ok(read("api/news.js").indexOf("\"public, s-maxage=\" + mxs") > 0);
 });
+
+test("Home index line on phone: fixed Closed/Live pill, slow looping ticker that stops under a finger; laptop as before", async function(){
+  var src = read("src/screens/home/HomeIndexStrip.jsx");
+  assert.ok(src.indexOf("live ? \"Live\" : \"Closed\"") > 0, "pill says Live or Closed, no date");
+  assert.ok(src.indexOf("translate3d(-50%,0,0)") > 0 && src.indexOf("items.map(function(it){ return cell(it, true); })") > 0, "two copies moved by one copy: no gap, no jump");
+  assert.ok(src.indexOf("onTouchStart={tStart}") > 0 && src.indexOf("animation-play-state:paused") > 0, "finger stops it");
+  assert.ok(src.indexOf("if(wide){") > 0 && src.indexOf("data-testid=\"top-sec-stamp\"") > 0, "laptop keeps its line");
+  var m = await import("../src/screens/home/HomeIndexStrip.jsx").catch(function(){ return null; });
+  if(m) assert.ok(m.tickerSeconds(6) >= 30, "slow: about 6 s per index");
+});

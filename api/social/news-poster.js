@@ -30,7 +30,7 @@
 import { verifySession } from "../_lib/alertAuth.js";
 import { buildPayload, buildDailyPayload, payloadPng, payloadCaptions, publishPayload, studioCopy } from "../_lib/social/engine.js";
 import { signPayload, verifyPayload, publicStatus, openSocialStore } from "../_lib/social/publish.js";
-import { findStory, storyUrls, linkFromId, storyHtml, storyPng } from "../_lib/social/newsShare.js";
+import { findStory, storyUrls, linkFromId, storyHtml, storyPng, storyPicture } from "../_lib/social/newsShare.js";
 
 function bearer(req){
   var h = req && req.headers ? String(req.headers["authorization"] || "") : "";
@@ -75,6 +75,7 @@ export default async function handler(req, res){
         var sl = linkFromId(q.id);
         var st = sl ? await findStory(sl) : null;
         if(!st){ res.setHeader("Cache-Control", "s-maxage=60"); return res.status(404).json({ ok:false, reason:"story_not_found" }); }
+        if(q.storyimg == "1" && q.why == "1"){ var wl = []; var wp = await storyPicture(st, undefined, wl); res.setHeader("Cache-Control", "no-store"); return res.status(200).json({ ok:true, kind:wp.kind, photo:st.i, tried:wl }); }
         if(q.storyimg == "1") return sendPng(res, await storyPng(st), "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800");
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");

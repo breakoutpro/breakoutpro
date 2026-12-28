@@ -151,18 +151,18 @@ function col(style, children){ return h("div", Object.assign({ display:"flex", f
 function text(style, s){ return h("div", Object.assign({ display:"flex" }, style), String(s)); }
 
 // An image as a data URI (PNG / JPEG only, what the renderer can draw), or "".
-async function imageUri(url, maxBytes){
+async function imageUri(url, maxBytes, log){
   var ctl = typeof AbortController != "undefined" ? new AbortController() : null;
   var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 6000) : null;
   try{
     var r = await fetch(url, { redirect:"follow", headers:{ "User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Accept":"image/jpeg,image/png;q=0.9" }, signal:ctl ? ctl.signal : undefined });
-    if(!r || !r.ok) return "";
+    if(!r || !r.ok){ if(log) log.push(url.split("?")[0] + ": http " + (r ? r.status : "none")); return ""; }
     var type = String(r.headers.get("content-type") || "").toLowerCase().split(";")[0].trim();
-    if(type != "image/jpeg" && type != "image/png" && type != "image/jpg") return "";
+    if(type != "image/jpeg" && type != "image/png" && type != "image/jpg"){ if(log) log.push(url.split("?")[0] + ": type " + type); return ""; }
     var buf = Buffer.from(await r.arrayBuffer());
     if(!buf.length || buf.length > maxBytes) return "";
     return "data:" + (type == "image/png" ? "image/png" : "image/jpeg") + ";base64," + buf.toString("base64");
-  }catch(e){ return ""; }
+  }catch(e){ if(log) log.push(url.split("?")[0] + ": error"); return ""; }
   finally{ if(timer) clearTimeout(timer); }
 }
 
@@ -176,13 +176,13 @@ export function jpegVariants(url){
 }
 
 // The picture for one story, in his order: { kind:"photo"|"logo"|"category", uri }.
-export async function storyPicture(p, env){
+export async function storyPicture(p, env, log){
   var photo = "";
   var tries = photoAllowed(p.i) ? jpegVariants(p.i) : [];
-  for(var k = 0; k < tries.length && !photo; k++) photo = await imageUri(tries[k], 3000000);
+  for(var k = 0; k < tries.length && !photo; k++) photo = await imageUri(tries[k], 3000000, log);
   if(photo) return { kind:"photo", uri:photo };
   if(p.y && logoDomain(p.y)){
-    var logo = await imageUri(publicBase(env) + "/api/news?logo=" + encodeURIComponent(p.y), 300000);
+    var logo = await imageUri(publicBase(env) + "/api/news?logo=" + encodeURIComponent(p.y), 300000, log);
     if(logo) return { kind:"logo", uri:logo };
   }
   var cat = storyCategory(p.t, p.l);

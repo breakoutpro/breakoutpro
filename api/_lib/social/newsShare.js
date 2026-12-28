@@ -155,7 +155,7 @@ async function imageUri(url, maxBytes, log){
   var ctl = typeof AbortController != "undefined" ? new AbortController() : null;
   var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 6000) : null;
   try{
-    var r = await fetch(url, { redirect:"follow", headers:{ "User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Accept":"image/jpeg,image/png;q=0.9" }, signal:ctl ? ctl.signal : undefined });
+    var r = await fetch(url, { redirect:"follow", headers:{ "User-Agent":"Mozilla/5.0 (compatible; BreakoutProBot/1.0; +https://breakoutpro.in)", "Accept":"image/jpeg,image/png;q=0.9" }, signal:ctl ? ctl.signal : undefined });
     if(!r || !r.ok){ if(log) log.push(url.split("?")[0] + ": http " + (r ? r.status : "none")); return ""; }
     var type = String(r.headers.get("content-type") || "").toLowerCase().split(";")[0].trim();
     if(type != "image/jpeg" && type != "image/png" && type != "image/jpg"){ if(log) log.push(url.split("?")[0] + ": type " + type); return ""; }
@@ -167,7 +167,8 @@ async function imageUri(url, maxBytes, log){
 }
 
 // The renderer draws only JPEG / PNG. Economic Times serves its photos as AVIF / WebP, but its
-// /thumb/ address gives a JPEG of the same photo, so that is asked for first.
+// /thumb/ address gives a JPEG of the same photo, so that is asked for first. Its image server picks
+// WebP for a phone browser, so the request names itself as a plain bot that asks for JPEG.
 export function jpegVariants(url){
   var m = /^https:\/\/img\.etimg\.com\/photo\/msid-(\d+)(?:,imgsize-(\d+))?\.cms$/i.exec(String(url || ""));
   if(!m) return [url];

@@ -291,3 +291,8 @@ test("Phone index line shows points and %: up green triangle, down red triangle"
   assert.equal(m.changeText({ value:25942.1, chgAbs:-1234.5, chgPct:-4.5, digits:2 }), "\u25BC1,234.50 (-4.50%)");
   assert.equal(m.changeText({ value:93.35, chgAbs:null, chgPct:0.45, digits:2 }).indexOf("\u25B20.42"), 0);
 });
+
+test("VIX on the index line: up red, down green, arrow shows the move", function(){
+  var src = read("src/screens/home/HomeIndexStrip.jsx");
+  assert.ok(src.indexOf("if(it.key == \"VIX\") dir = -dir;") > 0 && src.indexOf("if(!wide) pct = changeText(it);") > 0);
+});

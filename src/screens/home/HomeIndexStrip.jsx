@@ -23,7 +23,8 @@ import { useFastIndexQuotes, withFastPrices } from "../../hooks/useFastIndexQuot
 // left as a ticker that loops with no gap or jump (two copies of the row, moved by exactly one
 // copy). A finger on it stops it; lifting the finger starts it again. Laptop stays as it was.
 // Dec 28 (his ask, phone line): every index shows points and %: NIFTY 25,942.10 (up) 123.45 (+0.48%),
-// green with an up triangle when it rose, red with a down triangle when it fell (VIX too).
+// green with an up triangle when it rose, red with a down triangle when it fell. VIX colours are
+// the other way round (up red, down green); its arrow still shows the move.
 // props: setTab, wide (laptop / desktop padding)
 // Rules: no backtick, no triple-equals, ASCII only.
 
@@ -91,7 +92,8 @@ export default function HomeIndexStrip(props){
   var cell = function(it, dup){
     var has = it.value != null;
     var dir = has ? changeDir(it.chgAbs, it.chgPct) : 0;
-    if(it.key == "VIX" && wide) dir = -dir; // laptop: VIX up = red, as on the old cards
+    // VIX up = red, down = green (his Dec 28 rule); the arrow still points the way VIX moved.
+    if(it.key == "VIX") dir = -dir;
     var col = dir > 0 ? UP : (dir < 0 ? DOWN : "#AEB7C6");
     var pct = it.chgPct == null ? "" : (it.chgPct > 0 ? "+" : "") + it.chgPct.toFixed(2) + "%";
     if(!wide) pct = changeText(it);

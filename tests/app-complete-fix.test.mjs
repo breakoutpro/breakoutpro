@@ -94,5 +94,7 @@ test("News: Indian market news only; right-side picture never empty", async func
   assert.equal(m.isIndianMarketNews({ title:"US markets today: rare earth stocks rise", link:"https://www.livemint.com/market/stock-market-news/c.html" }), false);
   assert.equal(m.isIndianMarketNews({ title:"GMDC shares surge 7.5% on volume spike", link:"https://www.livemint.com/market/stock-market-news/d.html" }), true);
   var hn = read("src/screens/home/HomeLatestNews.jsx");
-  assert.ok(hn.indexOf("<NewsThumb") > 0 && hn.indexOf("n.sym ? <StockLogo") > 0 && hn.indexOf(": <SourceLogo item={n}") > 0);
+  // Dec 28 (his ask): no photo -> the Breakout Pro logo (never an empty box), photo loads lazily.
+  assert.ok(hn.indexOf("<NewsThumb") > 0 && hn.indexOf("<BrandMark size=") > 0 && hn.indexOf("loading=\"lazy\"") > 0);
+  assert.ok(read("src/components/news/NewsCards.jsx").indexOf("return <BrandPhoto box={box}") > 0);
 });

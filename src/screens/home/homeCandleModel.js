@@ -1,6 +1,6 @@
 // BreakoutPro - screens/home/homeCandleModel.js
-// Dec 28 (his ask): "Candle Psychology" on Home - what NIFTY's own candle of the session says,
-// read from its real open, high, low and last price (the ONE market store, data.indices.NIFTY).
+// Dec 28 (his ask): "Candle Psychology" on Home - what the index's own candle of the session says,
+// read from its real open, high, low and last price (the ONE market store, data.indices).
 // Pure functions (no React, no fetching), so the tests can import them.
 // The words describe what price did in the session (education). They are not a call to buy or
 // sell and they do not say what comes next.
@@ -48,9 +48,20 @@ var TEXT = {
 
 function lvl(v){ return Math.round(v).toLocaleString("en-IN"); }
 
+// Dec 28 (his ask): the card turns through NIFTY, SENSEX and BANK NIFTY.
+export var CANDLE_KEYS = ["NIFTY", "SENSEX", "BANKNIFTY"];
+export var CANDLE_NAMES = { NIFTY:"NIFTY", SENSEX:"SENSEX", BANKNIFTY:"BANK NIFTY" };
+
+// The candles the card can show, in his order; an index without a real candle is left out.
+export function indexCandles(data){
+  return CANDLE_KEYS.map(function(k){ var x = indexCandle(data, k); return x ? Object.assign({ key:k, label:CANDLE_NAMES[k] }, x) : null; }).filter(Boolean);
+}
+
 // data = the market store payload ({ indices:{ NIFTY:{ open, high, low, ltp } } }).
-export function niftyCandle(data){
-  var q = data && data.indices ? data.indices.NIFTY : null;
+export function niftyCandle(data){ return indexCandle(data, "NIFTY"); }
+
+export function indexCandle(data, key){
+  var q = data && data.indices ? data.indices[key] : null;
   if(!q) return null;
   var s = candleShape(q.open, q.high, q.low, q.ltp);
   if(!s) return null;

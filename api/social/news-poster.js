@@ -16,6 +16,10 @@
 // GET  /api/social/news-poster?d=...&sig=...        PNG of one signed poster (the link sent to
 //                                                    Telegram / the social webhook); unsigned or
 //                                                    altered content is refused
+// GET  /api/social/news-poster?kind=sharelink&link=<story>  Dec 28: a signed share link and share
+//                                                    picture for one news story (newsShare.js)
+// GET  /story/<d>/<sig>      -> ?story=1&d=&sig=     that story's page (OG tags for WhatsApp)
+// GET  /story-img/<d>/<sig>  -> ?storyimg=1&d=&sig=  its 1200 x 630 share picture
 // POST /api/social/news-poster  { action:"status" }                    admin only
 // POST /api/social/news-poster  { action:"postNow", d, sig, dryRun }   admin only - posts that exact
 //                                                    poster to Telegram + SOCIAL_WEBHOOK_URL now
@@ -26,6 +30,7 @@
 import { verifySession } from "../_lib/alertAuth.js";
 import { buildPayload, buildDailyPayload, payloadPng, payloadCaptions, publishPayload, studioCopy } from "../_lib/social/engine.js";
 import { signPayload, verifyPayload, publicStatus, openSocialStore } from "../_lib/social/publish.js";
+import { findStory, storyUrls, openStory, storyHtml, storyPng } from "../_lib/social/newsShare.js";
 
 function bearer(req){
   var h = req && req.headers ? String(req.headers["authorization"] || "") : "";
@@ -58,6 +63,24 @@ export default async function handler(req, res){
   var q = req.query || {};
   try{
     if(req.method == "GET"){
+      // Dec 28 (his ask): one share picture + one story page per news story (WhatsApp preview).
+      if(q.kind == "sharelink"){
+        var sp = await findStory(String(q.link || "").slice(0, 600));
+        var su = sp ? storyUrls(sp) : null;
+        res.setHeader("Cache-Control", su ? "public, s-maxage=3600, stale-while-revalidate=86400" : "s-maxage=60");
+        if(!su) return res.status(200).json({ ok:false, reason:sp ? "no_signing_key" : "story_not_found" });
+        return res.status(200).json({ ok:true, url:su.url, image:su.image, title:sp.t, source:sp.s });
+      }
+      if(q.story == "1" || q.storyimg == "1"){
+        var st = openStory(q.d, q.sig);
+        if(!st){ res.setHeader("Cache-Control", "s-maxage=60"); return res.status(404).json({ ok:false, reason:"bad_signature" }); }
+        if(q.storyimg == "1") return sendPng(res, await storyPng(st), "public, max-age=86400, s-maxage=604800, immutable");
+        var urls = storyUrls(st);
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+        res.statusCode = 200;
+        return res.end(storyHtml(st, urls));
+      }
       if(q.d || q.sig){
         var p = verifyPayload(String(q.d || ""), String(q.sig || ""));
         if(!validPayload(p)) return res.status(403).json({ ok:false, reason:"bad_signature" });

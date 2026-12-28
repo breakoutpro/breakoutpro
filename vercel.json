@@ -4,7 +4,9 @@
     { "source": "/api/history", "destination": "/api/market?action=history" },
     { "source": "/api/dhan-token", "destination": "/api/market?action=dhanToken" },
     { "source": "/api/angelone", "destination": "/api/market?action=angelone" },
-    { "source": "/api/dhan-token-refresh", "destination": "/api/cron/renew-dhan-token" }
+    { "source": "/api/dhan-token-refresh", "destination": "/api/cron/renew-dhan-token" },
+    { "source": "/story/:d/:sig", "destination": "/api/social/news-poster?story=1&d=:d&sig=:sig" },
+    { "source": "/story-img/:d/:sig", "destination": "/api/social/news-poster?storyimg=1&d=:d&sig=:sig" }
   ],
   "crons": [
     { "path": "/api/cron/renew-dhan-token", "schedule": "0 2 * * *" },

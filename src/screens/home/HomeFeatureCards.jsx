@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { shell, Caption, WRAP, brkHead } from "./HomeRangeMoodRow";
 import { fmtLevel } from "./homeRangeMoodModel";
@@ -131,23 +132,55 @@ function CandleSvg(props){
   );
 }
 
+// Dec 28 (his ask): the card turns NIFTY -> SENSEX -> BANK NIFTY every 5 seconds. A tap on the card
+// stops it on the one shown (so it can be read), a second tap starts it again; three small dots
+// under it show which index is on, and a tap on a dot shows that one (and stops). The card's name
+// opens the Candle Psychology page.
+export var CANDLE_ROTATE_MS = 5000;
 export function CandleCard(props){
-  var c = props.c, k = props.k, wide = props.wide;
+  var c = props.c, wide = props.wide;
+  var list = props.list || [];
+  var [i, setI] = useState(0);
+  var [paused, setPaused] = useState(false);
+  var n = list.length;
+  useEffect(function(){
+    if(paused || n < 2) return undefined;
+    var id = setInterval(function(){ setI(function(x){ return (x + 1) % n; }); }, CANDLE_ROTATE_MS);
+    return function(){ clearInterval(id); };
+  }, [paused, n]);
+  if(!n) return null;
+  var k = list[i % n];
   var col = k.green ? c.up : c.down;
   return (
-    <button type="button" data-testid="home-candle-card" onClick={props.go} title="Candle Psychology" style={cardStyle(c, wide)}>
-      <Caption c={c} text="Candle Psychology"/>
+    <div data-testid="home-candle-card" data-index={k.key} data-paused={paused ? "1" : "0"} role="group" aria-label="Candle Psychology"
+      onClick={function(){ setPaused(function(p){ return !p; }); }} title={paused ? "Tap to start turning again" : "Tap to stop on this one"}
+      style={Object.assign(cardStyle(c, wide), { cursor:"pointer", userSelect:"none" })}>
+      <span style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:8}}>
+        <button type="button" data-testid="home-candle-open" onClick={function(e){ e.stopPropagation(); if(props.go) props.go(); }}
+          style={{background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",textAlign:"left",minWidth:0}}><Caption c={c} text="Candle Psychology"/></button>
+        {paused ? <span data-testid="home-candle-paused" style={{fontSize:11,fontWeight:700,color:c.text3,whiteSpace:"nowrap"}}>Paused</span> : null}
+      </span>
       <span style={{display:"flex",gap:10,alignItems:"center",marginTop:3,minWidth:0}}>
         <CandleSvg k={k} c={c} h={wide ? 60 : 56}/>
         <span style={{display:"block",minWidth:0,flex:1}}>
-          <span style={{display:"block",fontSize:11.5,fontWeight:700,color:c.text3}}>{props.label}</span>
+          <span data-testid="home-candle-label" style={{display:"block",fontSize:11.5,fontWeight:700,color:c.text3}}>{k.label} {props.when}</span>
           <span data-testid="home-candle-name" style={Object.assign({display:"block"}, big(c, col, wide), { fontSize:wide ? 24 : 21 })}>{k.name}</span>
           <span data-testid="home-candle-line" style={small(c, null, wide)}>{k.line}</span>
         </span>
       </span>
       <span style={small(c, c.text3, wide)}>{k.stats}</span>
       {wide ? <span style={small(c, c.text3, wide)}>{k.rangeText}</span> : null}
-    </button>
+      {n > 1 ? (
+        <span data-testid="home-candle-dots" style={{display:"flex",justifyContent:"center",gap:7,marginTop:6}}>
+          {list.map(function(x, j){
+            var on = j == i % n;
+            return <button key={x.key} type="button" aria-label={"Show " + x.label} aria-current={on ? "true" : undefined}
+              onClick={function(e){ e.stopPropagation(); setI(j); setPaused(true); }}
+              style={{width:on ? 16 : 7,height:7,borderRadius:4,border:"none",padding:0,cursor:"pointer",background:on ? c.blue : c.border,transition:"width 0.2s"}}/>;
+          })}
+        </span>
+      ) : null}
+    </div>
   );
 }
 

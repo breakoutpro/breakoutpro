@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { logoUrl, logoInitials } from "../../utils/stockLogos";
 import { fullSource, sourceLogoUrl, sourceInitials } from "./newsSource.js";
+import { BrandMark } from "../BrandLogo";
 
 // BreakoutPro - components/news/NewsCards.jsx
 // Dec 23 (his ask): Investing.com-style news cards, used by Market News and the News Reader.
@@ -83,11 +84,21 @@ export function NewsPhoto(props){
       </div>
     );
   }
-  var small = !props.big;
+  // Dec 28 (his ask): a story with no photo (or one that fails) shows the Breakout Pro logo, never
+  // an empty box.
+  return <BrandPhoto box={box} big={!!props.big}/>;
+}
+
+// The Breakout Pro logo in a photo box: the stand-in for a missing story photo.
+export function BrandPhoto(props){
+  var c = useTheme().c;
+  var box = props.box || {};
+  var px = typeof box.height == "number" ? box.height : (props.big ? 120 : 64);
+  var mark = Math.max(18, Math.min(64, Math.round(px * 0.42)));
   return (
-    <div data-testid="news-photo-fallback" style={Object.assign({}, box, { display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:small ? 4 : 8,
-      background:"linear-gradient(135deg, " + (c.card2 || c.card) + " 0%, " + c.bg + " 100%)", borderRight:small ? "1px solid " + c.border : "none" })}>
-      {props.sym ? <StockLogo sym={props.sym} size={small ? 32 : 52}/> : <SourceLogo item={{ source:props.source, site:props.site }} size={small ? 36 : 56}/>}
+    <div data-testid="news-photo-fallback" style={Object.assign({}, box, { display:"flex", alignItems:"center", justifyContent:"center",
+      background:c.scheme == "dark" ? "#0E131C" : "#EEF2F8", border:"1px solid " + c.border, boxSizing:"border-box" })}>
+      <BrandMark size={mark}/>
     </div>
   );
 }

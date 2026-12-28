@@ -37,12 +37,14 @@ test("no real candle -> no card (never a made-up value)", function(){
   assert.ok(!/\b(bullish|bearish|buy|sell|target|stop ?loss|signal|tip)\b/i.test(words.replace(/Rules:.*$/gm, "").replace(/not a call to buy or\s+\/\/\s*sell/, "")), "data words only");
 });
 
-test("index strip: his six, in his order; GIFT NIFTY left out with no value; expiry badges", async function(){
+test("index strip: his six, in his order; GIFT NIFTY left out with no value; no expiry on Home", async function(){
   var src = read("src/screens/home/HomeIndexStrip.jsx");
   assert.ok(src.indexOf("[\"NIFTY\", \"SENSEX\", \"BANKNIFTY\", \"VIX\", \"USDINR\", \"GIFT\"]") > 0);
   assert.ok(src.indexOf("x.key != \"GIFT\" || x.value != null") > 0, "no GIFT NIFTY without a value");
   assert.ok(src.indexOf("\"No feed\"") < 0 && src.indexOf("Data not available") < 0 || src.indexOf("(no \"No feed\", no \"Data not available\")") > 0);
-  assert.ok(src.indexOf("overflowX:\"auto\"") > 0 && src.indexOf("bp_open_index") > 0 && src.indexOf("expiryBadge(") > 0);
+  assert.ok(src.indexOf("overflowX:\"auto\"") > 0 && src.indexOf("bp_open_index") > 0 && src.indexOf("expiryBadge(") < 0, "Dec 28: expiry only on the index / stock option pages");
+  assert.ok(read("src/screens/IndexFullPage.jsx").indexOf("index-expiry-line") > 0);
+  assert.ok(src.indexOf("useFastIndexQuotes()") > 0, "strip prices move in place");
 });
 
 // Real exchange expiry lists read from production on Dec 28 2026 (Dhan expirylist).
@@ -99,4 +101,56 @@ test("NEW dot: newer than the last visit; first visit = the last hour", async fu
   assert.equal(isNewStory(900, 1000, 5000), false);
   assert.equal(isNewStory(Date.UTC(2026, 11, 28, 5, 50), null, Date.UTC(2026, 11, 28, 6, 30)), true);
   assert.equal(isNewStory(Date.UTC(2026, 11, 28, 3, 0), null, Date.UTC(2026, 11, 28, 6, 30)), false);
+});
+
+test("Candle Psychology turns NIFTY -> SENSEX -> BANK NIFTY every 5 s; tap stops it; dots", async function(){
+  var m = await import("../src/screens/home/homeCandleModel.js");
+  var data = { indices:{
+    NIFTY:{ open:25280.8, high:25373.55, low:25163.55, ltp:25353.75 },
+    SENSEX:{ open:82198.13, high:82570.64, low:81864.4, ltp:82491.2 },
+    BANKNIFTY:{ open:62871.75, high:63203.6, low:62438.3, ltp:63136.1 } } };
+  assert.deepEqual(m.indexCandles(data).map(function(x){ return x.key; }), ["NIFTY", "SENSEX", "BANKNIFTY"]);
+  assert.deepEqual(m.indexCandles({ indices:{ NIFTY:data.indices.NIFTY } }).map(function(x){ return x.label; }), ["NIFTY"], "an index with no candle is left out");
+  var cards = read("src/screens/home/HomeFeatureCards.jsx");
+  assert.ok(cards.indexOf("CANDLE_ROTATE_MS = 5000") > 0 && cards.indexOf("setPaused(function(p){ return !p; })") > 0 && cards.indexOf("home-candle-dots") > 0);
+});
+
+test("fast prices: laid over the index quotes, old ones ignored, market closed = no request", async function(){
+  var src = read("src/hooks/useFastIndexQuotes.js");
+  var m = /export function withFastPrices[\s\S]*?\n\}/.exec(src)[0].replace("export ", "");
+  var f = new Function("isNum", m + "; return withFastPrices;")(function(v){ return typeof v == "number" && isFinite(v); });
+  var data = { indices:{ NIFTY:{ ltp:25300, high:25350, low:25200, prevClose:25280.4, chgPct:0.08 } } };
+  var out = f(data, { NIFTY:{ price:25400, changePct:0.47, at:1000 } }, 2000);
+  assert.equal(out.indices.NIFTY.ltp, 25400); assert.equal(out.indices.NIFTY.high, 25400); assert.equal(out.indices.NIFTY.chgPct, 0.47);
+  assert.equal(f(data, { NIFTY:{ price:25400, at:1000 } }, 40000), data, "a fast price older than 30 s is ignored");
+  assert.ok(src.indexOf("FAST_MS = 5000") > 0 && src.indexOf("if(!marketOpen()) return;") > 0 && src.indexOf("document.hidden") > 0);
+  var api = read("api/market.js");
+  assert.ok(api.indexOf("var fast = q.fast == \"1\" && appSyms.length <= 5 && session == \"OPEN\";") > 0);
+});
+
+test("laptop menu in one line; More keeps the six rarely used", async function(){
+  var nav = read("src/components/MainNav.jsx");
+  ["{ id:\"optionsintelpro\", label:\"Options\"", "{ id:\"heatrotation\", label:\"Heatmap & Sectors\"", "{ id:\"fiidii\", label:\"FII/DII\"", "{ id:\"news\", label:\"News\""].forEach(function(x){ assert.ok(nav.indexOf(x) > 0, x); });
+  var more = /export var LAPTOP_MORE = \[[\s\S]*?\];/.exec(nav)[0];
+  ["portfolio", "calendar", "calculators", "practice", "account", "logout"].forEach(function(id){ assert.ok(more.indexOf("id:\"" + id + "\"") > 0, id); });
+  assert.ok(nav.indexOf("var tabs = header ? MAIN_NAV.concat(LAPTOP_EXTRA) : MAIN_NAV;") > 0, "phone menu unchanged");
+});
+
+test("news share: one signed story link + share picture per story; the server, not the phone, gives the text", async function(){
+  process.env.SESSION_SECRET = "test-secret-test-secret-123456";
+  var m = await import("../api/_lib/social/newsShare.js");
+  var p = m.storyPayload({ title:"IPO mobilisation hits record", link:"https://economictimes.indiatimes.com/markets/ipos/x.cms", source:"Economic Times Markets", image:"https://img.etimg.com/photo/msid-1,imgsize-2.cms" });
+  assert.equal(p.s, "The Economic Times");
+  var u = m.storyUrls(p);
+  assert.ok(/^https:\/\/[^/]+\/story\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(u.url) && u.image.indexOf("/story-img/") > 0);
+  assert.equal(m.openStory(u.d, u.sig).t, "IPO mobilisation hits record");
+  assert.equal(m.openStory(u.d, u.sig.slice(0, -1) + (u.sig.slice(-1) == "A" ? "B" : "A")), null, "altered link refused");
+  assert.equal(m.storyPayload({ title:"x", link:"https://evil.example.com/a" }), null, "only the publishers' own sites");
+  assert.equal(m.storyPayload({ title:"x", link:"https://www.livemint.com/a", image:"https://evil.example.com/p.jpg" }).i, "", "photo only from the publishers' image hosts");
+  var html = m.storyHtml(Object.assign({}, p, { t:"<script>x</script>" }), u);
+  assert.ok(html.indexOf("<script>x") < 0 && html.indexOf("og:image") > 0 && html.indexOf("Read the full story on") > 0);
+  var cfg = read("vercel.json");
+  assert.ok(cfg.indexOf("\"/story/:d/:sig\"") > 0 && cfg.indexOf("\"/story-img/:d/:sig\"") > 0);
+  var share = await import("../src/news/storyShare.js");
+  assert.equal(share.shareTexts({ title:"T", link:"https://www.livemint.com/a" }, u.url).whatsapp, "T\n\n" + u.url);
 });

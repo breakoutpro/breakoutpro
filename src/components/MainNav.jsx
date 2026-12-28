@@ -85,13 +85,34 @@ var ICON_PATHS = {
   grid:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   calendar:"M5 6h14v14H5zM5 10h14M9 3v5M15 3v5",
   calc:"M6 3h12v18H6zM9 7h6M9 12h1M14 12h1M9 16h1M14 16h1",
-  journal:"M6 4h11a1 1 0 011 1v15H7a1 1 0 01-1-1zM9 8h6M9 12h6M9 16h3"
+  journal:"M6 4h11a1 1 0 011 1v15H7a1 1 0 01-1-1zM9 8h6M9 12h6M9 16h3",
+  settings:"M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
+  logout:"M10 5H5v14h5M14 8l4 4-4 4M18 12H9"
 };
 function MenuIcon(props){
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{flexShrink:0}}><path d={ICON_PATHS[props.name] || ICON_PATHS.grid}/></svg>;
 }
 
 export function navActive(item, tab){ return item.match.indexOf(tab || "home") >= 0; }
+
+// Dec 28 (his ask, laptop only): the menu in one line, nothing hidden that has room -
+//   Home | Markets | Scanner | Watchlist | Options | Heatmap & Sectors | FII/DII | News | More
+// and More keeps only the rarely used: Portfolio, Economic Calendar, Calculators, Paper Trading,
+// Settings, Logout. The phone menu is not changed.
+export var LAPTOP_EXTRA = [
+  { id:"optionsintelpro", label:"Options", match:["optionsintelpro", "oi", "optsellhub", "optsell", "expiryalerts"] },
+  { id:"heatrotation", label:"Heatmap & Sectors", match:["heatrotation", "marketheatmap"] },
+  { id:"fiidii", label:"FII/DII", match:["fiidii", "fiidiipro"] },
+  { id:"news", label:"News", match:["news", "newsstudio"] }
+];
+export var LAPTOP_MORE = [
+  { id:"portfolio", label:"Portfolio", icon:"wallet" },
+  { id:"calendar", label:"Economic Calendar", icon:"calendar" },
+  { id:"calculators", label:"Calculators", icon:"calc" },
+  { id:"practice", label:"Paper Trading", icon:"journal" },
+  { id:"account", label:"Settings", icon:"settings" },
+  { id:"logout", label:"Logout", icon:"logout" }
+];
 
 export default function MainNav(props){
   var c = useTheme().c;
@@ -118,7 +139,8 @@ export default function MainNav(props){
   }
   var font = props.font || (header ? 14 : 14.5);
   var all = moreItemsFor();
-  var moreAct = all.some(function(m){ return m.id == tab; });
+  var moreAct = header ? LAPTOP_MORE.some(function(m){ return m.id == tab; }) : all.some(function(m){ return m.id == tab; });
+  var tabs = header ? MAIN_NAV.concat(LAPTOP_EXTRA) : MAIN_NAV;
   // header = laptop / desktop tab row (More opens a dropdown); row = phone / tablet (More opens
   // the side menu through props.onMore, or is left out when the bottom bar carries More).
   function tabBtn(id, label, act, onClick, extra){
@@ -131,7 +153,7 @@ export default function MainNav(props){
   return (
     <nav data-testid="main-nav" aria-label="Main" style={{display:"flex",alignItems:"stretch",gap:header ? 4 : 0,overflowX:header ? "visible" : "auto",scrollbarWidth:"none",WebkitOverflowScrolling:"touch",
       borderBottom:"1px solid " + c.border,background:c.bg,padding:header ? "0 " + (props.padX || 16) + "px" : "0 4px",boxSizing:"border-box",flexShrink:0,position:"relative"}}>
-      {MAIN_NAV.map(function(n){
+      {tabs.map(function(n){
         var act = navActive(n, tab);
         return tabBtn(n.id, n.label, act, function(){ if(!act || header) setTab(n.id); });
       })}
@@ -139,7 +161,7 @@ export default function MainNav(props){
         <div ref={boxRef} style={{position:"relative",display:"flex"}}>
           {tabBtn("more", "More \u25BE", moreAct, function(){ setMoreOpen(function(p){ return !p; }); },
             { "aria-haspopup":"menu", "aria-expanded":moreOpen })}
-          {moreOpen ? <MoreMenu c={c} tab={tab} pick={pick} theme={theme}/> : null}
+          {moreOpen ? <LaptopMore c={c} tab={tab} pick={pick}/> : null}
         </div>
       ) : null}
       {!header && props.onMore ? tabBtn("more", "More \u25BE", moreAct, props.onMore) : null}
@@ -147,7 +169,28 @@ export default function MainNav(props){
   );
 }
 
-function MoreMenu(props){
+// Laptop More: one short list (his Dec 28 six).
+function LaptopMore(props){
+  var c = props.c, tab = props.tab;
+  return (
+    <div role="menu" data-testid="more-menu" style={{position:"absolute",top:"calc(100% + 6px)",right:0,width:230,boxSizing:"border-box",background:c.card,border:"1px solid " + c.border,borderRadius:12,zIndex:40,boxShadow:"0 12px 32px rgba(15,23,42,0.18)",padding:"8px"}}>
+      {LAPTOP_MORE.map(function(n){
+        var on = tab == n.id;
+        var col = n.id == "logout" ? c.down : (on ? c.blue : c.text1);
+        return (
+          <button key={n.id} type="button" role="menuitem" data-testid={"more-" + n.id} onClick={function(){ props.pick(n.id); }}
+            style={{display:"flex",alignItems:"center",gap:9,width:"100%",boxSizing:"border-box",background:on ? c.blueSoft : "none",border:"none",borderTop:n.id == "account" ? "1px solid " + c.border2 : "none",borderRadius:n.id == "account" ? 0 : 8,textAlign:"left",padding:"8px 8px",cursor:"pointer",fontFamily:"inherit"}}>
+            <MenuIcon name={n.icon}/>
+            <span style={{fontSize:13.5,fontWeight:700,color:col,whiteSpace:"nowrap"}}>{n.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Dec 25 two-column menu (no longer opened on the laptop since Dec 28; kept for reference).
+export function MoreMenu(props){
   var c = props.c, tab = props.tab;
   return (
     <div role="menu" data-testid="more-menu" style={{position:"absolute",top:"calc(100% + 6px)",left:0,width:500,boxSizing:"border-box",background:c.card,border:"1px solid " + c.border,borderRadius:12,zIndex:40,boxShadow:"0 12px 32px rgba(15,23,42,0.18)",padding:"14px 14px 10px"}}>

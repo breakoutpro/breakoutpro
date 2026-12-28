@@ -680,10 +680,15 @@ async function unifiedAction(action, q, res){
     var raw = String(q.symbols || "").split(",").map(function(x){ return x.trim(); }).filter(Boolean);
     if(!raw.length){ cacheHeader(res, false); return res.status(400).json({ ok:false, reason:"missing_symbols" }); }
     var appSyms = raw.map(function(x){ return fromYahooSymbol(toYahooSymbol(x) || "") || x; });
-    var r = await feed.getQuotes(appSyms, { now:now });
     var session = sessionAt(now);
+    // Dec 28 (his ask: Home numbers move without a page refresh): fast=1, for at most 5 symbols,
+    // is the Home strip's quick price check - 2 s server memory and 2 s CDN while the market is
+    // open (like action=tick), so many phones asking at once still reach the price source about
+    // once every 2 s.
+    var fast = q.fast == "1" && appSyms.length <= 5 && session == "OPEN";
+    var r = await feed.getQuotes(appSyms, fast ? { now:now, ttlMs:2000 } : { now:now });
     var anyData = Object.keys(r.quotes).some(function(k){ return r.quotes[k].price != null; });
-    cacheHeader(res, anyData, session == "OPEN" ? 15 : 120);
+    cacheHeader(res, anyData, fast ? 2 : (session == "OPEN" ? 15 : 120));
     if(action == "snapshot") return res.status(200).json({ ok:true, data:{ quotes:r.quotes, rejected:r.rejected, source:r.source, fetchedAt:r.fetchedAt, session:session, provider:r.provider } });
     // legacy shape
     var rows = [];

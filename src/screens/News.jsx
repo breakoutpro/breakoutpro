@@ -1,3 +1,4 @@
+import { prefetchShareLink, readyShareLink, shareTexts } from "../news/storyShare.js";
 import { useState } from "react";
 
 import { useTheme } from "../theme/ThemeProvider";
@@ -17,16 +18,6 @@ var R = "#EF4444";
 var T1 = "#FFFFFF";
 var T2 = "#C9D4E5";
 var T3 = "#8A9BB5";
-
-function shareNews(n, isAdmin) {
-  if (!isAdmin) return;
-  var text = "MARKET NEWS\n\n" + n.title + "\n\n" + (n.source ? "Source: " + n.source + "\n\n" : "") + "Read more at BreakoutPro: https://breakoutpro.in\n\n#MarketNews #NSE #BSE #IndianMarkets #StockMarket";
-  if (navigator.share) {
-    navigator.share({title: "BreakoutPro Market Alert", text: text, url: "https://breakoutpro.in"});
-  } else {
-    window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(text));
-  }
-}
 
 export default function NewsScreen(props) {
   useLang();
@@ -52,13 +43,15 @@ export default function NewsScreen(props) {
   // Dec 23 (his ask): live % change for each stock named in the headlines (one shared quote call).
   var quotes = useQuotes(newsSymbols(news, 20)).quotes;
 
+  // Dec 28 (his ask): each story is shared with its own breakoutpro.in story link, so WhatsApp shows
+  // the story photo, headline, paper and the Breakout Pro logo, and the link opens that story.
   function doShare(n, platform) {
-    var text = "MARKET UPDATE\n\n" + n.title + "\n\n" + (n.source ? "Source: " + n.source + "\n\n" : "") + "For live alerts: https://breakoutpro.in\n\n#MarketNews #NSE #StockMarket #IndianMarkets";
-    if (platform=="whatsapp") window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(text));
-    else if (platform=="telegram") window.open("https://t.me/share/url?url=https://breakoutpro.in&text=" + encodeURIComponent(text));
-    else if (platform=="twitter") window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(text.slice(0,240)));
+    var t = shareTexts(n, readyShareLink(n.link));
+    if (platform=="whatsapp") window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(t.whatsapp));
+    else if (platform=="telegram") window.open("https://t.me/share/url?url=" + encodeURIComponent(t.telegram.url) + "&text=" + encodeURIComponent(t.telegram.text));
+    else if (platform=="twitter") window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(t.twitter));
     else {
-      try{navigator.clipboard.writeText(text);}catch(e){}
+      try{navigator.clipboard.writeText(t.copy);}catch(e){}
     }
     setShareId(null);
   }
@@ -111,7 +104,7 @@ export default function NewsScreen(props) {
         {news.map(function(n, i) {
           var isShareOpen = shareId==i;
           var shareBtn = isAdmin ? (
-            <button onClick={function(e){e.stopPropagation();setShareId(isShareOpen?null:i);}} style={{background:isShareOpen?"rgba(59,130,246,0.2)":"rgba(255,255,255,0.06)",border:"1px solid "+(isShareOpen?BLUE:BD),borderRadius:8,padding:"4px 8px",cursor:"pointer",flexShrink:0,fontFamily:"inherit",display:"flex",alignItems:"center",gap:4}}>
+            <button data-testid="news-share-btn" onClick={function(e){e.stopPropagation();if(!isShareOpen) prefetchShareLink(n.link);setShareId(isShareOpen?null:i);}} style={{background:isShareOpen?"rgba(59,130,246,0.2)":"rgba(255,255,255,0.06)",border:"1px solid "+(isShareOpen?BLUE:BD),borderRadius:8,padding:"4px 8px",cursor:"pointer",flexShrink:0,fontFamily:"inherit",display:"flex",alignItems:"center",gap:4}}>
               <span style={{fontSize:12}}>&#8679;</span>
               <span style={{fontSize:12,fontWeight:700,color:isShareOpen?BLUE:T2}}>{t("news.share")}</span>
             </button>

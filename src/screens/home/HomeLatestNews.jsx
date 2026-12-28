@@ -5,7 +5,8 @@ import { useMarketNews } from "../../state/liveFeeds";
 import { parseItems } from "../../hooks/newsParse";
 import { useQuotes } from "../../market/useQuotes";
 import { FlatHead } from "../../components/flat/QuoteRow";
-import { StockBadge, SourceLogo, StockLogo, newsSymbols, openStory } from "../../components/news/NewsCards";
+import { StockBadge, SourceLogo, newsSymbols, openStory } from "../../components/news/NewsCards";
+import { BrandMark } from "../../components/BrandLogo";
 import { fullSource } from "../../components/news/newsSource.js";
 import { latestNews, HOME_NEWS_MAX } from "./homeNewsModel.js";
 
@@ -19,9 +20,8 @@ import { latestNews, HOME_NEWS_MAX } from "./homeNewsModel.js";
 // props: setTab, onStock, wide
 // Rules: no backtick, no triple-equals, ASCII only.
 
-// Dec 25 (his ask): a small picture on the right of every headline, so the stock is clear at a
-// glance: the story's own photo; else the stock's logo (its first letters until the logo loads);
-// a headline that names no stock gets the publisher's logo. Never an empty box.
+// Dec 25 (his ask): a small picture on the right of every headline: the story's own photo.
+// Dec 28 (his ask): with no photo, the Breakout Pro logo (no stock / publisher letters).
 export function NewsThumb(props){
   var c = useTheme().c;
   var n = props.n || {};
@@ -30,12 +30,13 @@ export function NewsThumb(props){
   // Dec 25: the publisher photo loads through our own server (utils/newsPhoto.js).
   var photo = photoSrc(n.image);
   var box = { width:size, height:size, borderRadius:8, flexShrink:0, overflow:"hidden", position:"relative", boxSizing:"border-box", border:"1px solid " + c.border, background:c.card2 || c.card };
-  // No stock named: the publisher's logo (initials until it loads), never a random letter.
-  var under = n.sym ? <StockLogo sym={n.sym} size={Math.round(size * 0.6)}/> : <SourceLogo item={n} size={Math.round(size * 0.6)}/>;
+  // Dec 28 (his ask): no photo, or one that fails or is still loading -> the Breakout Pro logo
+  // underneath, never an empty box. The photo loads lazily (only when it scrolls into view) and is
+  // decoded off the main thread, so the page does not slow down.
   return (
-    <div data-testid="home-news-thumb" aria-hidden="true" style={Object.assign({ display:"flex", alignItems:"center", justifyContent:"center" }, box)}>
-      {under}
-      {photo && !bad ? <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={function(){ setBad(true); }}
+    <div data-testid="home-news-thumb" aria-hidden="true" style={Object.assign({ display:"flex", alignItems:"center", justifyContent:"center" }, box, { background:c.scheme == "dark" ? "#0E131C" : "#EEF2F8" })}>
+      <BrandMark size={Math.max(16, Math.round(size * 0.42))}/>
+      {photo && !bad ? <img src={photo} alt="" width={size} height={size} loading="lazy" decoding="async" fetchpriority="low" referrerPolicy="no-referrer" onError={function(){ setBad(true); }}
         style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/> : null}
     </div>
   );

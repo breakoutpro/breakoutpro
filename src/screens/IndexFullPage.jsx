@@ -3,6 +3,9 @@ import { useQuotes } from "../market/useQuotes";
 import { useScannerData } from "./home/hooks/useScannerData";
 import { useOptionChainSnapshot } from "../hooks/useOptionChainSnapshot";
 import { useDailyCandles } from "../hooks/useDailyCandles";
+import { useIndexExpiries } from "../hooks/useIndexExpiries";
+import { useCalendar } from "./home/hooks/useHomeFeeds.js";
+import { nextExpiry, stockExpiryLine, holidayDates, istToday } from "../market/expiryBadge.js";
 import { vixBand } from "./MarketsTopData";
 import FiiDiiCard from "../components/FiiDiiCard";
 
@@ -46,6 +49,15 @@ export default function IndexFullPage(props){
   var oc = useOptionChainSnapshot(nkey);
   var dc = useDailyCandles(nkey);
   var scanLoading = scan.state == "loading";
+  // Dec 28 (his ask): the index's own expiry shows here (and on the stock option section), not on
+  // Home: "NIFTY Expiry: 29 Dec, Tuesday, 1 day left (weekly)", from the exchange's expiry list.
+  var exLists = useIndexExpiries();
+  var cal = useCalendar();
+  var exToday = istToday();
+  var exHol = holidayDates(cal);
+  var exNx = exLists[nkey] ? nextExpiry(exLists[nkey], exToday, exHol) : null;
+  var exName = nkey == "BANKNIFTY" ? "BANK NIFTY" : nkey;
+  var exLine = exNx ? stockExpiryLine(exName, exNx.date, exToday, exHol) : null;
 
   var ltp = q && isNum(q.price) ? q.price : null;
   var pct = q && isNum(q.changePct) ? q.changePct : null;
@@ -74,6 +86,7 @@ export default function IndexFullPage(props){
         <div style={{flex:1}}>
           <div style={{fontSize:18,fontWeight:900,color:T1}}>{about.label}</div>
           <div style={{fontSize:12,color:T2}}>Index Intelligence</div>
+          {exLine ? <div data-testid="index-expiry-line" style={{fontSize:12.5,fontWeight:800,color:exLine.today ? c.warn : T1,marginTop:2}}>{exLine.text}{exNx.cycle ? " (" + exNx.cycle + ")" : ""}</div> : null}
         </div>
         <div style={{textAlign:"right"}}>
           {ltp != null ? (

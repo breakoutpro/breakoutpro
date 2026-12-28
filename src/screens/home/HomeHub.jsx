@@ -5,13 +5,14 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useLang } from "../../i18n/translations";
 import { useFiiDii } from "../../state/fiiDiiFeed";
 import { niftyRange, homeMood, rangeMoodText } from "./homeRangeMoodModel";
-import { niftyCandle } from "./homeCandleModel";
+import { indexCandles } from "./homeCandleModel";
 import { useNow } from "./hooks/useHomeFeeds.js";
 import { closeSessionDay, dayLabel } from "../../market/priceStamp.js";
 import { marketOpen } from "../../components/TopSecurities";
 import { MoodCard, RangeCard, BreakoutsCard, CandleCard } from "./HomeFeatureCards";
 import { HomeResultsOnly } from "./HomeTopRows";
 import HomeNewsLine from "./HomeNewsLine";
+import { useFastIndexQuotes, withFastPrices } from "../../hooks/useFastIndexQuotes";
 import HomeWhyMoving from "./HomeWhyMoving";
 import HomeBottomFeatures from "./HomeBottomFeatures";
 import { useLiveScan } from "../../market/useLiveScan";
@@ -68,11 +69,13 @@ function Workspace(props){
   var goTab = useCallback(function(t){ if(pr.current.setTab) pr.current.setTab(t); }, []);
   var openOptions = useCallback(function(){ var p = pr.current; if(p.onOptions) p.onOptions(); else if(p.setTab) p.setTab("optionsintelpro"); }, []);
 
-  var data = props.mm ? props.mm.data : null;
+  // Dec 28 (his ask): Range and Candle follow the live index price (5 s light check, see the hook).
+  var fast = useFastIndexQuotes();
+  var data = withFastPrices(props.mm ? props.mm.data : null, fast);
   var range = niftyRange(data);
   var mood = homeMood(props.mm ? props.mm.mood : null, data, fd && fd.state == "live" ? fd.data : null);
-  var candle = niftyCandle(data);
-  var candleLabel = "NIFTY " + (marketOpen() ? "today" : dayLabel(closeSessionDay(now)));
+  var candles = indexCandles(data);
+  var candleWhen = marketOpen() ? "today" : dayLabel(closeSessionDay(now));
   var showBrk = brkAll.some(function(b){ return b.kind == "up" || b.kind == "down"; }) || !!brkInfo;
   // Taps: on PC each card opens its own page (Dec 25); the phone keeps its taps as they were.
   var go = {
@@ -85,7 +88,7 @@ function Workspace(props){
     mood:mood ? <MoodCard key="mood" c={c} tx={tx} m={mood} wide={wide} go={go.mood}/> : null,
     range:range ? <RangeCard key="range" c={c} tx={tx} r={range} wide={wide} go={go.range}/> : null,
     brk:showBrk ? <BreakoutsCard key="brk" c={c} items={brkAll} info={brkInfo} rows={wide ? 5 : 3} wide={wide} go={go.brk}/> : null,
-    candle:candle ? <CandleCard key="candle" c={c} k={candle} label={candleLabel} wide={wide} go={go.candle}/> : null
+    candle:candles.length ? <CandleCard key="candle" c={c} list={candles} when={candleWhen} wide={wide} go={go.candle}/> : null
   };
 
   // Dec 28 (his second ask). Laptop: 3 columns, the whole Home on one screen at 1366 x 768 (100%

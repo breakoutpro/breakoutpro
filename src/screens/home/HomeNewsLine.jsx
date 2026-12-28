@@ -13,7 +13,8 @@ import { Caption } from "./HomeRangeMoodRow";
 // Dec 28 (his ask): News is one of our main features, so it is a full card, not a line at the end.
 //   Laptop: column 3 of Home - "Latest News", 5 headlines, each with its time, its paper and the
 //           stock it is about (live % tag), and a small photo.
-//   Phone:  right after Candle Psychology - 3 headlines and "View all".
+//   Phone:  right after Candle Psychology - 3 headlines and "View all", each with its small photo
+//           on the right like the laptop (Dec 28).
 // A tap on a headline opens that full story. A headline that came in since the last visit to
 // Home has a small "NEW" dot. "View all" opens the News page. No news -> not drawn.
 // DATA: the same live RSS feed as before (state/liveFeeds) - read only.
@@ -74,7 +75,7 @@ function HomeNewsLine(props){
                 {n.sym ? <StockBadge sym={n.sym} quote={quotes[n.sym]} onStock={props.onStock}/> : null}
               </div>
             </div>
-            {wide ? <NewsThumb n={n} size={props.fill ? 52 : 44}/> : null}
+            <NewsThumb n={n} size={wide ? (props.fill ? 52 : 44) : 56}/>
           </article>
         );
       })}

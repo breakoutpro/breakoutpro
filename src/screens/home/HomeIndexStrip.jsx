@@ -5,18 +5,15 @@ import { useGiftNifty } from "../../hooks/useGiftNifty";
 import { securityItems } from "../../state/marketTickerModel";
 import { fmtPrice, changeDir } from "../../market/priceFormat.js";
 import { homeStamp, marketOpen } from "../../components/TopSecurities";
-import { useIndexExpiries } from "../../hooks/useIndexExpiries";
-import { useCalendar } from "./hooks/useHomeFeeds.js";
-import { expiryBadge, holidayDates, istToday } from "../../market/expiryBadge.js";
+import { useFastIndexQuotes, withFastPrices } from "../../hooks/useFastIndexQuotes";
 
 // BreakoutPro - home/HomeIndexStrip.jsx
 // Dec 28 (his ask): the big index cards leave Home. In their place ONE slim line, the same on phone
 // and laptop: NIFTY | SENSEX | BANK NIFTY | VIX | USD/INR | GIFT NIFTY, name, price and % only.
 // It scrolls sideways when it does not fit (phone). A tap opens that index's own page (USD/INR,
 // which has no page, opens Markets).
-// Dec 28 (his ask): beside NIFTY, SENSEX and BANK NIFTY a small expiry badge ("Expiry Tue",
-// "Expiry 25 Jan", "Expiry Tomorrow", "Expiry TODAY" in orange) from the exchange's own expiry
-// dates (market/expiryBadge.js); there is no separate Expiry card on Home any more.
+// Dec 28 (his later ask): no expiry on Home at all - expiry shows only on the NIFTY / SENSEX /
+// BANK NIFTY index pages and on the stock option section (market/expiryBadge.js).
 // GIFT NIFTY with no real value is left out of the strip (no "No feed", no "Data not available").
 // DATA: the ONE app-wide market store (same values as every other screen) through
 // state/marketTickerModel.js. GIFT NIFTY: its own NSE IX feed; with no real value it is left
@@ -42,12 +39,12 @@ export default function HomeIndexStrip(props){
   var c = useTheme().c;
   var mm = useMarketData();
   var gift = useGiftNifty();
-  var exLists = useIndexExpiries();
-  var cal = useCalendar();
   var [now, setNow] = useState(Date.now());
   useEffect(function(){ var id = setInterval(function(){ setNow(Date.now()); }, 15000); return function(){ clearInterval(id); }; }, []);
   var failed = mm && (mm.status == "error" || mm.status == "offline") && !mm.data;
-  var all = securityItems(mm ? mm.data : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed, gift:gift, wide:true });
+  // Dec 28 (his ask): the prices move in place every few seconds (hooks/useFastIndexQuotes.js).
+  var fast = useFastIndexQuotes();
+  var all = securityItems(mm ? withFastPrices(mm.data, fast) : null, { now:now, networkStatus:mm ? mm.networkStatus : null, loadFailed:!mm || failed, gift:gift, wide:true });
   var items = stripItems(all);
   // GIFT NIFTY only with a real value (his Dec 28 rule).
   items = items.filter(function(x){ return x.key != "GIFT" || x.value != null; });
@@ -59,8 +56,6 @@ export default function HomeIndexStrip(props){
   var dark = c.scheme == "dark";
   var bg = dark ? "#232B3B" : "#14181F";
   var UP = "#2BD06B", DOWN = "#FF5A5A";
-  var today = istToday(now);
-  var hol = holidayDates(cal);
   var open = function(it){
     if(it.key == "USDINR"){ if(props.setTab) props.setTab("markets"); return; }
     try{ window.dispatchEvent(new CustomEvent("bp_open_index", { detail:{ key:it.key, label:it.label, value:it.value, pct:it.chgPct } })); }catch(e){}
@@ -77,18 +72,12 @@ export default function HomeIndexStrip(props){
           var col = dir > 0 ? UP : (dir < 0 ? DOWN : "#AEB7C6");
           var pct = it.chgPct == null ? "" : (it.chgPct > 0 ? "+" : "") + it.chgPct.toFixed(2) + "%";
           var val = has ? fmtPrice(it.value, it.digits) : "--";
-          var bd = exLists[it.key] ? expiryBadge(exLists[it.key], today, hol) : null;
           return (
             <button key={it.key} type="button" data-testid={"strip-" + it.key} onClick={function(){ open(it); }} title={it.label}
               style={{flex:"0 0 auto",display:"flex",alignItems:"baseline",gap:wide ? 4 : 6,background:"none",border:"none",borderLeft:"1px solid #3A4558",padding:wide ? "0 5px" : "0 10px",height:"100%",alignSelf:"stretch",alignContent:"center",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",color:"#FFFFFF",fontVariantNumeric:"tabular-nums"}}>
               <span style={{alignSelf:"center",fontSize:wide ? 11 : 11.5,fontWeight:800,color:"#AEB7C6"}}>{it.label}</span>
               <span style={{alignSelf:"center",fontSize:wide ? 12 : 13,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6"}}>{val}</span>
               {pct ? <span style={{alignSelf:"center",fontSize:wide ? 11.5 : 12,fontWeight:800,color:col}}>{pct}</span> : null}
-              {bd ? <span data-testid={"strip-expiry-" + it.key} data-tone={bd.tone} title={bd.cycle ? bd.cycle + " expiry " + bd.date : "expiry " + bd.date}
-                style={{alignSelf:"center",fontSize:10,fontWeight:800,lineHeight:1,padding:wide ? "3px 4px" : "3px 5px",borderRadius:9,
-                  color:bd.tone == "today" ? "#FFFFFF" : (bd.tone == "soon" ? "#FDBA74" : "#C9D1DE"),
-                  background:bd.tone == "today" ? "#F97316" : "rgba(255,255,255,0.08)",
-                  border:"1px solid " + (bd.tone == "today" ? "#F97316" : (bd.tone == "soon" ? "#F97316" : "#3A4558"))}}>{bd.text}</span> : null}
             </button>
           );
         })}

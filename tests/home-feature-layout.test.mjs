@@ -215,6 +215,12 @@ test("Marketaux: key from Vercel only, one cached route, fills photo and stock t
   var mx = m.mxItems({ data:[{ title:"Cyient DLM share price falls for 2nd day, hits 20% lower circuit", image_url:"https://www.livemint.com/lm-img/a.jpg", entities:[{ symbol:"CYIENTDLM.NS", country:"in" }] }] });
   var out = m.mergeMarketaux([{ title:"Cyient DLM share price falls for 2nd day, hits 20% lower circuit; why?", image:"", sym:null }], mx);
   assert.equal(out[0].image, "https://www.livemint.com/lm-img/a.jpg"); assert.equal(out[0].sym, "CYIENTDLM");
+  // a tag the headline does not name is left out (Samsung story tagged AXISBANK-BL)
+  var wrong = m.mergeMarketaux([{ title:"Samsung hit by data breach: Hackers steal 1,625 employee records through vendor", image:"x", sym:null }],
+    m.mxItems({ data:[{ title:"Samsung hit by data breach: Hackers steal 1,625 employee records through vendor, South Korea", entities:[{ symbol:"AXISBANK-BL", country:"in" }] }] }));
+  assert.equal(wrong[0].sym, null);
+  assert.equal(m.headlineNames("Yes Bank shares jump 5% today", "YESBANK"), true);
+  assert.equal(m.headlineNames("Sensex, Nifty rebound in banking stocks", "INDIGO"), false);
   assert.equal(m.mxItems({ data:[{ title:"a b c d", image_url:"https://evil.example/p.jpg", entities:[] }] })[0].image, "");
   var src = read("api/_lib/marketaux.js") + read("api/news.js");
   assert.ok(src.indexOf("MARKETAUX_API_KEY") > 0 && !/api_token=[A-Za-z0-9]{8,}/.test(src), "no key written in code");

@@ -54,6 +54,17 @@ export function sameHeadline(a, b){
   return hit / Math.max(A.length, B.length) >= 0.8;
 }
 
+function uniq(a){ return (a || []).filter(function(x, i, all){ return all.indexOf(x) == i; }); }
+
+// Dec 28 (his ask: "Check pettu"): a Marketaux stock tag counts only when the headline itself
+// names that company (it once tagged a Samsung story AXISBANK-BL). The symbol, without an exchange
+// suffix such as -BL / -EQ, must appear in the headline's letters and digits.
+export function headlineNames(title, sym){
+  var base = String(sym || "").toUpperCase().replace(/-[A-Z0-9]{1,2}$/, "").replace(/[^A-Z0-9]/g, "");
+  if(base.length < 3) return false;
+  return String(title || "").toUpperCase().replace(/[^A-Z0-9]/g, "").indexOf(base) >= 0;
+}
+
 // Pure: fills a missing photo / stock tag on the RSS items from matching Marketaux stories.
 export function mergeMarketaux(items, mx){
   if(!Array.isArray(mx) || !mx.length) return items;
@@ -63,7 +74,8 @@ export function mergeMarketaux(items, mx){
     if(!m) return it;
     var out = Object.assign({}, it);
     if(!out.image && m.image) out.image = m.image;
-    if(!out.sym && m.syms.length == 1) out.sym = m.syms[0];
+    var named = uniq(m.syms).filter(function(sym){ return headlineNames(it.title, sym); });
+    if(!out.sym && named.length == 1) out.sym = named[0];
     return out;
   });
 }

@@ -3,7 +3,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useMarketData } from "../../state/MarketDataContext.jsx";
 import { useGiftNifty } from "../../hooks/useGiftNifty";
 import { securityItems } from "../../state/marketTickerModel";
-import { fmtPrice, changeDir } from "../../market/priceFormat.js";
+import { fmtPrice, changeDir, pointsFromPct } from "../../market/priceFormat.js";
 import { homeStamp, marketOpen } from "../../components/TopSecurities";
 import { useFastIndexQuotes, withFastPrices } from "../../hooks/useFastIndexQuotes";
 
@@ -22,6 +22,8 @@ import { useFastIndexQuotes, withFastPrices } from "../../hooks/useFastIndexQuot
 // dot + "Live" while the market is open, no date - and the indexes beside it move slowly to the
 // left as a ticker that loops with no gap or jump (two copies of the row, moved by exactly one
 // copy). A finger on it stops it; lifting the finger starts it again. Laptop stays as it was.
+// Dec 28 (his ask, phone line): every index shows points and %: NIFTY 25,942.10 (up) 123.45 (+0.48%),
+// green with an up triangle when it rose, red with a down triangle when it fell (VIX too).
 // props: setTab, wide (laptop / desktop padding)
 // Rules: no backtick, no triple-equals, ASCII only.
 
@@ -37,6 +39,17 @@ export function stripItems(all){
     return { key:k, label:LABELS[k], value:has ? it.value : null, digits:it ? it.digits : null,
       chgAbs:has ? it.chgAbs : null, chgPct:has && typeof it.chgPct == "number" && isFinite(it.chgPct) ? it.chgPct : null };
   });
+}
+
+// Pure: the change text for the phone line, e.g. "\u25B2123.45 (+0.48%)", or "" with no change.
+export function changeText(it){
+  if(!it || it.value == null || it.chgPct == null) return "";
+  var pts = typeof it.chgAbs == "number" && isFinite(it.chgAbs) ? it.chgAbs : pointsFromPct(it.value, it.chgPct);
+  var dir = changeDir(pts, it.chgPct);
+  var arrow = dir > 0 ? "\u25B2" : (dir < 0 ? "\u25BC" : "");
+  var pct = (it.chgPct > 0 ? "+" : "") + it.chgPct.toFixed(2) + "%";
+  if(pts == null) return pct;
+  return arrow + fmtPrice(Math.abs(pts), it.digits == null ? 2 : Math.min(2, it.digits)) + " (" + pct + ")";
 }
 
 // Seconds for one full loop: slow enough to read, about 6 s per index.
@@ -78,9 +91,10 @@ export default function HomeIndexStrip(props){
   var cell = function(it, dup){
     var has = it.value != null;
     var dir = has ? changeDir(it.chgAbs, it.chgPct) : 0;
-    if(it.key == "VIX") dir = -dir; // VIX up = red, as on the old cards
+    if(it.key == "VIX" && wide) dir = -dir; // laptop: VIX up = red, as on the old cards
     var col = dir > 0 ? UP : (dir < 0 ? DOWN : "#AEB7C6");
     var pct = it.chgPct == null ? "" : (it.chgPct > 0 ? "+" : "") + it.chgPct.toFixed(2) + "%";
+    if(!wide) pct = changeText(it);
     var val = has ? fmtPrice(it.value, it.digits) : "--";
     return (
       <button key={(dup ? "d-" : "") + it.key} type="button" data-testid={dup ? null : "strip-" + it.key} aria-hidden={dup ? "true" : null} tabIndex={dup ? -1 : null}

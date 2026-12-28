@@ -3,7 +3,7 @@
 //                                   FII / DII, IPOs, SEBI) from ET Markets and Mint Markets RSS.
 //                                   Dec 28: every list is filtered, not only scope=india (_lib/newsScope.js).
 // GET /api/news?marketaux=1         Dec 28: Marketaux India stories (photo + stock tag only), CDN-cached
-//                                   an hour; needs the MARKETAUX_API_KEY secret (_lib/marketaux.js).
+//                                   30 min in market hours, 4 h outside; needs the MARKETAUX_API_KEY secret (_lib/marketaux.js).
 // GET /api/news?sym=TCS&name=Tata%20Consultancy%20Services
 //                                   headlines about ONE stock only: Google News RSS search for the
 //                                   company, plus the market feeds, kept only when the headline names
@@ -31,7 +31,7 @@
 
 import { fillPhotos } from "./_lib/newsPhotoFill.js";
 import { shrinkPhoto, photoWidth } from "./_lib/imageShrink.js";
-import { fetchMarketaux, marketauxStories, mergeMarketaux, MX_CACHE_S } from "./_lib/marketaux.js";
+import { fetchMarketaux, marketauxStories, mergeMarketaux, mxCacheSeconds } from "./_lib/marketaux.js";
 import { publicBase } from "./_lib/social/publish.js";
 import * as indian from "./_lib/providers/indianapi.js";
 import { filterIndianMarketNews, dropAdviceHeadlines } from "./_lib/newsScope.js";
@@ -162,7 +162,11 @@ async function marketRss(){
   out.items = await fillPhotos(out.items).catch(function(){ return out.items; });
   // Dec 28: Marketaux fills what is still missing (photo, stock tag), when its key is set.
   var mx = await marketauxStories(publicBase()).catch(function(){ return []; });
-  if(mx.length) out.items = mergeMarketaux(out.items, mx);
+  if(mx.length){
+    var st = {};
+    out.items = mergeMarketaux(out.items, mx, st);
+    if(st.taken || st.rejected) console.log("[marketaux] merge tags_taken=" + (st.taken || 0) + " tags_rejected=" + (st.rejected || 0));
+  }
   if(out.items.length){ CACHE.market = out; CACHE.marketAt = now; }
   return out;
 }
@@ -224,7 +228,8 @@ export default async function handler(req, res){
   var name = typeof q.name == "string" ? q.name.trim().slice(0, 80) : "";
   if(q.marketaux == "1"){
     var mxr = await fetchMarketaux();
-    res.setHeader("Cache-Control", mxr.ok ? "public, s-maxage=" + MX_CACHE_S + ", stale-while-revalidate=" + MX_CACHE_S : "s-maxage=600");
+    var mxs = mxCacheSeconds();
+    res.setHeader("Cache-Control", mxr.ok ? "public, s-maxage=" + mxs : "s-maxage=600");
     return res.status(200).json({ ok:mxr.ok, reason:mxr.reason, items:mxr.items });
   }
   if(typeof q.img == "string") return sendPhoto(res, q.img.slice(0, 600), photoWidth(q.w));

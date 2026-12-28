@@ -222,7 +222,42 @@ test("Marketaux: key from Vercel only, one cached route, fills photo and stock t
   assert.equal(m.headlineNames("Yes Bank shares jump 5% today", "YESBANK"), true);
   assert.equal(m.headlineNames("Sensex, Nifty rebound in banking stocks", "INDIGO"), false);
   assert.equal(m.mxItems({ data:[{ title:"a b c d", image_url:"https://evil.example/p.jpg", entities:[] }] })[0].image, "");
+});
+
+test("Marketaux rules: name in headline or summary, aliases, rejected tags counted, 30 min in market hours", async function(){
+  var m = await import("../api/_lib/marketaux.js");
+  // aliases: HDFC Bank / HDFCBANK / HDFC
+  assert.ok(m.companyAliases("HDFCBANK", "HDFC Bank Limited").indexOf("HDFC") >= 0);
+  assert.equal(m.storyNames("HDFC Bank Q3 profit rises 12%", "HDFCBANK", "HDFC Bank Limited"), true);
+  assert.equal(m.storyNames("HDFCBANK block deal today", "HDFCBANK", ""), true);
+  assert.equal(m.storyNames("HDFC shares gain after results", "HDFCBANK", "HDFC Bank Limited"), true);
+  assert.equal(m.storyNames("Bank stocks rally on rate cut hopes", "HDFCBANK", "HDFC Bank Limited"), false);
+  // summary counts too
+  var s = m.mxCheck({ data:[{ title:"Lender posts record quarter", description:"Axis Bank said net profit rose 20 percent.", entities:[{ symbol:"AXISBANK.NS", name:"Axis Bank Limited", country:"in" }] }] });
+  assert.deepEqual(s.items[0].syms, ["AXISBANK"]); assert.equal(s.kept, 1);
+  // Samsung story tagged AXISBANK-BL: rejected and counted, never comes back
+  var bad = m.mxCheck({ data:[{ title:"Samsung hit by data breach: Hackers steal 1,625 employee records through vendor", description:"The South Korean company said a vendor was hacked.", entities:[{ symbol:"AXISBANK-BL", name:"Axis Bank Limited", country:"in" }] }] });
+  assert.deepEqual(bad.items[0].syms, []); assert.equal(bad.rejected.length, 1); assert.ok(bad.rejected[0].indexOf("AXISBANK") == 0);
+  var st = {};
+  var out = m.mergeMarketaux([{ title:"Samsung hit by data breach: Hackers steal 1,625 employee records through vendor", summary:"", image:"", sym:null }],
+    [{ title:"Samsung hit by data breach: Hackers steal 1,625 employee records through vendor", image:"", syms:["AXISBANK"], names:{ AXISBANK:"Axis Bank Limited" } }], st);
+  assert.equal(out[0].sym, null); assert.equal(st.rejected, 1); assert.equal(out.length, 1, "news stays, only the tag is dropped");
+  // RSS summary can name it
+  var ok = m.mergeMarketaux([{ title:"Private lender shares jump 4% after strong quarter today", summary:"Axis Bank beat estimates.", image:"x", sym:null }],
+    [{ title:"Private lender shares jump 4% after strong quarter", image:"", syms:["AXISBANK"], names:{ AXISBANK:"Axis Bank Limited" } }], st);
+  assert.equal(ok[0].sym, "AXISBANK");
+  // schedule: 30 min slots in market hours, 4 h outside, under 25 calls a day
+  var mon = Date.UTC(2026, 11, 28, 4, 10) ; // Mon 9:40 IST
+  assert.equal(m.mxCacheSeconds(mon), 20 * 60);
+  var night = Date.UTC(2026, 11, 28, 16, 0); // Mon 21:30 IST
+  assert.equal(m.mxCacheSeconds(night), 4 * 3600);
+  var calls = 0, t = Date.UTC(2026, 11, 27, 18, 30); // Mon 00:00 IST
+  var end = t + 86400000;
+  while(t < end){ calls++; t += m.mxCacheSeconds(t) * 1000; }
+  assert.ok(calls <= 25, "calls on a weekday: " + calls);
+  var api = read("api/_lib/marketaux.js");
+  assert.ok(api.indexOf("countries=in") > 0 && api.indexOf("entity_types=equity") > 0 && api.indexOf("[marketaux] call") > 0);
   var src = read("api/_lib/marketaux.js") + read("api/news.js");
   assert.ok(src.indexOf("MARKETAUX_API_KEY") > 0 && !/api_token=[A-Za-z0-9]{8,}/.test(src), "no key written in code");
-  assert.ok(read("api/news.js").indexOf("\"public, s-maxage=\" + MX_CACHE_S") > 0 && m.MX_CACHE_S >= 3600);
+  assert.ok(read("api/news.js").indexOf("\"public, s-maxage=\" + mxs") > 0);
 });

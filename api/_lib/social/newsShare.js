@@ -166,9 +166,20 @@ async function imageUri(url, maxBytes){
   finally{ if(timer) clearTimeout(timer); }
 }
 
+// The renderer draws only JPEG / PNG. Economic Times serves its photos as AVIF / WebP, but its
+// /thumb/ address gives a JPEG of the same photo, so that is asked for first.
+export function jpegVariants(url){
+  var m = /^https:\/\/img\.etimg\.com\/photo\/msid-(\d+)(?:,imgsize-(\d+))?\.cms$/i.exec(String(url || ""));
+  if(!m) return [url];
+  var thumb = "https://img.etimg.com/thumb/msid-" + m[1] + ",width-1200,height-675" + (m[2] ? ",imgsize-" + m[2] : "") + ",resizemode-75/photo.jpg";
+  return photoAllowed(thumb) ? [thumb, url] : [url];
+}
+
 // The picture for one story, in his order: { kind:"photo"|"logo"|"category", uri }.
 export async function storyPicture(p, env){
-  var photo = p.i && photoAllowed(p.i) ? await imageUri(p.i, 3000000) : "";
+  var photo = "";
+  var tries = photoAllowed(p.i) ? jpegVariants(p.i) : [];
+  for(var k = 0; k < tries.length && !photo; k++) photo = await imageUri(tries[k], 3000000);
   if(photo) return { kind:"photo", uri:photo };
   if(p.y && logoDomain(p.y)){
     var logo = await imageUri(publicBase(env) + "/api/news?logo=" + encodeURIComponent(p.y), 300000);

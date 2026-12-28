@@ -153,7 +153,7 @@ test("news share: one story link + share picture per story; the server, not the 
   assert.ok(src.indexOf("headSize") < 0 && src.indexOf("text({ fontSize:24, fontWeight:700, color:\"#E5E7EB\", flexShrink:1 }, p.s)") > 0);
   var pic = await m.storyPicture(Object.assign({}, p, { i:"", y:"" }), {});
   assert.equal(pic.kind, "category"); assert.equal(pic.cat, "ipo");
-  assert.equal(m.jpegVariants("https://img.etimg.com/photo/msid-5,imgsize-9.cms")[0], "https://img.etimg.com/thumb/msid-5,width-1200,height-675,imgsize-9,resizemode-75/photo.jpg");
+  assert.equal(m.jpegVariants("https://img.etimg.com/photo/msid-5,imgsize-9.cms")[1], "https://img.etimg.com/thumb/msid-5,width-1200,height-675,imgsize-9,resizemode-75/photo.jpg");
   var cfg = read("vercel.json");
   assert.ok(cfg.indexOf("\"/story/:id\"") > 0 && cfg.indexOf("\"/story-img/:id\"") > 0);
   var share = await import("../src/news/storyShare.js");

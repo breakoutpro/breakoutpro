@@ -172,12 +172,12 @@ async function imageUri(url, maxBytes, log){
 }
 
 // The renderer draws only JPEG / PNG. Economic Times serves its photos as WebP; its /thumb/ address
-// gives the same photo at the share picture's size, so that is asked for first (and re-encoded).
+// is the second try when the photo itself cannot be read (both are re-encoded as JPEG).
 export function jpegVariants(url){
   var m = /^https:\/\/img\.etimg\.com\/photo\/msid-(\d+)(?:,imgsize-(\d+))?\.cms$/i.exec(String(url || ""));
   if(!m) return [url];
   var thumb = "https://img.etimg.com/thumb/msid-" + m[1] + ",width-1200,height-675" + (m[2] ? ",imgsize-" + m[2] : "") + ",resizemode-75/photo.jpg";
-  return photoAllowed(thumb) ? [thumb, url] : [url];
+  return photoAllowed(thumb) ? [url, thumb] : [url];
 }
 
 // The picture for one story, in his order: { kind:"photo"|"logo"|"category", uri }.

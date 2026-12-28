@@ -86,6 +86,9 @@ export function mxCheck(json){
       if(!e || String(e.country || "").toLowerCase() != "in" || typeof e.symbol != "string") return;
       // India stocks only: mutual fund units and ETFs (type mutualfund / etf) are no stock tag.
       if(e.type && String(e.type).toLowerCase() != "equity") return;
+      // Live answer on Dec 28 sent Axis Mutual Fund units (AXISCBGPG, AXISHETF) without a fund type,
+      // so a name that says fund or ETF is no stock tag either.
+      if(/\b(mutual fund|fund|funds|etf|etfs|index fund|fof)\b/i.test(String(e.name || ""))) return;
       var sym = cleanSym(e.symbol);
       if(!/^[A-Z0-9][A-Z0-9&-]{0,19}$/.test(sym) || seen[sym]) return;
       seen[sym] = 1;

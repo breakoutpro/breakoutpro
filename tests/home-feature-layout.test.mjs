@@ -259,6 +259,9 @@ test("Marketaux rules: name in headline or summary, aliases, rejected tags count
   var mf = m.mxCheck({ data:[{ title:"Investment environment becomes more complex in 2027, says Axis Mutual Fund", entities:[
     { symbol:"AXISCBGPG", name:"Axis Mutual Fund", country:"in", type:"mutualfund" }, { symbol:"AXISHETF", name:"Axis Mutual Fund", country:"in", type:"etf" }] }] });
   assert.deepEqual(mf.items[0].syms, []); assert.equal(mf.kept, 0);
+  var mf2 = m.mxCheck({ data:[{ title:"Investment environment becomes more complex in 2027, says Axis Mutual Fund", entities:[
+    { symbol:"AXISCBGPG", name:"Axis Mutual Fund", country:"in" }, { symbol:"AXISHETF", name:"Axis Mutual Fund", country:"in", type:"equity" }] }] });
+  assert.deepEqual(mf2.items[0].syms, []);
   var dup = m.mxCheck({ data:[{ title:"Sensex, Nifty rebound in banking stocks", entities:[
     { symbol:"INDIGO", name:"InterGlobe Aviation Limited", country:"in", type:"equity" }, { symbol:"INDIGO", name:"InterGlobe Aviation Limited", country:"in", type:"equity" }] }] });
   assert.equal(dup.rejected.length, 1);

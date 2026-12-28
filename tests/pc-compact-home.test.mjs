@@ -7,18 +7,16 @@ function read(f){ return fs.readFileSync(new URL("../" + f, import.meta.url), "u
 test("PC Home cards open their own pages (desktop only)", function(){
   var top = read("src/components/TopSecurities.jsx");
   assert.ok(top.indexOf("var cmp = !!props.compact && home;") > 0 && top.indexOf("bp_open_index") > 0);
-  assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("compact={props.variant != \"tablet\"}") > 0, "laptop and desktop only");
-  assert.ok(read("src/screens/home/EquityHomeMobile.jsx").indexOf("compact=") < 0, "phone unchanged");
+  // Dec 28: Home's index strip (HomeIndexStrip) opens the same index pages on phone and laptop.
+  assert.ok(read("src/screens/home/HomeIndexStrip.jsx").indexOf("bp_open_index") > 0, "strip opens the index page");
   var app = read("src/App.jsx");
   ["indexpage", "vixpage", "giftpage", "expirypage", "resultspage"].forEach(function(t){
     assert.ok(app.indexOf("tab==\"" + t + "\"") > 0 && app.indexOf("\"" + t + "\"]") + app.indexOf("\"" + t + "\",") > -2, t + " routed and known");
   });
   assert.ok(app.indexOf("window.addEventListener(\"bp_open_index\"") > 0);
-  var row = read("src/screens/home/HomeRangeMoodRow.jsx");
-  assert.ok(row.indexOf("go={props.wide ? wideGo.range : go}") > 0 && row.indexOf("props.setTab(\"marketmood\")") > 0 && row.indexOf("props.setTab(\"breakoutscan\")") > 0);
-  var rows = read("src/screens/home/HomeTopRows.jsx");
-  assert.ok(rows.indexOf("go(\"expirypage\")") > 0 && rows.indexOf("go(\"resultspage\")") > 0);
-  assert.ok(read("src/screens/home/HomeLatestNews.jsx").indexOf("openStory(n.link)") > 0, "a news row opens that story");
+  var hub = read("src/screens/home/HomeHub.jsx");
+  ["bp_open_stock", "goTab(wide ? \"marketmood\" : \"markets\")", "goTab(wide ? \"breakoutscan\" : \"scan\")", "goTab(\"candle\")"].forEach(function(t){ assert.ok(hub.indexOf(t) > 0, t); });
+  assert.ok(read("src/screens/home/HomeNewsLine.jsx").indexOf("openStory(n.link)") > 0, "a news row opens that story");
 });
 
 test("PC Home is compact; phone styles are kept", function(){
@@ -42,7 +40,7 @@ test("PC Breakouts card is always in the row, from real scanner data", async fun
   assert.equal(m.lastSessionBreakouts(live, 50).length, 0, "live re-check wins");
   var row = read("src/screens/home/HomeRangeMoodRow.jsx");
   assert.ok(row.indexOf("|| !!props.brkInfo") > 0 && row.indexOf("Breakouts / Breakdowns") > 0);
-  assert.ok(read("src/screens/home/HomeHub.jsx").indexOf("breakouts={brkPc}") > 0, "PC and phone");
+  assert.ok(read("src/screens/home/HomeHub.jsx").indexOf("<BreakoutsCard key=\"brk\" c={c} items={brkAll} info={brkInfo}") > 0, "PC and phone");
 });
 
 test("BREAKOUTS / BREAKDOWNS wording: a fall is never a breakout", async function(){

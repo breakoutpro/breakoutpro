@@ -30,7 +30,7 @@
 import { verifySession } from "../_lib/alertAuth.js";
 import { buildPayload, buildDailyPayload, payloadPng, payloadCaptions, publishPayload, studioCopy } from "../_lib/social/engine.js";
 import { signPayload, verifyPayload, publicStatus, openSocialStore } from "../_lib/social/publish.js";
-import { findStory, storyUrls, openStory, storyHtml, storyPng } from "../_lib/social/newsShare.js";
+import { findStory, storyUrls, linkFromId, storyHtml, storyPng, storyPicture } from "../_lib/social/newsShare.js";
 
 function bearer(req){
   var h = req && req.headers ? String(req.headers["authorization"] || "") : "";
@@ -66,20 +66,21 @@ export default async function handler(req, res){
       // Dec 28 (his ask): one share picture + one story page per news story (WhatsApp preview).
       if(q.kind == "sharelink"){
         var sp = await findStory(String(q.link || "").slice(0, 600));
-        var su = sp ? storyUrls(sp) : null;
+        var su = storyUrls(sp);
         res.setHeader("Cache-Control", su ? "public, s-maxage=3600, stale-while-revalidate=86400" : "s-maxage=60");
-        if(!su) return res.status(200).json({ ok:false, reason:sp ? "no_signing_key" : "story_not_found" });
+        if(!su) return res.status(200).json({ ok:false, reason:"story_not_found" });
         return res.status(200).json({ ok:true, url:su.url, image:su.image, title:sp.t, source:sp.s });
       }
       if(q.story == "1" || q.storyimg == "1"){
-        var st = openStory(q.d, q.sig);
-        if(!st){ res.setHeader("Cache-Control", "s-maxage=60"); return res.status(404).json({ ok:false, reason:"bad_signature" }); }
-        if(q.storyimg == "1") return sendPng(res, await storyPng(st), "public, max-age=86400, s-maxage=604800, immutable");
-        var urls = storyUrls(st);
+        var sl = linkFromId(q.id);
+        var st = sl ? await findStory(sl) : null;
+        if(!st){ res.setHeader("Cache-Control", "s-maxage=60"); return res.status(404).json({ ok:false, reason:"story_not_found" }); }
+        if(q.storyimg == "1" && q.why == "1"){ var wl = []; var wp = await storyPicture(st, undefined, wl); res.setHeader("Cache-Control", "no-store"); return res.status(200).json({ ok:true, kind:wp.kind, photo:st.i, tried:wl }); }
+        if(q.storyimg == "1") return sendPng(res, await storyPng(st), "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800");
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
         res.statusCode = 200;
-        return res.end(storyHtml(st, urls));
+        return res.end(storyHtml(st, storyUrls(st)));
       }
       if(q.d || q.sig){
         var p = verifyPayload(String(q.d || ""), String(q.sig || ""));

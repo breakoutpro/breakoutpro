@@ -1,6 +1,6 @@
 // BreakoutPro - news/storyShare.js
 // Dec 28 (his ask): a shared news story carries its OWN link (breakoutpro.in/story/...), so
-// WhatsApp shows the story photo big, the headline, the paper's name, "Breakout Pro" with its logo
+// WhatsApp shows the story photo big with a thin Breakout Pro line, the headline under it,
 // and breakoutpro.in, and the link opens that story (not Home). The server makes the link from
 // its own copy of the story (api/_lib/social/newsShare.js); the app only asks for it.
 // The link is asked for as soon as the share panel opens, so the tap on WhatsApp / Telegram / X /
@@ -31,7 +31,9 @@ export function shareTexts(n, url){
   var u = url || (n && n.link) || "https://breakoutpro.in";
   return {
     url:u,
-    whatsapp:title + "\n\n" + u,
+    // Dec 28 (his ask: "rendu sarlu vaddhu"): the preview card already shows the headline, so a
+    // story link goes alone; only a plain publisher link (no preview card of ours) keeps the headline.
+    whatsapp:url ? u : title + "\n\n" + u,
     telegram:{ url:u, text:title },
     twitter:title.slice(0, 200) + " " + u,
     copy:title + "\n" + u

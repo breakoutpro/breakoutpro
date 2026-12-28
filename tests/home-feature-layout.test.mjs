@@ -136,21 +136,42 @@ test("laptop menu in one line; More keeps the six rarely used", async function()
   assert.ok(nav.indexOf("var tabs = header ? MAIN_NAV.concat(LAPTOP_EXTRA) : MAIN_NAV;") > 0, "phone menu unchanged");
 });
 
-test("news share: one signed story link + share picture per story; the server, not the phone, gives the text", async function(){
-  process.env.SESSION_SECRET = "test-secret-test-secret-123456";
+test("news share: one story link + share picture per story; the server, not the phone, gives the text", async function(){
   var m = await import("../api/_lib/social/newsShare.js");
   var p = m.storyPayload({ title:"IPO mobilisation hits record", link:"https://economictimes.indiatimes.com/markets/ipos/x.cms", source:"Economic Times Markets", image:"https://img.etimg.com/photo/msid-1,imgsize-2.cms" });
   assert.equal(p.s, "The Economic Times");
   var u = m.storyUrls(p);
-  assert.ok(/^https:\/\/[^/]+\/story\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(u.url) && u.image.indexOf("/story-img/") > 0);
-  assert.equal(m.openStory(u.d, u.sig).t, "IPO mobilisation hits record");
-  assert.equal(m.openStory(u.d, u.sig.slice(0, -1) + (u.sig.slice(-1) == "A" ? "B" : "A")), null, "altered link refused");
+  assert.ok(/^https:\/\/[^/]+\/story\/[A-Za-z0-9_-]+$/.test(u.url) && u.image.indexOf("/story-img/") > 0);
+  assert.equal(m.linkFromId(u.id), p.l);
+  assert.equal(m.linkFromId(m.storyId("https://evil.example.com/a")), "", "only the publishers' own sites");
   assert.equal(m.storyPayload({ title:"x", link:"https://evil.example.com/a" }), null, "only the publishers' own sites");
   assert.equal(m.storyPayload({ title:"x", link:"https://www.livemint.com/a", image:"https://evil.example.com/p.jpg" }).i, "", "photo only from the publishers' image hosts");
   var html = m.storyHtml(Object.assign({}, p, { t:"<script>x</script>" }), u);
-  assert.ok(html.indexOf("<script>x") < 0 && html.indexOf("og:image") > 0 && html.indexOf("Read the full story on") > 0);
+  assert.ok(html.indexOf("<script>x") < 0 && html.indexOf("og:image") > 0 && html.indexOf("og:title") > 0 && html.indexOf("Read the full story on") > 0);
+  // the share picture: no headline drawn on it (WhatsApp shows it under), the app logo only in the thin line
+  var src = read("api/_lib/social/newsShare.js");
+  assert.ok(src.indexOf("headSize") < 0 && src.indexOf("text({ fontSize:24, fontWeight:700, color:\"#E5E7EB\", flexShrink:1 }, p.s)") > 0);
+  var pic = await m.storyPicture(Object.assign({}, p, { i:"", y:"" }), {});
+  assert.equal(pic.kind, "category"); assert.equal(pic.cat, "ipo");
+  assert.equal(m.jpegVariants("https://img.etimg.com/photo/msid-5,imgsize-9.cms")[1], "https://img.etimg.com/thumb/msid-5,width-1200,height-675,imgsize-9,resizemode-75/photo.jpg");
   var cfg = read("vercel.json");
-  assert.ok(cfg.indexOf("\"/story/:d/:sig\"") > 0 && cfg.indexOf("\"/story-img/:d/:sig\"") > 0);
+  assert.ok(cfg.indexOf("\"/story/:id\"") > 0 && cfg.indexOf("\"/story-img/:id\"") > 0);
   var share = await import("../src/news/storyShare.js");
-  assert.equal(share.shareTexts({ title:"T", link:"https://www.livemint.com/a" }, u.url).whatsapp, "T\n\n" + u.url);
+  assert.equal(share.shareTexts({ title:"T", link:"https://www.livemint.com/a" }, u.url).whatsapp, u.url, "headline once: the card shows it");
+  assert.equal(share.shareTexts({ title:"T", link:"https://www.livemint.com/a" }, null).whatsapp, "T\n\nhttps://www.livemint.com/a");
+});
+
+test("news photo order: feed photo, story page photo, company logo, story-kind picture", async function(){
+  var f = await import("../api/_lib/newsPhotoFill.js");
+  assert.equal(f.ogImage("<meta property=\"og:image\" content=\"https://img.etimg.com/photo/msid-9.cms\">"), "https://img.etimg.com/photo/msid-9.cms");
+  assert.equal(f.ogImage("<meta name=\"twitter:image\" content=\"https://www.livemint.com/lm-img/a.jpg\">"), "https://www.livemint.com/lm-img/a.jpg");
+  assert.equal(f.pageAllowed("https://evil.example.com/a"), false);
+  var same = await f.fillPhotos([{ title:"a", link:"https://x.example.com/a", image:"" }, { title:"b", link:"https://www.livemint.com/b", image:"https://www.livemint.com/lm-img/b.jpg" }]);
+  assert.equal(same[1].image, "https://www.livemint.com/lm-img/b.jpg");
+  var c = await import("../src/news/categoryArt.js");
+  assert.equal(c.storyCategory("IPO mobilisation hits record"), "ipo");
+  assert.equal(c.storyCategory("Infosys Q3 results: net profit rises"), "results");
+  assert.equal(c.storyCategory("Rupee falls 9 paise"), "market");
+  assert.ok(c.categorySvg("ipo").indexOf("<svg") == 0 && c.categorySvg("ipo").indexOf("<text") < 0);
+  assert.ok(read("api/news.js").indexOf("out.items = await fillPhotos(out.items)") > 0);
 });

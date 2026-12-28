@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { logoUrl, logoInitials } from "../../utils/stockLogos";
 import { fullSource, sourceLogoUrl, sourceInitials } from "./newsSource.js";
-import { BrandMark } from "../BrandLogo";
+import { storyCategory, categoryDataUri, CATEGORY_LABEL } from "../../news/categoryArt.js";
 
 // BreakoutPro - components/news/NewsCards.jsx
 // Dec 23 (his ask): Investing.com-style news cards, used by Market News and the News Reader.
@@ -68,37 +68,48 @@ export function StockBadge(props){
   );
 }
 
-// The photo, or a clean panel (stock logo, or a plain news mark with the publisher's name).
+// Dec 28 (his ask: "Aa news/company photo ye ravali. Mana app logo photo ga eppudu pettaku"):
+// the story's own photo first (the feed photo, or the story page's photo that the server adds when
+// the feed has none), then the company logo when the story names a stock, and only when neither
+// loads a drawn picture of the story's kind (IPO / Results / Market). Never the Breakout Pro logo.
+// Photos load through our server (utils/newsPhoto.js), which keeps a copy, lazily and decoded off
+// the main thread.
+export function storyPics(src, sym, w){
+  var out = [];
+  var ph = photoSrc(src, w);
+  if(ph) out.push({ kind:"photo", url:ph });
+  var lg = sym ? logoUrl(sym) : "";
+  if(lg) out.push({ kind:"logo", url:lg });
+  return out;
+}
+
 export function NewsPhoto(props){
   var c = useTheme().c;
-  var [bad, setBad] = useState(false);
+  var pics = storyPics(props.src, props.sym, typeof props.w == "number" ? props.w : (props.big ? 480 : 160));
+  var [at, setAt] = useState(0);
   var box = { width:props.w || "100%", height:props.h, aspectRatio:props.ratio || undefined, borderRadius:props.radius || 0, overflow:"hidden", flexShrink:0, position:"relative", background:c.card2 || c.bg };
-  // Dec 25: a publisher photo loads through our own server (utils/newsPhoto.js).
-  var photo = photoSrc(props.src);
-  if(photo && !bad){
+  var pic = pics[at];
+  if(pic){
+    var logo = pic.kind == "logo";
     return (
-      <div style={box}>
-        <img src={photo} alt="" loading={props.eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer"
-          onError={function(){ setBad(true); }}
-          style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/>
+      <div data-testid="news-photo" data-kind={pic.kind} style={Object.assign({}, box, logo ? { background:"#FFFFFF" } : null)}>
+        <img key={pic.url} src={pic.url} alt="" loading={props.eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer"
+          onError={function(){ setAt(at + 1); }}
+          style={{ width:"100%", height:"100%", objectFit:logo ? "contain" : "cover", padding:logo ? "12%" : 0, boxSizing:"border-box", display:"block" }}/>
       </div>
     );
   }
-  // Dec 28 (his ask): a story with no photo (or one that fails) shows the Breakout Pro logo, never
-  // an empty box.
-  return <BrandPhoto box={box} big={!!props.big}/>;
+  return <CategoryPhoto box={box} title={props.title} link={props.link} big={!!props.big}/>;
 }
 
-// The Breakout Pro logo in a photo box: the stand-in for a missing story photo.
-export function BrandPhoto(props){
-  var c = useTheme().c;
-  var box = props.box || {};
-  var px = typeof box.height == "number" ? box.height : (props.big ? 120 : 64);
-  var mark = Math.max(18, Math.min(64, Math.round(px * 0.42)));
+// The drawn picture of the story's kind, with its name (IPO / Results / Market).
+export function CategoryPhoto(props){
+  var cat = storyCategory(props.title, props.link);
+  var px = props.box && typeof props.box.height == "number" ? props.box.height : (props.big ? 160 : 64);
   return (
-    <div data-testid="news-photo-fallback" style={Object.assign({}, box, { display:"flex", alignItems:"center", justifyContent:"center",
-      background:c.scheme == "dark" ? "#0E131C" : "#EEF2F8", border:"1px solid " + c.border, boxSizing:"border-box" })}>
-      <BrandMark size={mark}/>
+    <div data-testid="news-photo" data-kind="category" data-cat={cat} style={Object.assign({}, props.box, { background:"#0F1A2E" })}>
+      <img src={categoryDataUri(cat)} alt="" style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }}/>
+      {px >= 52 ? <span style={{ position:"absolute", left:6, bottom:5, fontSize:px >= 120 ? 13 : 9, fontWeight:900, color:"#E2E8F0", letterSpacing:0.3, textTransform:"uppercase" }}>{CATEGORY_LABEL[cat]}</span> : null}
     </div>
   );
 }
@@ -152,7 +163,7 @@ export function TopStoryCard(props){
   return (
     <div data-testid="news-top-story" style={{ borderBottom:"1px solid " + c.border, paddingBottom:14, marginBottom:4 }}>
       <div {...tapProps(props.onTap)} style={{ cursor:props.onTap ? "pointer" : "default" }}>
-        <NewsPhoto src={n.image} sym={n.sym} source={props.source || n.source} site={n.site} big={true} eager={true} ratio="16 / 9" h={props.wide ? 300 : undefined} radius={2}/>
+        <NewsPhoto src={n.image} sym={n.sym} title={n.title} link={n.link} source={props.source || n.source} site={n.site} big={true} eager={true} ratio="16 / 9" h={props.wide ? 300 : undefined} radius={2}/>
         <Meta item={n} source={props.source || n.source} time={props.time} extra={props.extra} top={10}/>
         <div style={{ fontSize:props.wide ? 27 : 22, fontWeight:900, color:c.text1, lineHeight:1.2, letterSpacing:-0.4, marginTop:6, overflowWrap:"anywhere" }}>{n.title}</div>
       </div>
@@ -178,7 +189,7 @@ export function NewsListCard(props){
           {n.sym ? <div style={{ marginTop:8 }}><StockBadge sym={n.sym} quote={props.quote} onStock={props.onStock} onOpen={props.onOpen}/></div> : null}
         </div>
         <div {...tapProps(props.onTap)} style={{ cursor:props.onTap ? "pointer" : "default", flexShrink:0 }}>
-          <NewsPhoto src={n.image} sym={n.sym} source={props.source || n.source} site={n.site} w={sq} h={sq} radius={4}/>
+          <NewsPhoto src={n.image} sym={n.sym} title={n.title} link={n.link} source={props.source || n.source} site={n.site} w={sq} h={sq} radius={4}/>
         </div>
       </div>
       {props.children || null}

@@ -239,7 +239,7 @@ test("move day and reason window follow trading days", function(){
 test("Home files: his Dec 25 order on the old design, rules", function(){
   var hub = read("src/screens/home/HomeHub.jsx");
   // Dec 28 (his ask): phone = feature cards, 3 headlines, then Why / Results / bottom features as before.
-  var order = ["<HomeNewsLine setTab={goTab} wide={false}", "<HomeWhyMoving", "<HomeResultsOnly", "<HomeBottomFeatures"].map(function(n){ return hub.indexOf(n); });
+  var order = ["<HomeNewsLine setTab={goTab} onStock={openStock} wide={false}", "<HomeWhyMoving", "<HomeResultsOnly", "<HomeBottomFeatures"].map(function(n){ return hub.indexOf(n); });
   assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2] && order[2] < order[3], "phone: news, why, results, bottom");
   var bottom = read("src/screens/home/HomeBottomFeatures.jsx");
   ["home-f-options", "home-f-alerts", "home-deals"].forEach(function(id){ assert.ok(bottom.indexOf(id) > 0, id); });
@@ -251,7 +251,7 @@ test("Home files: his Dec 25 order on the old design, rules", function(){
   assert.ok(read("src/screens/SearchScreen.jsx").indexOf("<StockWhy") > 0 && read("src/screens/StockRange.jsx").indexOf("<StockWhy") > 0, "search shows the card on top");
   ["api/_lib/whyMoving.js", "api/_lib/bigDeals.js", "api/_lib/nseFetch.js", "src/screens/home/homeWhyModel.js", "src/screens/home/HomeWhyMoving.jsx", "src/screens/home/HomeTopRows.jsx",
    "src/screens/home/HomeBottomFeatures.jsx", "src/screens/home/HomeHub.jsx", "src/screens/home/HomeLatestNews.jsx", "src/components/MarketsStrip.jsx", "src/components/news/newsSource.js", "src/components/TopSecurities.jsx", "src/screens/home/hooks/useHomeFeeds.js", "src/screens/BigDealsUpload.jsx",
-   "src/screens/home/HomeFeatureCards.jsx", "src/screens/home/HomeIndexStrip.jsx", "src/screens/home/HomeNewsLine.jsx", "src/screens/home/homeCandleModel.js"].forEach(function(f){
+   "src/screens/home/HomeFeatureCards.jsx", "src/screens/home/HomeIndexStrip.jsx", "src/screens/home/HomeNewsLine.jsx", "src/screens/home/homeCandleModel.js", "src/market/expiryBadge.js", "src/hooks/useIndexExpiries.js", "src/screens/stock/StockOptionsPulse.jsx"].forEach(function(f){
     var s = read(f);
     assert.ok(!/[^\x00-\x7F]/.test(s), f + " non-ascii");
     assert.ok(s.indexOf("`") < 0, f + " backtick");

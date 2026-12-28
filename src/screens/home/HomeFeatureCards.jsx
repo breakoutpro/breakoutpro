@@ -4,8 +4,9 @@ import { fmtLevel } from "./homeRangeMoodModel";
 
 // BreakoutPro - home/HomeFeatureCards.jsx
 // Dec 28 (his ask): Home is built around our own features, one small card each:
-//   Market Mood, Range Intelligence, Breakouts / Breakdowns, Candle Psychology, Expiry Countdown,
-//   Top Gainers / Losers. In every card the one number that matters is big; the rest is small.
+//   Market Mood, Range Intelligence, Breakouts / Breakdowns, Candle Psychology (Expiry Countdown and
+//   Top Gainers / Losers are kept here but Home no longer draws them: expiry is a badge in the
+//   index strip). In every card the one number that matters is big; the rest is small.
 // The data, colours and card names are the ones Home already had (Range / Mood / Breakouts from
 // HomeRangeMoodRow, Expiry from HomeTopRows, movers from the scanner). Only the layout is new.
 // Every card is a button: a tap opens that feature's own page.
@@ -14,17 +15,16 @@ import { fmtLevel } from "./homeRangeMoodModel";
 // Rules: no backtick, no triple-equals, ASCII only.
 
 function big(c, col, wide){
-  return { fontSize:wide ? 34 : 26, fontWeight:900, lineHeight:1.1, color:col || c.text1, fontVariantNumeric:"tabular-nums", letterSpacing:-0.3 };
+  return { fontSize:wide ? 28 : 26, fontWeight:900, lineHeight:1.1, color:col || c.text1, fontVariantNumeric:"tabular-nums", letterSpacing:-0.3 };
 }
 function small(c, col, wide){
   return Object.assign({ display:"block", fontSize:wide ? 13 : 12, fontWeight:600, lineHeight:1.35, color:col || c.text2, marginTop:2, fontVariantNumeric:"tabular-nums" }, WRAP);
 }
-// spread: on the laptop the grid fills the screen (no scroll, no empty band under Home), so a card
-// with a few lines spreads them over its height instead of leaving a blank block at the bottom.
-function cardStyle(c, wide, spread){ return Object.assign({}, shell(c, wide), { padding:wide ? "10px 14px" : "8px 11px", gap:0, justifyContent:wide && spread ? "space-between" : "flex-start" }); }
+// Dec 28 (his ask): a card is as tall as its content - no empty space inside, no big cards.
+function cardStyle(c, wide){ return Object.assign({}, shell(c, wide), { height:"auto", padding:wide ? "9px 13px" : "8px 11px", gap:0 }); }
 function Bar(props){
   return (
-    <span aria-hidden="true" style={{display:"block",width:"100%",marginTop:props.wide ? 0 : "auto",paddingTop:6}}>
+    <span aria-hidden="true" style={{display:"block",width:"100%",paddingTop:7}}>
       <span style={{position:"relative",display:"block",width:"100%",height:6,borderRadius:3,background:props.c.border}}>{props.children}</span>
     </span>
   );
@@ -36,7 +36,7 @@ export function MoodCard(props){
   var col = m.tone == "down" ? c.down : (m.tone == "up" ? c.up : c.gold);
   var reasons = m.reasons.map(function(k){ return tx[k]; }).join(" \u2022 ");
   return (
-    <button type="button" data-testid="home-mood-card" onClick={props.go} title={tx.moodTitle} style={cardStyle(c, wide, true)}>
+    <button type="button" data-testid="home-mood-card" onClick={props.go} title={tx.moodTitle} style={cardStyle(c, wide)}>
       <Caption c={c} text={tx.moodTitle}/>
       <span style={{display:"flex",alignItems:"baseline",gap:8,marginTop:3,flexWrap:"wrap"}}>
         <span style={big(c, col, wide)}>{m.score}<span style={{fontSize:14,fontWeight:800,color:c.text3}}>/100</span></span>
@@ -61,7 +61,7 @@ export function RangeCard(props){
     : (r.sup != null ? tx.sup + " " + fmtLevel(r.sup) + " \u2022 " + r.supPts + " pts " + tx.away : tx.low3m + " " + fmtLevel(r.low3m));
   var dotLeft = "clamp(0px, calc(" + r.pos + "% - 6px), calc(100% - 12px))";
   return (
-    <button type="button" data-testid="home-range-card" onClick={props.go} title={tx.rangeTitle} style={cardStyle(c, wide, true)}>
+    <button type="button" data-testid="home-range-card" onClick={props.go} title={tx.rangeTitle} style={cardStyle(c, wide)}>
       <Caption c={c} text={tx.rangeTitle}/>
       <span style={small(c, headCol, wide)}>{head}</span>
       {bigPts != null ? (
@@ -90,14 +90,14 @@ export function BreakoutsCard(props){
     return <span style={{display:"inline-flex",alignItems:"baseline",gap:4}}><span style={big(c, n ? col : c.text1, wide)}>{n}</span><span style={{fontSize:12.5,fontWeight:700,color:c.text2}}>{word}</span></span>;
   };
   return (
-    <button type="button" data-testid="home-breakouts-card" data-empty={items.length ? "0" : "1"} onClick={props.go} title="Breakouts / Breakdowns" style={cardStyle(c, wide)}>
+    <button type="button" data-testid="home-breakouts-card" data-empty={items.length ? "0" : "1"} onClick={props.go} title="Breakouts / Breakdowns" style={Object.assign(cardStyle(c, wide), props.fill ? { height:"100%" } : null)}>
       <Caption c={c} text="Breakouts / Breakdowns"/>
       <span data-testid="home-breakouts-head" style={{display:"flex",alignItems:"baseline",gap:12,flexWrap:"wrap",marginTop:3}}>
         {count(h.up, h.up == 1 ? "breakout" : "breakouts", c.up)}
         {count(h.down, h.down == 1 ? "breakdown" : "breakdowns", c.down)}
         <span style={{fontSize:12,fontWeight:600,color:c.text3}}>{when}</span>
       </span>
-      {!items.length && props.info && !wide ? <span style={small(c)}>{props.info.checked} stocks checked against their 15-day high and low</span> : null}
+      {!items.length && props.info && !props.fill ? <span style={small(c, null, wide)}>{props.info.checked} stocks checked against their 15-day high and low</span> : null}
       {rows.length ? <span style={{display:"block",marginTop:4,borderTop:"1px solid " + c.border}}>
         {rows.map(function(b){
           var p = typeof b.chgPct == "number" && isFinite(b.chgPct) ? b.chgPct : null;
@@ -111,7 +111,7 @@ export function BreakoutsCard(props){
           );
         })}
       </span> : null}
-      {wide && props.info && props.info.checked ? <span style={Object.assign(small(c, c.text3), { marginTop:"auto", paddingTop:6 })}>{props.info.checked} stocks checked against their 15-day high and low</span> : null}
+      {props.fill && props.info && props.info.checked ? <span data-testid="home-brk-checked" style={Object.assign(small(c, c.text3, wide), { marginTop:"auto", paddingTop:6 })}>{props.info.checked} stocks checked against their 15-day high and low</span> : null}
     </button>
   );
 }
@@ -135,10 +135,10 @@ export function CandleCard(props){
   var c = props.c, k = props.k, wide = props.wide;
   var col = k.green ? c.up : c.down;
   return (
-    <button type="button" data-testid="home-candle-card" onClick={props.go} title="Candle Psychology" style={cardStyle(c, wide, true)}>
+    <button type="button" data-testid="home-candle-card" onClick={props.go} title="Candle Psychology" style={cardStyle(c, wide)}>
       <Caption c={c} text="Candle Psychology"/>
       <span style={{display:"flex",gap:10,alignItems:"center",marginTop:3,minWidth:0}}>
-        <CandleSvg k={k} c={c} h={wide ? 84 : 56}/>
+        <CandleSvg k={k} c={c} h={wide ? 60 : 56}/>
         <span style={{display:"block",minWidth:0,flex:1}}>
           <span style={{display:"block",fontSize:11.5,fontWeight:700,color:c.text3}}>{props.label}</span>
           <span data-testid="home-candle-name" style={Object.assign({display:"block"}, big(c, col, wide), { fontSize:wide ? 24 : 21 })}>{k.name}</span>
@@ -157,7 +157,7 @@ export function ExpiryCard(props){
   var m = /:\s*(.+?)\s+left$/.exec(ex.text || "");
   var left = m ? m[1] : ex.text;
   return (
-    <button type="button" data-testid="home-expiry-card" onClick={props.go} title={props.title} style={cardStyle(c, wide, true)}>
+    <button type="button" data-testid="home-expiry-card" onClick={props.go} title={props.title} style={cardStyle(c, wide)}>
       <Caption c={c} text={props.title}/>
       <span style={{display:"flex",alignItems:"baseline",gap:6,marginTop:3,flexWrap:"wrap"}}>
         <span data-testid="home-expiry-text" style={big(c, null, wide)}>{left}</span>

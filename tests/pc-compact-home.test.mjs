@@ -15,7 +15,7 @@ test("PC Home cards open their own pages (desktop only)", function(){
   });
   assert.ok(app.indexOf("window.addEventListener(\"bp_open_index\"") > 0);
   var hub = read("src/screens/home/HomeHub.jsx");
-  ["bp_open_stock", "goTab(wide ? \"marketmood\" : \"markets\")", "goTab(wide ? \"breakoutscan\" : \"scan\")", "goTab(\"expirypage\")", "goTab(\"candle\")"].forEach(function(t){ assert.ok(hub.indexOf(t) > 0, t); });
+  ["bp_open_stock", "goTab(wide ? \"marketmood\" : \"markets\")", "goTab(wide ? \"breakoutscan\" : \"scan\")", "goTab(\"candle\")"].forEach(function(t){ assert.ok(hub.indexOf(t) > 0, t); });
   assert.ok(read("src/screens/home/HomeNewsLine.jsx").indexOf("openStory(n.link)") > 0, "a news row opens that story");
 });
 

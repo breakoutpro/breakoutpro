@@ -86,8 +86,8 @@ test("Home draws Mood, Range and Breakouts first in the workspace (Dec 28), sign
   });
   var hub = read("src/screens/home/HomeHub.jsx");
   var ws = hub.indexOf("function Workspace(");
-  assert.ok(hub.indexOf("[card.mood, card.range, card.brk, card.candle, card.expiry, card.movers]", ws) > ws, "phone order");
-  assert.ok(hub.indexOf("[[card.mood, card.expiry], [card.range, card.candle], [card.brk, card.movers]]", ws) > ws, "laptop columns");
+  assert.ok(hub.indexOf("{[card.mood, card.range, card.brk, card.candle]}", ws) > ws, "phone order");
+  assert.ok(hub.indexOf("var cols = [[card.mood, card.candle], [card.range, card.brk],", ws) > ws, "laptop columns");
   assert.ok(hub.indexOf("goTab(wide ? \"marketmood\" : \"markets\")") > 0);
   var cards = read("src/screens/home/HomeFeatureCards.jsx");
   assert.ok(cards.indexOf("Data unavailable") < 0 && cards.indexOf("\"--\"") < 0);

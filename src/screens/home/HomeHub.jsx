@@ -6,12 +6,10 @@ import { useLang } from "../../i18n/translations";
 import { useFiiDii } from "../../state/fiiDiiFeed";
 import { niftyRange, homeMood, rangeMoodText } from "./homeRangeMoodModel";
 import { niftyCandle } from "./homeCandleModel";
-import { whyText, expiryLine } from "./homeWhyModel.js";
-import { useCalendar, useNow } from "./hooks/useHomeFeeds.js";
-import { gainLoseRows } from "./homeCleanModel";
-import { isoDayLabel, closeSessionDay, dayLabel } from "../../market/priceStamp.js";
+import { useNow } from "./hooks/useHomeFeeds.js";
+import { closeSessionDay, dayLabel } from "../../market/priceStamp.js";
 import { marketOpen } from "../../components/TopSecurities";
-import { MoodCard, RangeCard, BreakoutsCard, CandleCard, ExpiryCard, MoversCard } from "./HomeFeatureCards";
+import { MoodCard, RangeCard, BreakoutsCard, CandleCard } from "./HomeFeatureCards";
 import { HomeResultsOnly } from "./HomeTopRows";
 import HomeNewsLine from "./HomeNewsLine";
 import HomeWhyMoving from "./HomeWhyMoving";
@@ -23,13 +21,13 @@ import { todayBreakouts, breakoutScanInfo, lastSessionBreakouts } from "../../ma
 // The body of Home, shared by Mobile, Tablet, Laptop and Desktop.
 //   Before login: HomeLanding (about the app), with no market data.
 //   After login (Dec 28, his ask: Home is about our own analysis + education features, not index
-//   prices; the slim index strip above is drawn by the layout file, HomeIndexStrip):
+//   prices; the slim index strip with expiry badges above is drawn by the layout file, HomeIndexStrip):
 //     Laptop / desktop: one screen, no scroll at 1366 x 768 (100% zoom), 3 columns -
-//       1 Market Mood + Expiry Countdown, 2 Range Intelligence + Candle Psychology,
-//       3 Breakouts / Breakdowns + Top Gainers / Losers; then one line of 3 Latest News headlines.
+//       1 Market Mood + Candle Psychology, 2 Range Intelligence + Breakouts (top 5),
+//       3 Latest News (5 headlines).
 //     Phone / tablet: one small card per feature - Market Mood, Range Intelligence, Breakouts
-//       (top 3), Candle Psychology, Expiry Countdown, Top Gainers / Losers - then 3 headlines, then
-//       Why is it moving?, Results Today and Options / Alerts / Big Deals as before.
+//       (top 3), Candle Psychology, Latest News (3) - then Why is it moving?, Results Today and
+//       Options / Alerts / Big Deals as before.
 //   In each card the number that matters is big. A card with no real data is not drawn.
 // Data, colours and names are the ones Home already used; only the layout changed.
 // Breakout Pro is analysis and education, not a brokerage: no order buttons, no buy / sell / target
@@ -49,10 +47,8 @@ function Workspace(props){
   var wide = !mobile && props.variant != "tablet";
   var c = useTheme().c;
   var tx = rangeMoodText(useLang());
-  var wt = whyText();
   var fd = useFiiDii();
   var now = useNow(30000);
-  var cal = useCalendar();
   // The scanner tags are re-worked from the ONE live quote (market/liveScan.js), so Breakouts never
   // reads the day before.
   var scan = useLiveScan(useScannerData());
@@ -78,59 +74,48 @@ function Workspace(props){
   var candle = niftyCandle(data);
   var candleLabel = "NIFTY " + (marketOpen() ? "today" : dayLabel(closeSessionDay(now)));
   var showBrk = brkAll.some(function(b){ return b.kind == "up" || b.kind == "down"; }) || !!brkInfo;
-  var ex = cal && cal.expiry && cal.expiry.status == "live" ? expiryLine(cal.expiry.items, now, wt) : null;
-  var nextEx = null;
-  if(ex && cal.expiry.items){
-    var later = cal.expiry.items.filter(function(d){ return d > ex.date; }).sort()[0];
-    if(later) nextEx = isoDayLabel(later);
-  }
-  var movers = scan && scan.movers ? scan.movers : [];
-  var nMov = wide ? 5 : 3;
-  var gain = gainLoseRows(movers, "gain", nMov), lose = gainLoseRows(movers, "lose", nMov);
-  var hasMovers = movers.length > 0;
-
   // Taps: on PC each card opens its own page (Dec 25); the phone keeps its taps as they were.
   var go = {
     range:wide ? function(){ try{ window.dispatchEvent(new CustomEvent("bp_open_stock", { detail:{ sym:"NIFTY" } })); }catch(e){} } : function(){ goTab("markets"); },
     mood:function(){ goTab(wide ? "marketmood" : "markets"); },
     brk:function(){ goTab(wide ? "breakoutscan" : "scan"); },
-    expiry:wide ? function(){ goTab("expirypage"); } : openOptions,
-    candle:function(){ goTab("candle"); },
-    movers:function(){ goTab("markets"); }
+    candle:function(){ goTab("candle"); }
   };
   var card = {
     mood:mood ? <MoodCard key="mood" c={c} tx={tx} m={mood} wide={wide} go={go.mood}/> : null,
     range:range ? <RangeCard key="range" c={c} tx={tx} r={range} wide={wide} go={go.range}/> : null,
-    brk:showBrk ? <BreakoutsCard key="brk" c={c} items={brkAll} info={brkInfo} rows={wide ? 6 : 3} wide={wide} go={go.brk}/> : null,
-    candle:candle ? <CandleCard key="candle" c={c} k={candle} label={candleLabel} wide={wide} go={go.candle}/> : null,
-    expiry:ex ? <ExpiryCard key="expiry" c={c} ex={ex} next={nextEx} title={wt.expiryTitle} wide={wide} go={go.expiry}/> : null,
-    movers:hasMovers ? <MoversCard key="movers" c={c} gain={gain} lose={lose} wide={wide} onStock={openStock} go={go.movers}/> : null
+    brk:showBrk ? <BreakoutsCard key="brk" c={c} items={brkAll} info={brkInfo} rows={wide ? 5 : 3} wide={wide} go={go.brk}/> : null,
+    candle:candle ? <CandleCard key="candle" c={c} k={candle} label={candleLabel} wide={wide} go={go.candle}/> : null
   };
 
-  // Dec 28 (his ask). Laptop: 3 columns, the whole Home on one screen at 1366 x 768 (100% zoom):
-  //   1 Market Mood + Expiry Countdown | 2 Range Intelligence + Candle Psychology |
-  //   3 Breakouts + Top Gainers / Losers; then one line of 3 Latest News headlines.
-  // Phone: one small card per feature; Market Mood, Range Intelligence and Breakouts (top 3) come
-  // first, so they show without scrolling. The rest of the old Home (Why is it moving?, Results
-  // Today, Options / Alerts / Big Deals) stays on the phone, under the news.
+  // Dec 28 (his second ask). Laptop: 3 columns, the whole Home on one screen at 1366 x 768 (100%
+  // zoom), each card only as tall as its content:
+  //   1 Market Mood + Candle Psychology | 2 Range Intelligence + Breakouts (top 5) | 3 Latest News (5).
+  // Phone: one small card per feature - Market Mood, Range Intelligence, Breakouts (top 3) first, so
+  // they show without scrolling, then Candle Psychology and Latest News (3). Under them, as before:
+  // Why is it moving?, Results Today and Options / Alerts / Big Deals. Expiry is a badge in the
+  // index strip now (no Expiry card on Home).
   if(wide){
-    var cols = [[card.mood, card.expiry], [card.range, card.candle], [card.brk, card.movers]];
+    // Every card keeps its content height (no empty space inside). Breakouts grows with its rows (top
+    // 5); Latest News takes the height left down to the footer and spreads its 5 headlines over it.
+    var grow = function(el, k){ return el ? <div key={k} style={{flex:"1 1 auto",display:"flex",minHeight:0}}>{el}</div> : null; };
+    var cols = [[card.mood, card.candle], [card.range, card.brk],
+      [grow(<HomeNewsLine key="news" setTab={goTab} onStock={openStock} wide={true} fill={true}/>, "news")]];
     return (
       <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",flex:"1 1 auto",width:"100%",minWidth:0,paddingBottom:4}}>
         <section data-testid="home-grid" aria-label="Home features"
-          style={{flex:"1 1 auto",maxHeight:500,display:"grid",gridTemplateColumns:"repeat(3, minmax(0, 1fr))",gridTemplateRows:"minmax(min-content, 1fr) minmax(min-content, 1fr)",gridAutoFlow:"column",gap:10,padding:"10px 20px 2px",boxSizing:"border-box",width:"100%"}}>
-          {cols.map(function(col, i){ return [<div key={"a" + i} style={{display:"flex",minWidth:0}}>{col[0]}</div>, <div key={"b" + i} style={{display:"flex",minWidth:0}}>{col[1]}</div>]; })}
+          style={{flex:"1 1 auto",maxHeight:560,display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr)",alignItems:"stretch",gap:10,padding:"10px 20px 2px",boxSizing:"border-box",width:"100%"}}>
+          {cols.map(function(col, i){ return <div key={"col" + i} data-testid={"home-col-" + (i + 1)} style={{display:"flex",flexDirection:"column",gap:10,minWidth:0}}>{col}</div>; })}
         </section>
-        <HomeNewsLine setTab={goTab} wide={true}/>
       </div>
     );
   }
   return (
     <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",width:"100%",minWidth:0,paddingBottom:24}}>
       <section data-testid="home-grid" aria-label="Home features" style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:8,padding:"8px 10px 0",boxSizing:"border-box",width:"100%"}}>
-        {[card.mood, card.range, card.brk, card.candle, card.expiry, card.movers]}
+        {[card.mood, card.range, card.brk, card.candle]}
+        <HomeNewsLine setTab={goTab} onStock={openStock} wide={false}/>
       </section>
-      <HomeNewsLine setTab={goTab} wide={false}/>
       <HomeWhyMoving onStock={openStock} wide={false}/>
       <HomeResultsOnly onOptions={openOptions} onStock={openStock} setTab={goTab}/>
       <HomeBottomFeatures setTab={goTab} onOptions={openOptions} onStock={openStock} wide={false}/>

@@ -29,6 +29,9 @@ import { renderPng } from "./poster.js";
 import { jpegPhoto } from "../imageShrink.js";
 
 export var SHARE_W = 1200, SHARE_H = 630;
+// Dec 28: WhatsApp keeps the first picture it saw for a link, so each new look of the share
+// picture gets a new version in its address (and in the shared link).
+export var SHARE_V = "3";
 var STORY_HOSTS = ["economictimes.indiatimes.com", "www.livemint.com", "www.moneycontrol.com", "m.economictimes.com"];
 
 function clip(s, n){ s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trim() + "\u2026" : s; }
@@ -106,7 +109,7 @@ export async function findStory(link){
 export function storyUrls(p, env){
   if(!p) return null;
   var base = publicBase(env), id = storyId(p.l);
-  return { url:base + "/story/" + id, image:base + "/story-img/" + id, id:id };
+  return { url:base + "/story/" + id + "?v=" + SHARE_V, image:base + "/story-img/" + id + "?v=" + SHARE_V, id:id };
 }
 
 function esc(s){ return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
@@ -122,7 +125,7 @@ export function storyHtml(p, urls){
     "<meta property=\"og:type\" content=\"article\"><meta property=\"og:site_name\" content=\"Breakout Pro\">" +
     "<meta property=\"og:title\" content=\"" + esc(p.t) + "\"><meta property=\"og:description\" content=\"" + esc(desc) + "\">" +
     "<meta property=\"og:url\" content=\"" + esc(urls.url) + "\">" +
-    "<meta property=\"og:image\" content=\"" + esc(urls.image) + "\"><meta property=\"og:image:type\" content=\"image/png\">" +
+    "<meta property=\"og:image\" content=\"" + esc(urls.image) + "\"><meta property=\"og:image:type\" content=\"image/jpeg\">" +
     "<meta property=\"og:image:width\" content=\"" + SHARE_W + "\"><meta property=\"og:image:height\" content=\"" + SHARE_H + "\">" +
     "<meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:image\" content=\"" + esc(urls.image) + "\">" +
     "<link rel=\"icon\" href=\"/icons/favicon.svg\">" +
@@ -151,6 +154,14 @@ function row(style, children){ return h("div", Object.assign({ display:"flex", f
 function col(style, children){ return h("div", Object.assign({ display:"flex", flexDirection:"column" }, style), children); }
 function text(style, s){ return h("div", Object.assign({ display:"flex" }, style), String(s)); }
 
+// "image/png" / "image/jpeg" from the file's own first bytes, "" for anything else.
+export function sniffImage(buf){
+  if(!buf || buf.length < 4) return "";
+  if(buf[0] == 0x89 && buf[1] == 0x50 && buf[2] == 0x4E && buf[3] == 0x47) return "image/png";
+  if(buf[0] == 0xFF && buf[1] == 0xD8 && buf[2] == 0xFF) return "image/jpeg";
+  return "";
+}
+
 // An image as a data URI (PNG / JPEG only, what the renderer can draw), or "".
 async function imageUri(url, maxBytes, log){
   var ctl = typeof AbortController != "undefined" ? new AbortController() : null;
@@ -159,14 +170,18 @@ async function imageUri(url, maxBytes, log){
     var r = await fetch(url, { redirect:"follow", headers:{ "User-Agent":"Mozilla/5.0 (compatible; BreakoutProBot/1.0; +https://breakoutpro.in)", "Accept":"image/jpeg,image/png;q=0.9" }, signal:ctl ? ctl.signal : undefined });
     if(!r || !r.ok){ if(log) log.push(url.split("?")[0] + ": http " + (r ? r.status : "none")); return ""; }
     var type = String(r.headers.get("content-type") || "").toLowerCase().split(";")[0].trim();
-    if(type.indexOf("image/") != 0 || type.indexOf("svg") >= 0){ if(log) log.push(url.split("?")[0] + ": type " + type); return ""; }
+    if(type.indexOf("image/") != 0 && type != "application/octet-stream"){ if(log) log.push(url.split("?")[0] + ": type " + type); return ""; }
     var buf = Buffer.from(await r.arrayBuffer());
     if(!buf.length || buf.length > maxBytes){ if(log) log.push(url.split("?")[0] + ": size " + buf.length); return ""; }
-    if(type == "image/jpeg" || type == "image/jpg" || type == "image/png") return "data:" + (type == "image/png" ? "image/png" : "image/jpeg") + ";base64," + buf.toString("base64");
-    // WebP / AVIF (Economic Times): re-encoded as JPEG on our server, which the renderer can draw.
-    var jp = await jpegPhoto(buf, SHARE_W, 556);
-    if(!jp){ if(log) log.push(url.split("?")[0] + ": could not convert " + type); return ""; }
-    return "data:image/jpeg;base64," + jp.toString("base64");
+    // Dec 28 (his report: black WhatsApp picture): Mint sends some PNG photos labelled image/jpeg,
+    // and the renderer drew those as black. So the label is not trusted: every photo is re-encoded
+    // as a real JPEG on our server; without the encoder, only bytes that really are PNG / JPEG pass.
+    var jp = await jpegPhoto(buf, SHARE_W, PIC_H);
+    if(jp) return "data:image/jpeg;base64," + jp.toString("base64");
+    var kind = sniffImage(buf);
+    if(kind) return "data:" + kind + ";base64," + buf.toString("base64");
+    if(log) log.push(url.split("?")[0] + ": not a photo the renderer can draw (" + type + ")");
+    return "";
   }catch(e){ if(log) log.push(url.split("?")[0] + ": error"); return ""; }
   finally{ if(timer) clearTimeout(timer); }
 }
@@ -222,4 +237,12 @@ export function storyTree(p, pic){
 
 export async function storyPng(p, env){
   return renderPng(storyTree(p, await storyPicture(p, env)), SHARE_W, SHARE_H);
+}
+
+// The share picture as a JPEG (about 100-200 KB; WhatsApp skips large pictures). PNG when the
+// encoder cannot run.
+export async function storyImage(p, env){
+  var png = await storyPng(p, env);
+  var jp = await jpegPhoto(png, SHARE_W, SHARE_H);
+  return jp ? { type:"image/jpeg", buf:jp } : { type:"image/png", buf:png };
 }

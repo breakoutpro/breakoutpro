@@ -7,9 +7,9 @@
 import { parseNewsTime } from "./providers/indianapi.js";
 
 // Official free market RSS feeds of Indian business publishers.
+// Dec 28 (his ask: "Sources: Mint Markets, ET Markets matrame, general feed teesukoku").
 export var MARKET_FEEDS = [
   { source:"Economic Times Markets", url:"https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms" },
-  { source:"Moneycontrol Markets",   url:"https://www.moneycontrol.com/rss/marketreports.xml" },
   { source:"Livemint Markets",       url:"https://www.livemint.com/rss/markets" }
 ];
 

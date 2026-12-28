@@ -1,6 +1,6 @@
 // BreakoutPro - api/_lib/newsScope.js
-// Keeps only Indian share-market headlines for the Breaking News ticker
-// (GET /api/news?scope=india). Pure functions, no network.
+// Keeps only Indian share-market headlines for every news list the app shows
+// (GET /api/news, with or without scope=india). Pure functions, no network.
 // A headline stays only when:
 //   1. its link is not in a non-equity section of the publisher (US stocks,
 //      commodities, forex, bonds, crypto, personal finance, world), and
@@ -24,7 +24,12 @@ var BLOCK_WORDS = [
   "rupee", "dollar", "forex", "us stocks", "european", "europe's", "china's", "japan",
   // Dec 25 (his ask: Indian market news only): foreign markets and foreign companies.
   "china", "chinese", "us market", "us markets", "u.s.", "usa", "american", "hong kong", "korea", "korean",
-  "taiwan", "london", "xerox", "anthropic", "openai", "microsoft", "alphabet", "amazon", "meta platforms"
+  "taiwan", "london", "xerox", "anthropic", "openai", "microsoft", "alphabet", "amazon", "meta platforms",
+  // Dec 28 (his ask: share market news only; "doubt unte teesey"): other markets and other news.
+  "bond", "bonds", "yield", "yields", "euro", "yen", "natural gas", "mcx", "commodity", "commodities",
+  "cricket", "ipl", "t20", "football", "olympic", "olympics", "sports", "bollywood", "box office", "movie",
+  "film", "actor", "actress", "celebrity", "election", "elections", "polls", "lok sabha", "rajya sabha",
+  "assembly", "bjp", "murder", "rape", "arrest", "arrested", "police", "crime", "killed", "terror", "accident"
 ];
 
 var KEEP_WORDS = [

@@ -141,7 +141,7 @@ test("news share: one story link + share picture per story; the server, not the 
   var p = m.storyPayload({ title:"IPO mobilisation hits record", link:"https://economictimes.indiatimes.com/markets/ipos/x.cms", source:"Economic Times Markets", image:"https://img.etimg.com/photo/msid-1,imgsize-2.cms" });
   assert.equal(p.s, "The Economic Times");
   var u = m.storyUrls(p);
-  assert.ok(/^https:\/\/[^/]+\/story\/[A-Za-z0-9_-]+$/.test(u.url) && u.image.indexOf("/story-img/") > 0);
+  assert.ok(/^https:\/\/[^/]+\/story\/[A-Za-z0-9_-]+\?v=[0-9]+$/.test(u.url) && u.image.indexOf("/story-img/") > 0);
   assert.equal(m.linkFromId(u.id), p.l);
   assert.equal(m.linkFromId(m.storyId("https://evil.example.com/a")), "", "only the publishers' own sites");
   assert.equal(m.storyPayload({ title:"x", link:"https://evil.example.com/a" }), null, "only the publishers' own sites");
@@ -174,4 +174,49 @@ test("news photo order: feed photo, story page photo, company logo, story-kind p
   assert.equal(c.storyCategory("Rupee falls 9 paise"), "market");
   assert.ok(c.categorySvg("ipo").indexOf("<svg") == 0 && c.categorySvg("ipo").indexOf("<text") < 0);
   assert.ok(read("api/news.js").indexOf("out.items = await fillPhotos(out.items)") > 0);
+});
+
+test("share picture never black: photos re-encoded, real bytes checked, new address version", async function(){
+  var m = await import("../api/_lib/social/newsShare.js");
+  assert.equal(m.sniffImage(Buffer.from([0x89, 0x50, 0x4E, 0x47, 1])), "image/png");
+  assert.equal(m.sniffImage(Buffer.from([0xFF, 0xD8, 0xFF, 0])), "image/jpeg");
+  assert.equal(m.sniffImage(Buffer.from("RIFF0000WEBP")), "", "WebP is not passed to the renderer as is");
+  var p = m.storyPayload({ title:"Q3 results: TCS net profit rises", link:"https://www.livemint.com/market/a.html", source:"Livemint Markets", image:"" });
+  var u = m.storyUrls(p);
+  assert.ok(u.url.indexOf("?v=" + m.SHARE_V) > 0 && u.image.indexOf("?v=" + m.SHARE_V) > 0);
+  var src = read("api/_lib/social/newsShare.js");
+  assert.ok(src.indexOf("var jp = await jpegPhoto(buf, SHARE_W, PIC_H);") > 0 && src.indexOf("var kind = sniffImage(buf);") > 0);
+  var pic = await m.storyPicture(p, {});
+  assert.equal(pic.kind, "category"); assert.equal(pic.cat, "results");
+});
+
+test("news: share-market stories only, from ET Markets and Mint Markets", async function(){
+  var rss = await import("../api/_lib/rss.js");
+  assert.deepEqual(rss.MARKET_FEEDS.map(function(f){ return f.source; }), ["Economic Times Markets", "Livemint Markets"]);
+  var s = await import("../api/_lib/newsScope.js");
+  [["Gold Declines With Equities as Chip Concerns Dampen Sentiment", "https://www.livemint.com/market/gold"],
+   ["Year-end lull, oil risks curb India bond moves", "https://economictimes.indiatimes.com/markets/bonds/x"],
+   ["Euro set for worst year since 2015; yen on intervention watch", "https://economictimes.indiatimes.com/markets/forex/x"],
+   ["Actor shares photos from wedding", "https://www.livemint.com/news/x"],
+   ["IPL auction: Kohli shares stage", "https://www.livemint.com/sports/x"]].forEach(function(x){
+    assert.equal(s.isIndianMarketNews({ title:x[0], link:x[1] }), false, x[0]);
+  });
+  assert.equal(s.isIndianMarketNews({ title:"Cyient DLM share price falls, hits 20% lower circuit", link:"https://www.livemint.com/market/stock-market-news/a" }), true);
+  var api = read("api/news.js");
+  assert.ok(api.indexOf("var mItems = tagStocks(dropAdviceHeadlines(filterIndianMarketNews(m.items)));") > 0 && api.indexOf("fb = filterIndianMarketNews(fb);") > 0);
+});
+
+test("Marketaux: key from Vercel only, one cached route, fills photo and stock tag", async function(){
+  var m = await import("../api/_lib/marketaux.js");
+  assert.equal(m.marketauxKey({}), "");
+  var none = await m.fetchMarketaux({});
+  assert.equal(none.reason, "no_key");
+  assert.deepEqual(await m.marketauxStories("https://x.example", {}), []);
+  var mx = m.mxItems({ data:[{ title:"Cyient DLM share price falls for 2nd day, hits 20% lower circuit", image_url:"https://www.livemint.com/lm-img/a.jpg", entities:[{ symbol:"CYIENTDLM.NS", country:"in" }] }] });
+  var out = m.mergeMarketaux([{ title:"Cyient DLM share price falls for 2nd day, hits 20% lower circuit; why?", image:"", sym:null }], mx);
+  assert.equal(out[0].image, "https://www.livemint.com/lm-img/a.jpg"); assert.equal(out[0].sym, "CYIENTDLM");
+  assert.equal(m.mxItems({ data:[{ title:"a b c d", image_url:"https://evil.example/p.jpg", entities:[] }] })[0].image, "");
+  var src = read("api/_lib/marketaux.js") + read("api/news.js");
+  assert.ok(src.indexOf("MARKETAUX_API_KEY") > 0 && !/api_token=[A-Za-z0-9]{8,}/.test(src), "no key written in code");
+  assert.ok(read("api/news.js").indexOf("\"public, s-maxage=\" + MX_CACHE_S") > 0 && m.MX_CACHE_S >= 3600);
 });

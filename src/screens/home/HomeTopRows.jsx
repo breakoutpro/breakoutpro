@@ -106,3 +106,27 @@ function ResultsSheet(props){
     </HomeSheet>
   );
 }
+
+// Dec 28 (his new Home): Expiry Countdown moved into the feature cards (HomeFeatureCards.jsx). The
+// phone keeps "Results Today" as before, under the news; the laptop Home has no room for it.
+export function HomeResultsOnly(props){
+  var c = useTheme().c;
+  var tx = whyText();
+  var now = useNow(30000);
+  var cal = useCalendar();
+  var [open, setOpen] = useState(false);
+  var res = resultsToday(cal, now);
+  var resText = resultsLine(res, tx);
+  if(!resText) return null;
+  return (
+    <>
+      <section data-testid="home-expiry-results" aria-label="Results today" style={{padding:"8px 10px 0",boxSizing:"border-box",width:"100%"}}>
+        <button type="button" data-testid="home-results-card" onClick={function(){ setOpen(true); }} title={tx.resultsTitle} style={shell(c, false)}>
+          <Caption c={c} text={tx.resultsTitle}/>
+          <span data-testid="home-results-text" style={Object.assign(subLine(c), WRAP)}>{resText}</span>
+        </button>
+      </section>
+      {open ? <ResultsSheet c={c} tx={tx} list={res} onClose={function(){ setOpen(false); }} onStock={props.onStock}/> : null}
+    </>
+  );
+}

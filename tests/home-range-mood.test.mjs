@@ -79,18 +79,18 @@ test("levels print as whole points with Indian grouping", function(){
   assert.equal(fmtLevel(26250.4), "26,250");
 });
 
-test("Home draws Range | Mood | Breakouts first in the workspace (Dec 25), signed in only, and taps go to Markets", function(){
+test("Home draws Mood, Range and Breakouts first in the workspace (Dec 28), signed in only; phone taps go to Markets", function(){
   ["src/screens/home/EquityHomeMobile.jsx", "src/screens/home/ProHomeTerminal.jsx"].forEach(function(f){
     var s = read(f);
-    assert.ok(s.indexOf("<TopSecurities") < s.indexOf("<HomeHub"), f + ": market cards above the workspace");
+    assert.ok(s.indexOf("<HomeIndexStrip") > 0 && s.indexOf("<HomeIndexStrip") < s.indexOf("<HomeHub"), f + ": slim index strip above the workspace");
   });
   var hub = read("src/screens/home/HomeHub.jsx");
   var ws = hub.indexOf("function Workspace(");
-  assert.ok(hub.indexOf("<HomeRangeMoodRow", ws) > ws && hub.indexOf("<HomeRangeMoodRow", ws) < hub.indexOf("<HomeExpiryResultsRow", ws));
-  var row = read("src/screens/home/HomeRangeMoodRow.jsx");
-  assert.ok(row.indexOf("setTab(\"markets\")") >= 0);
-  assert.ok(row.indexOf("if(!range && !mood && !showBrk) return null") >= 0);
-  assert.ok(row.indexOf("Data unavailable") < 0 && row.indexOf("\"--\"") < 0);
+  assert.ok(hub.indexOf("[card.mood, card.range, card.brk, card.candle, card.expiry, card.movers]", ws) > ws, "phone order");
+  assert.ok(hub.indexOf("[[card.mood, card.expiry], [card.range, card.candle], [card.brk, card.movers]]", ws) > ws, "laptop columns");
+  assert.ok(hub.indexOf("goTab(wide ? \"marketmood\" : \"markets\")") > 0);
+  var cards = read("src/screens/home/HomeFeatureCards.jsx");
+  assert.ok(cards.indexOf("Data unavailable") < 0 && cards.indexOf("\"--\"") < 0);
 });
 
 test("Home rows (his rule): a section with no rows is hidden, heading, View all and Scalper link included", function(){

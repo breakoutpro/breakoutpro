@@ -34,14 +34,14 @@ test("before login Home is the clean landing page; the pro workspace needs a log
   var hub = read("src/screens/home/HomeHub.jsx");
   var gate = hub.indexOf("if(!props.user) return <HomeLanding");
   assert.ok(gate > 0, "HomeHub shows HomeLanding when signed out");
-  assert.ok(gate < hub.indexOf("<HomeWhyMoving"), "landing returns before the workspace");
+  assert.ok(gate < hub.indexOf("<HomeNewsLine"), "landing returns before the workspace");
   var land = read("src/screens/home/HomeLanding.jsx");
   ["landing-hero", "props.onLogin", "<LandingFeatureGrid", "<LandingWhy"].forEach(function(s){ assert.ok(land.indexOf(s) >= 0, s); });
   ["landing-cta", "HomeFeatureGrid", "HomeDailyBanner", "TickerBar", "MarketNewsTicker"].forEach(function(s){ assert.ok(land.indexOf(s) < 0, "Dec 18: landing must not show " + s); });
   var mob = read("src/screens/home/EquityHomeMobile.jsx");
-  assert.ok(mob.indexOf("{!guest ? <TopSecurities") > 0, "phone: market strip after login only");
+  assert.ok(mob.indexOf("{!guest ? <HomeIndexStrip") > 0, "phone: market strip after login only");
   var pro = read("src/screens/home/ProHomeTerminal.jsx");
-  assert.ok(pro.indexOf("{!guest ? <TopSecurities") > 0, "laptop: market strip after login only");
+  assert.ok(pro.indexOf("{!guest ? <HomeIndexStrip") > 0, "laptop: market strip after login only");
   assert.ok(read("src/screens/home/ProHomeTerminal.jsx").indexOf("onLogin={props.onLogin}/>") > 0);
   assert.ok(read("src/screens/home/EquityHomeMobile.jsx").indexOf("onLogin={props.onLogin}/>") > 0);
 });

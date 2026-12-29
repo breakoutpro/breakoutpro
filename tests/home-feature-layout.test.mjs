@@ -81,11 +81,13 @@ test("stock page line: RELIANCE Expiry: 25 Jan, Monday, 28 days left", function(
   assert.ok(read("src/screens/stock/StockOptionsPulse.jsx").indexOf("stock-expiry-line") > 0);
 });
 
-test("laptop Home: Mood + Candle | Range + Breakouts | News (5); phone: Mood, Range, Breakouts, Candle, News (3)", function(){
+test("laptop Home (Dec 29 final): 2 x 2 big cards + News 4 at full height; phone: Mood, Range, Breakouts, Candle, News (3)", function(){
   var hub = read("src/screens/home/HomeHub.jsx");
-  // Dec 29 (100% zoom): slim cards, signal line, clean NIFTY chart filling the height, movers, News 4
-  assert.ok(hub.indexOf("slim={true}") > 0 && hub.indexOf("<HomeSignalLine") > 0 && hub.indexOf("grow(<HomeNewsLine key=\"news\"") > 0);
-  assert.ok(hub.indexOf("<ProChart symbol=\"NIFTY\" tf=\"5m\" fill={true} compact={true} clean={true}") > 0 && hub.indexOf("<HomeGainLose scan={scan}") > 0);
+  // Dec 29 (his final laptop Home): only 5 features - no chart, no movers, no signal line
+  assert.ok(hub.indexOf("<MoodTallCard") > 0 && hub.indexOf("<RangeTallCard") > 0 && hub.indexOf("<CandleTallCard") > 0 && hub.indexOf("<BreakoutsTallCard") > 0);
+  assert.ok(hub.indexOf("minmax(0, 65fr) minmax(0, 35fr)") > 0, "left 65%, News 35%");
+  assert.ok(hub.indexOf("grow(<HomeNewsLine key=\"news\" setTab={goTab} onStock={openStock} wide={true} fill={true} tall={true}/>") > 0);
+  assert.ok(hub.indexOf("<ProChart") < 0 && hub.indexOf("HomeGainLose") < 0 && hub.indexOf("HomeSignalLine") < 0, "chart, movers and chip line are gone");
   assert.ok(hub.indexOf("{[card.mood, card.range, card.brk, card.candle]}") > 0 && hub.indexOf("<HomeNewsLine setTab={goTab} onStock={openStock} wide={false}/>") > 0);
   assert.ok(hub.indexOf("rows={wide ? 5 : 3}") > 0, "Breakouts: phone top 3");
   assert.ok(hub.indexOf("ExpiryCard") < 0 && hub.indexOf("MoversCard") < 0, "no Expiry card on Home (badge in the strip)");
@@ -93,6 +95,18 @@ test("laptop Home: Mood + Candle | Range + Breakouts | News (5); phone: Mood, Ra
   assert.ok(news.indexOf("HOME_NEWS_PC = 4") > 0 && news.indexOf("HOME_NEWS_PHONE = 3") > 0 && news.indexOf("openStory(n.link)") > 0 && news.indexOf("home-news-new") > 0);
   var cards = read("src/screens/home/HomeFeatureCards.jsx");
   assert.ok(cards.indexOf("b.kind == \"up\" ? \"Breakout\" : \"Breakdown\"") > 0, "a breakdown is never called a breakout");
+  assert.ok(cards.indexOf("props.onStock({ sym:b.sym })") > 0, "a Breakouts row opens that stock");
+  assert.ok(news.indexOf("home-news-summary") > 0 && news.indexOf("n.summary ||") > 0, "laptop News: summary under each headline");
+});
+
+test("laptop News summary: whole lines only, 2 to 5, by the height the item gets", async function(){
+  var src = read("src/screens/home/HomeNewsLine.jsx");
+  var m = /export function summaryLines\(sectionPx, count\)\{[\s\S]*?\n\}/.exec(src)[0].replace("export ", "");
+  var f = new Function("TALL_ITEM_FIXED_PX", "TALL_LINE_PX", m + "; return summaryLines;")(66, 17);
+  assert.equal(f(450, 4), 2, "1366 x 617 window");
+  assert.equal(f(601, 4), 4, "1366 x 768 window");
+  assert.equal(f(2000, 4), 5, "never more than 5");
+  assert.equal(f(0, 4), 3, "before it is measured");
 });
 
 test("NEW dot: newer than the last visit; first visit = the last hour", async function(){

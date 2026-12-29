@@ -9,12 +9,14 @@ import { getMarketStatus } from "../utils/marketStatus";
 // is open and the page is on screen (/api/market?action=snapshot&fast=1: 2 s server + CDN cache,
 // so many phones together still reach the price source about once every 2 s). Every second for
 // every phone would go past the free hosting plan's request limit and the quote source's limit,
-// so 5 s is the fastest safe step. Market closed or page hidden: no requests at all.
+// so 5 s was the first step. Dec 29 (his ask, after checking the source): Angel One gives a fresh
+// exchange-timed price on every 2 s server check, so the page now asks every 3 s. Market closed or
+// page hidden: no requests at all.
 // Market Mood keeps its own 10 s update (it needs the full market data).
 // Returns { NIFTY:{ price, change, changePct, open, high, low, prevClose, at }, ... } or {}.
 // Rules: no backtick, no triple-equals, ASCII only.
 
-export var FAST_MS = 5000;
+export var FAST_MS = 3000;
 export var FAST_SYMS = ["NIFTY", "SENSEX", "BANKNIFTY", "VIX"];
 var store = { value:{}, subs:[], timer:null, inflight:false };
 
@@ -36,7 +38,7 @@ function load(){
       FAST_SYMS.forEach(function(k){
         var x = q[k];
         if(x && isNum(x.price) && x.price > 0) out[k] = { price:x.price, change:isNum(x.change) ? x.change : null, changePct:isNum(x.changePct) ? x.changePct : null,
-          open:isNum(x.open) ? x.open : null, high:isNum(x.high) ? x.high : null, low:isNum(x.low) ? x.low : null, prevClose:isNum(x.prevClose) ? x.prevClose : null, at:now };
+          open:isNum(x.open) ? x.open : null, asOf:isNum(x.asOf) ? x.asOf : null, high:isNum(x.high) ? x.high : null, low:isNum(x.low) ? x.low : null, prevClose:isNum(x.prevClose) ? x.prevClose : null, at:now };
       });
       if(!Object.keys(out).length) return;
       store.value = Object.assign({}, store.value, out);

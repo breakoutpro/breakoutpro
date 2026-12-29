@@ -49,7 +49,8 @@ var TEXT = {
 function lvl(v){ return Math.round(v).toLocaleString("en-IN"); }
 
 // Dec 28 (his ask): the card turns through NIFTY, SENSEX and BANK NIFTY.
-export var CANDLE_KEYS = ["NIFTY", "SENSEX", "BANKNIFTY"];
+// Dec 29 (his ask): NIFTY, BANK NIFTY, SENSEX.
+export var CANDLE_KEYS = ["NIFTY", "BANKNIFTY", "SENSEX"];
 export var CANDLE_NAMES = { NIFTY:"NIFTY", SENSEX:"SENSEX", BANKNIFTY:"BANK NIFTY" };
 
 // The candles the card can show, in his order; an index without a real candle is left out.

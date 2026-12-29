@@ -132,7 +132,9 @@ function CandleSvg(props){
   );
 }
 
-// Dec 28 (his ask): the card turns NIFTY -> SENSEX -> BANK NIFTY every 5 seconds. A tap on the card
+// Dec 28 (his ask): the card turns NIFTY -> BANK NIFTY -> SENSEX every 5 seconds (Dec 29 order). Each
+// slide shows its own index name, open and price, so a slide change is visible even when two
+// indexes drew the same kind of candle. A tap on the card
 // stops it on the one shown (so it can be read), a second tap starts it again; three small dots
 // under it show which index is on, and a tap on a dot shows that one (and stops). The card's name
 // opens the Candle Psychology page.
@@ -163,7 +165,7 @@ export function CandleCard(props){
       <span style={{display:"flex",gap:10,alignItems:"center",marginTop:3,minWidth:0}}>
         <CandleSvg k={k} c={c} h={wide ? 60 : 56}/>
         <span style={{display:"block",minWidth:0,flex:1}}>
-          <span data-testid="home-candle-label" style={{display:"block",fontSize:11.5,fontWeight:700,color:c.text3}}>{k.label} {props.when}</span>
+          <span data-testid="home-candle-label" style={{display:"block",fontSize:wide ? 13 : 12.5,fontWeight:800,color:c.text1}}>{k.label} <span style={{fontSize:11.5,fontWeight:700,color:c.text3}}>{props.when} {"\u2022"} Open {Math.round(k.o).toLocaleString("en-IN")} {"\u2022"} Now {Math.round(k.c).toLocaleString("en-IN")}</span></span>
           <span data-testid="home-candle-name" style={Object.assign({display:"block"}, big(c, col, wide), { fontSize:wide ? 24 : 21 })}>{k.name}</span>
           <span data-testid="home-candle-line" style={small(c, null, wide)}>{k.line}</span>
         </span>

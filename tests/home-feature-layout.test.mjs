@@ -83,7 +83,9 @@ test("stock page line: RELIANCE Expiry: 25 Jan, Monday, 28 days left", function(
 
 test("laptop Home: Mood + Candle | Range + Breakouts | News (5); phone: Mood, Range, Breakouts, Candle, News (3)", function(){
   var hub = read("src/screens/home/HomeHub.jsx");
-  assert.ok(hub.indexOf("var cols = [[card.mood, card.candle], [card.range, card.brk],") > 0 && hub.indexOf("[grow(<HomeNewsLine key=\"news\"") > 0);
+  assert.ok(hub.indexOf("col([card.mood, card.candle], 1)") > 0 && hub.indexOf("col([card.range, card.brk], 2)") > 0 && hub.indexOf("col([grow(<HomeNewsLine key=\"news\"") > 0);
+  // Dec 29: NIFTY chart + Top Gainers / Losers under the cards (existing components)
+  assert.ok(hub.indexOf("<ProChart symbol=\"NIFTY\" tf=\"5m\"") > 0 && hub.indexOf("<HomeGainLose scan={scan}") > 0);
   assert.ok(hub.indexOf("{[card.mood, card.range, card.brk, card.candle]}") > 0 && hub.indexOf("<HomeNewsLine setTab={goTab} onStock={openStock} wide={false}/>") > 0);
   assert.ok(hub.indexOf("rows={wide ? 5 : 3}") > 0, "Breakouts: laptop top 5, phone top 3");
   assert.ok(hub.indexOf("ExpiryCard") < 0 && hub.indexOf("MoversCard") < 0, "no Expiry card on Home (badge in the strip)");
@@ -103,13 +105,13 @@ test("NEW dot: newer than the last visit; first visit = the last hour", async fu
   assert.equal(isNewStory(Date.UTC(2026, 11, 28, 3, 0), null, Date.UTC(2026, 11, 28, 6, 30)), false);
 });
 
-test("Candle Psychology turns NIFTY -> SENSEX -> BANK NIFTY every 5 s; tap stops it; dots", async function(){
+test("Candle Psychology turns NIFTY -> BANK NIFTY -> SENSEX every 5 s; tap stops it; dots", async function(){
   var m = await import("../src/screens/home/homeCandleModel.js");
   var data = { indices:{
     NIFTY:{ open:25280.8, high:25373.55, low:25163.55, ltp:25353.75 },
     SENSEX:{ open:82198.13, high:82570.64, low:81864.4, ltp:82491.2 },
     BANKNIFTY:{ open:62871.75, high:63203.6, low:62438.3, ltp:63136.1 } } };
-  assert.deepEqual(m.indexCandles(data).map(function(x){ return x.key; }), ["NIFTY", "SENSEX", "BANKNIFTY"]);
+  assert.deepEqual(m.indexCandles(data).map(function(x){ return x.key; }), ["NIFTY", "BANKNIFTY", "SENSEX"]);
   assert.deepEqual(m.indexCandles({ indices:{ NIFTY:data.indices.NIFTY } }).map(function(x){ return x.label; }), ["NIFTY"], "an index with no candle is left out");
   var cards = read("src/screens/home/HomeFeatureCards.jsx");
   assert.ok(cards.indexOf("CANDLE_ROTATE_MS = 5000") > 0 && cards.indexOf("setPaused(function(p){ return !p; })") > 0 && cards.indexOf("home-candle-dots") > 0);
@@ -123,7 +125,7 @@ test("fast prices: laid over the index quotes, old ones ignored, market closed =
   var out = f(data, { NIFTY:{ price:25400, changePct:0.47, at:1000 } }, 2000);
   assert.equal(out.indices.NIFTY.ltp, 25400); assert.equal(out.indices.NIFTY.high, 25400); assert.equal(out.indices.NIFTY.chgPct, 0.47);
   assert.equal(f(data, { NIFTY:{ price:25400, at:1000 } }, 40000), data, "a fast price older than 30 s is ignored");
-  assert.ok(src.indexOf("FAST_MS = 5000") > 0 && src.indexOf("if(!marketOpen()) return;") > 0 && src.indexOf("document.hidden") > 0);
+  assert.ok(src.indexOf("FAST_MS = 3000") > 0 && src.indexOf("if(!marketOpen()) return;") > 0 && src.indexOf("document.hidden") > 0);
   var api = read("api/market.js");
   assert.ok(api.indexOf("var fast = q.fast == \"1\" && appSyms.length <= 5 && session == \"OPEN\";") > 0);
 });
@@ -284,7 +286,7 @@ test("Home index line on phone: fixed Closed/Live pill, slow looping ticker that
 
 test("Phone index line shows points and %: up green triangle, down red triangle", async function(){
   var src = read("src/screens/home/HomeIndexStrip.jsx");
-  assert.ok(src.indexOf("if(!wide) pct = changeText(it);") > 0);
+  assert.ok(src.indexOf("    pct = changeText(it);") > 0);
   var m = await import("../src/screens/home/HomeIndexStrip.jsx").catch(function(){ return null; });
   if(!m) return;
   assert.equal(m.changeText({ value:25942.1, chgAbs:123.45, chgPct:0.48, digits:2 }), "\u25B2123.45 (+0.48%)");
@@ -294,5 +296,5 @@ test("Phone index line shows points and %: up green triangle, down red triangle"
 
 test("VIX on the index line: up red, down green, arrow shows the move", function(){
   var src = read("src/screens/home/HomeIndexStrip.jsx");
-  assert.ok(src.indexOf("if(it.key == \"VIX\") dir = -dir;") > 0 && src.indexOf("if(!wide) pct = changeText(it);") > 0);
+  assert.ok(src.indexOf("if(it.key == \"VIX\") dir = -dir;") > 0 && src.indexOf("    pct = changeText(it);") > 0);
 });

@@ -1,4 +1,4 @@
-import { memo, useMemo, useEffect, useState } from "react";
+import { memo, useMemo, useEffect, useState, useRef } from "react";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useMarketNews } from "../../state/liveFeeds";
 import { parseItems } from "../../hooks/newsParse";
@@ -38,6 +38,28 @@ export function isNewStory(pubMs, seenAt, now){
 
 function readSeen(){ try{ var v = parseInt(localStorage.getItem(SEEN_KEY) || "", 10); return isFinite(v) ? v : null; }catch(e){ return null; } }
 
+// Dec 29 (his final laptop Home): News fills the right column at full height. Each of the 4 items
+// gets an equal share; the summary shows as many whole lines (2 to 5) as that share leaves after
+// the 2-line headline, the time / paper line and the padding, so nothing is cut mid-line.
+var TALL_ITEM_FIXED_PX = 66;
+var TALL_LINE_PX = 17;
+export function summaryLines(sectionPx, count){
+  if(!(sectionPx > 0) || !(count > 0)) return 3;
+  var item = (sectionPx - 30) / count;
+  return Math.max(2, Math.min(5, Math.floor((item - TALL_ITEM_FIXED_PX) / TALL_LINE_PX)));
+}
+function useSectionHeight(on, ready){
+  var ref = useRef(null);
+  var [h, setH] = useState(0);
+  useEffect(function(){
+    if(!on || !ref.current || typeof ResizeObserver == "undefined") return undefined;
+    var ro = new ResizeObserver(function(e){ var r = e[0] && e[0].contentRect; if(r) setH(Math.round(r.height)); });
+    ro.observe(ref.current);
+    return function(){ ro.disconnect(); };
+  }, [on, ready]);
+  return [ref, h];
+}
+
 function HomeNewsLine(props){
   var c = useTheme().c;
   var feed = useMarketNews();
@@ -47,14 +69,17 @@ function HomeNewsLine(props){
   var quotes = useQuotes(newsSymbols(items, max)).quotes;
   // The "seen" mark from the last visit, read once when Home opens.
   var [seenAt] = useState(readSeen);
+  var tall = !!props.tall;
+  var [secRef, secH] = useSectionHeight(tall, items.length > 0);
   var newest = items.reduce(function(m, n){ var t = Date.parse(n.pubDateRaw) || 0; return t > m ? t : m; }, 0);
   useEffect(function(){ if(newest){ try{ localStorage.setItem(SEEN_KEY, String(Math.max(newest, readSeen() || 0))); }catch(e){} } }, [newest]);
   if(!items.length) return null;
   var now = Date.now();
+  var lines = summaryLines(secH, items.length);
   var all = function(){ if(props.setTab) props.setTab("news"); };
   return (
-    <section data-testid="home-news" aria-label="Latest News"
-      style={{display:"flex",flexDirection:"column",justifyContent:props.fill ? "space-between" : "flex-start",background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:wide ? "8px 12px 4px" : "8px 11px 2px",boxSizing:"border-box",width:"100%",minWidth:0}}>
+    <section ref={secRef} data-testid="home-news" data-tall={tall ? "1" : undefined} aria-label="Latest News"
+      style={{display:"flex",flexDirection:"column",overflow:tall ? "hidden" : undefined,justifyContent:props.fill ? "space-between" : "flex-start",background:c.card,border:"1px solid " + c.border,borderRadius:10,padding:wide ? "8px 12px 4px" : "8px 11px 2px",boxSizing:"border-box",width:"100%",minWidth:0}}>
       <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:8}}>
         <span style={{minWidth:0}}><Caption c={c} text="Latest News"/></span>
         <button type="button" data-testid="home-news-all" onClick={all} style={{background:"none",border:"none",padding:0,color:c.blue,fontSize:12.5,fontWeight:800,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>View all &#8250;</button>
@@ -62,6 +87,26 @@ function HomeNewsLine(props){
       {items.map(function(n, i){
         var open = n.link ? function(){ openStory(n.link); } : all;
         var fresh = isNewStory(Date.parse(n.pubDateRaw), seenAt, now);
+        if(tall) return (
+          <article key={(n.link || n.title) + i} data-testid="home-news-item" role="button" tabIndex={0} onClick={open}
+            onKeyDown={function(e){ if(e.key == "Enter") open(); }}
+            style={{display:"flex",gap:12,alignItems:"flex-start",flex:"1 1 0",minHeight:0,overflow:"hidden",borderTop:i ? "1px solid " + c.border : "none",marginTop:i ? 0 : 4,padding:"7px 0",cursor:"pointer",minWidth:0}}>
+            <div style={{flex:1,minWidth:0,display:"flex",flexDirection:"column",gap:3}}>
+              <div data-testid="home-news-title" style={{fontSize:14,fontWeight:800,color:c.text1,lineHeight:1.3,overflowWrap:"anywhere",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>
+                {fresh ? <span data-testid="home-news-new" title="New since your last visit" style={{display:"inline-flex",alignItems:"center",gap:3,marginRight:6,fontSize:10,fontWeight:900,color:c.blue,verticalAlign:"1px"}}><span style={{width:6,height:6,borderRadius:3,background:c.blue,display:"inline-block"}}/>NEW</span> : null}
+                {n.title}
+              </div>
+              <div data-testid="home-news-summary" data-lines={lines} style={{fontSize:12.5,fontWeight:500,color:n.summary ? c.text2 : c.text3,lineHeight:TALL_LINE_PX + "px",overflowWrap:"anywhere",display:"-webkit-box",WebkitLineClamp:lines,WebkitBoxOrient:"vertical",overflow:"hidden"}}>
+                {n.summary || "Open to read the full story on " + fullSource(n.source) + "."}
+              </div>
+              <div data-testid="home-news-meta" style={{display:"flex",alignItems:"center",gap:6,flexWrap:"nowrap",fontSize:11.5,color:c.text3,overflow:"hidden",whiteSpace:"nowrap"}}>
+                <span>{n.time ? n.time + " - " : ""}{fullSource(n.source)}</span>
+                {n.sym ? <StockBadge sym={n.sym} quote={quotes[n.sym]} onStock={props.onStock}/> : null}
+              </div>
+            </div>
+            <NewsThumb n={n} size={84}/>
+          </article>
+        );
         return (
           <article key={(n.link || n.title) + i} data-testid="home-news-item" role="button" tabIndex={0} onClick={open}
             onKeyDown={function(e){ if(e.key == "Enter") open(); }}

@@ -296,3 +296,180 @@ export function MoversCard(props){
 }
 
 export function useCardTheme(){ return useTheme().c; }
+
+// ---------------------------------------------------------------------------------------------
+// Dec 29 (his final laptop Home): four big cards in a 2 x 2 grid, each stretched to the screen
+// height and filled with its own matter. Same data, colours and names as the cards above.
+// Each tall card fills its grid cell (height 100%) and spreads its rows over that height.
+function tallStyle(c){ return Object.assign({}, shell(c, true), { height:"100%", padding:"10px 14px", gap:0, overflow:"hidden", cursor:"default" }); }
+function tallBig(c, col){ return { fontSize:38, fontWeight:900, lineHeight:1.05, color:col || c.text1, fontVariantNumeric:"tabular-nums", letterSpacing:-0.6 }; }
+function TallHead(props){
+  var c = props.c;
+  return (
+    <span style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:8,minWidth:0}}>
+      <button type="button" data-testid={props.testid} onClick={props.go} title={"Open " + props.title}
+        style={{background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",textAlign:"left",minWidth:0,color:c.text1}}><Caption c={c} text={props.title}/></button>
+      {props.right ? <span style={{flex:"0 0 auto",fontSize:11.5,fontWeight:700,color:c.text3,whiteSpace:"nowrap"}}>{props.right}</span> : null}
+    </span>
+  );
+}
+function fmtSigned(v, d){ return (v > 0 ? "+" : "") + v.toFixed(d); }
+var MOOD_GOOD = { vixEasing:1, vixCalm:1, fiiBuy:1, bankStrong:1, trendUp:1 };
+var MOOD_BAD = { vixRising:1, vixHigh:1, fiiSell:1, bankWeak:1, trendDown:1 };
+
+// Market Mood: the score big, then one line each for VIX, FII and BANK NIFTY with their real
+// numbers, green or red by what they do to the mood (grey when neutral). A line with no data
+// is left out.
+export function MoodTallCard(props){
+  var c = props.c, tx = props.tx, m = props.m, f = props.factors || {};
+  var col = m.tone == "down" ? c.down : (m.tone == "up" ? c.up : c.gold);
+  var has = function(k){ return m.reasons.indexOf(k) >= 0; };
+  var tone = function(keys){ for(var i = 0; i < keys.length; i++){ if(has(keys[i])) return MOOD_GOOD[keys[i]] ? c.up : (MOOD_BAD[keys[i]] ? c.down : c.text2); } return null; };
+  var word = function(keys){ for(var i = 0; i < keys.length; i++){ if(has(keys[i])) return tx[keys[i]]; } return null; };
+  var rows = [];
+  if(f.vix){
+    var vt = tone(["vixEasing", "vixRising", "vixCalm", "vixHigh"]);
+    rows.push({ k:"vix", name:"VIX", val:f.vix.ltp.toFixed(2) + (typeof f.vix.chgPct == "number" ? " (" + fmtSigned(f.vix.chgPct, 2) + "%)" : ""),
+      col:vt || c.text2, note:word(["vixEasing", "vixRising", "vixCalm", "vixHigh"]) || "VIX steady" });
+  }
+  if(f.fii){
+    var ft = tone(["fiiBuy", "fiiSell", "fiiFlat"]);
+    rows.push({ k:"fii", name:"FII", val:"\u20b9" + (f.fii.net > 0 ? "+" : "") + Math.round(f.fii.net).toLocaleString("en-IN") + " Cr" + (f.fii.date ? " (" + f.fii.date + ")" : ""),
+      col:ft || (f.fii.net > 0 ? c.up : (f.fii.net < 0 ? c.down : c.text2)), note:word(["fiiBuy", "fiiSell", "fiiFlat"]) || (f.fii.net >= 0 ? tx.fiiBuy : tx.fiiSell) });
+  }
+  if(f.bank && typeof f.bank.chgPct == "number"){
+    var bt = tone(["bankStrong", "bankWeak"]);
+    rows.push({ k:"bank", name:"BANKNIFTY", val:fmtSigned(f.bank.chgPct, 2) + "%",
+      col:bt || (f.bank.chgPct > 0 ? c.up : (f.bank.chgPct < 0 ? c.down : c.text2)), note:word(["bankStrong", "bankWeak"]) || (f.bank.chgPct >= 0 ? "BANKNIFTY up" : "BANKNIFTY down") });
+  }
+  return (
+    <div data-testid="home-mood-card" data-tall="1" style={tallStyle(c)}>
+      <TallHead c={c} title={tx.moodTitle} testid="home-mood-open" go={props.go}/>
+      <span style={{display:"flex",alignItems:"baseline",gap:10,marginTop:4}}>
+        <span style={tallBig(c, col)}>{m.score}<span style={{fontSize:16,fontWeight:800,color:c.text3}}>/100</span></span>
+        <span data-testid="home-mood-word" style={{fontSize:18,fontWeight:800,color:col}}>{tx[m.wordKey]}</span>
+      </span>
+      <Bar c={c} wide={true}><span style={{position:"absolute",left:0,top:0,bottom:0,width:m.score + "%",background:col,borderRadius:3}}/></Bar>
+      <span data-testid="home-mood-reasons" style={{display:"flex",flexDirection:"column",justifyContent:"space-evenly",flex:"1 1 auto",minHeight:0,marginTop:6}}>
+        {rows.map(function(r){
+          return (
+            <span key={r.k} data-testid="home-mood-reason" data-tone={r.col == c.up ? "up" : (r.col == c.down ? "down" : "flat")}
+              style={{display:"grid",gridTemplateColumns:"10px 92px minmax(0,1fr)",alignItems:"baseline",gap:8,fontSize:13.5,fontVariantNumeric:"tabular-nums",padding:"3px 0",borderTop:"1px solid " + c.border}}>
+              <span aria-hidden="true" style={{width:8,height:8,borderRadius:4,background:r.col,alignSelf:"center"}}/>
+              <b style={{color:c.text1}}>{r.name}</b>
+              <span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><span style={{color:r.col,fontWeight:800}}>{r.val}</span> <span style={{color:c.text2,fontWeight:600}}>{r.note}</span></span>
+            </span>
+          );
+        })}
+      </span>
+    </div>
+  );
+}
+
+// Range Intelligence: support on the left, resistance on the right, a bar with the price on it,
+// and the points to each side under the bar.
+export function RangeTallCard(props){
+  var c = props.c, tx = props.tx, r = props.r;
+  var head = { in_range:tx.inRange, near_res:tx.nearRes, near_sup:tx.nearSup, above_high:tx.aboveHigh, below_low:tx.belowLow }[r.state];
+  var headCol = r.state == "above_high" ? c.up : (r.state == "below_low" ? c.down : c.text2);
+  var lo = r.sup != null ? { name:tx.sup, v:r.sup } : { name:tx.low3m, v:r.low3m };
+  var hi = r.res != null ? { name:tx.res, v:r.res } : { name:tx.high3m, v:r.high3m };
+  var pct = Math.max(0, Math.min(100, r.pos));
+  var tag = "clamp(0px, calc(" + pct + "% - 34px), calc(100% - 68px))";
+  var level = function(side, x, pts, col){
+    return (
+      <span data-testid={"home-range-" + side} style={{display:"flex",flexDirection:"column",alignItems:side == "sup" ? "flex-start" : "flex-end",minWidth:0}}>
+        <span style={{fontSize:12,fontWeight:700,color:c.text3}}>{x.name}</span>
+        <span style={{fontSize:20,fontWeight:900,color:c.text1,fontVariantNumeric:"tabular-nums"}}>{fmtLevel(x.v)}</span>
+        {pts != null ? <span style={{fontSize:13,fontWeight:800,color:col,fontVariantNumeric:"tabular-nums"}}>{pts} pts {tx.away}</span> : null}
+      </span>
+    );
+  };
+  return (
+    <div data-testid="home-range-card" data-tall="1" style={tallStyle(c)}>
+      <TallHead c={c} title={tx.rangeTitle} testid="home-range-open" go={props.go}/>
+      <span style={{fontSize:13.5,fontWeight:800,color:headCol,marginTop:2}}>{head}</span>
+      <span style={{display:"flex",flexDirection:"column",justifyContent:"center",flex:"1 1 auto",minHeight:0,gap:4}}>
+        <span style={{position:"relative",display:"block",height:20}}>
+          <span data-testid="home-range-now" style={{position:"absolute",left:tag,width:68,textAlign:"center",fontSize:13,fontWeight:900,color:c.blue,fontVariantNumeric:"tabular-nums"}}>{fmtLevel(r.ltp)}</span>
+        </span>
+        <span aria-hidden="true" style={{position:"relative",display:"block",height:10,borderRadius:5,background:c.border}}>
+          <span data-testid="home-range-dot" data-pos={r.pos} style={{position:"absolute",top:-4,left:"clamp(0px, calc(" + pct + "% - 9px), calc(100% - 18px))",width:18,height:18,borderRadius:9,background:c.blue,border:"3px solid " + c.card,boxSizing:"border-box"}}/>
+        </span>
+        <span style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:4}}>
+          {level("sup", lo, r.sup != null ? r.supPts : null, c.text1)}
+          {level("res", hi, r.res != null ? r.resPts : null, c.text1)}
+        </span>
+      </span>
+      <span style={{fontSize:11.5,fontWeight:600,color:c.text3,fontVariantNumeric:"tabular-nums"}}>{tx.low3m} {fmtLevel(r.low3m)} {"\u2022"} {tx.high3m} {fmtLevel(r.high3m)}</span>
+    </div>
+  );
+}
+
+// Candle Psychology: NIFTY, BANK NIFTY and SENSEX all at once, one row each - the candle, the
+// index, the candle's name and its one line. No turning, no dots.
+export function CandleTallCard(props){
+  var c = props.c, list = props.list || [];
+  return (
+    <div data-testid="home-candle-card" data-tall="1" role="group" aria-label="Candle Psychology" style={tallStyle(c)}>
+      <TallHead c={c} title="Candle Psychology" testid="home-candle-open" go={props.go} right={props.when}/>
+      <span style={{display:"flex",flexDirection:"column",justifyContent:"space-evenly",flex:"1 1 auto",minHeight:0}}>
+        {list.map(function(k, i){
+          var col = k.green ? c.up : c.down;
+          return (
+            <span key={k.key} data-testid="home-candle-row" data-index={k.key}
+              style={{display:"flex",alignItems:"center",gap:10,padding:"4px 0",borderTop:i ? "1px solid " + c.border : "none",minWidth:0}}>
+              <CandleSvg k={k} c={c} h={38}/>
+              <span style={{display:"block",minWidth:0,flex:1}}>
+                <span style={{display:"flex",alignItems:"baseline",gap:8,minWidth:0}}>
+                  <b data-testid="home-candle-label" style={{fontSize:12.5,color:c.text1,flex:"0 0 auto"}}>{k.label}</b>
+                  <span data-testid="home-candle-name" style={{fontSize:15.5,fontWeight:900,color:col,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{k.name}</span>
+                </span>
+                <span data-testid="home-candle-line" style={{display:"block",fontSize:12.5,fontWeight:600,color:c.text2,lineHeight:1.3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{k.line}</span>
+              </span>
+            </span>
+          );
+        })}
+      </span>
+    </div>
+  );
+}
+
+// Breakouts / Breakdowns: the counts on top, then the top 5 with their % - each row opens that
+// stock's page. A breakdown is never called a breakout.
+export function BreakoutsTallCard(props){
+  var c = props.c;
+  var items = (props.items || []).filter(function(b){ return b.kind == "up" || b.kind == "down"; });
+  var today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  var date = (items[0] && items[0].date) || (props.info && props.info.date) || null;
+  var h = brkHead(items, date, today);
+  var when = h.text.slice(h.text.lastIndexOf(" on ") > 0 ? h.text.lastIndexOf(" on ") + 1 : h.text.lastIndexOf(" ") + 1);
+  var rows = items.slice(0, 5);
+  var count = function(n, word, col){
+    return <span style={{display:"inline-flex",alignItems:"baseline",gap:5}}><span style={tallBig(c, n ? col : c.text1)}>{n}</span><span style={{fontSize:13,fontWeight:700,color:c.text2}}>{word}</span></span>;
+  };
+  return (
+    <div data-testid="home-breakouts-card" data-tall="1" data-empty={items.length ? "0" : "1"} style={tallStyle(c)}>
+      <TallHead c={c} title="Breakouts / Breakdowns" testid="home-breakouts-open" go={props.go} right={when}/>
+      <span data-testid="home-breakouts-head" style={{display:"flex",alignItems:"baseline",gap:16,marginTop:2}}>
+        {count(h.up, h.up == 1 ? "breakout" : "breakouts", c.up)}
+        {count(h.down, h.down == 1 ? "breakdown" : "breakdowns", c.down)}
+      </span>
+      <span style={{display:"flex",flexDirection:"column",justifyContent:rows.length ? "space-evenly" : "center",flex:"1 1 auto",minHeight:0,marginTop:4}}>
+        {rows.map(function(b){
+          var p = typeof b.chgPct == "number" && isFinite(b.chgPct) ? b.chgPct : null;
+          var col = p > 0 ? c.up : (p < 0 ? c.down : c.text2);
+          return (
+            <button key={b.sym} type="button" data-testid="home-brk-row" onClick={function(){ if(props.onStock) props.onStock({ sym:b.sym }); }} title={"Open " + b.sym}
+              style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto 64px",gap:10,alignItems:"baseline",padding:"3px 0",border:"none",borderTop:"1px solid " + c.border,background:"none",cursor:"pointer",fontFamily:"inherit",textAlign:"left",fontSize:14,fontVariantNumeric:"tabular-nums",color:c.text1}}>
+              <b style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{b.sym}</b>
+              <span style={{fontSize:11.5,fontWeight:700,color:b.kind == "up" ? c.up : c.down}}>{b.kind == "up" ? "Breakout" : "Breakdown"}</span>
+              <span style={{fontWeight:800,color:col,textAlign:"right"}}>{pctText(p)}</span>
+            </button>
+          );
+        })}
+        {!rows.length && props.info ? <span style={{fontSize:13,fontWeight:600,color:c.text2}}>{props.info.checked} stocks checked against their 15-day high and low</span> : null}
+      </span>
+    </div>
+  );
+}

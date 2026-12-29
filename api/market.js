@@ -688,7 +688,9 @@ async function unifiedAction(action, q, res){
     var fast = q.fast == "1" && appSyms.length <= 5 && session == "OPEN";
     var r = await feed.getQuotes(appSyms, fast ? { now:now, ttlMs:2000 } : { now:now });
     var anyData = Object.keys(r.quotes).some(function(k){ return r.quotes[k].price != null; });
-    cacheHeader(res, anyData, fast ? 2 : (session == "OPEN" ? 15 : 120));
+    // Dec 29: the fast check may be served stale for 1 s at most (it was 8 s), so 3 s asks see a new price.
+    if(fast) res.setHeader("Cache-Control", anyData ? "public, s-maxage=2, stale-while-revalidate=1" : "no-store");
+    else cacheHeader(res, anyData, session == "OPEN" ? 15 : 120);
     if(action == "snapshot") return res.status(200).json({ ok:true, data:{ quotes:r.quotes, rejected:r.rejected, source:r.source, fetchedAt:r.fetchedAt, session:session, provider:r.provider } });
     // legacy shape
     var rows = [];

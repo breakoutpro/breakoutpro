@@ -53,6 +53,31 @@ export function changeText(it){
   return arrow + fmtPrice(Math.abs(pts), it.digits == null ? 2 : Math.min(2, it.digits)) + " (" + pct + ")";
 }
 
+// Dec 29 (his ask): when a price changes it flashes green (up) or red (down) for one second, like a
+// broker app. Only a real new price flashes; nothing moves without one.
+function FlashNum(props){
+  var prev = useRef(props.value);
+  var [f, setF] = useState(0);
+  useEffect(function(){
+    var was = prev.current;
+    prev.current = props.value;
+    if(typeof was != "number" || typeof props.value != "number" || was == props.value) return undefined;
+    setF(props.value > was ? 1 : -1);
+    var id = setTimeout(function(){ setF(0); }, 1000);
+    return function(){ clearTimeout(id); };
+  }, [props.value]);
+  var bg = f > 0 ? "rgba(43,208,107,0.38)" : (f < 0 ? "rgba(255,90,90,0.38)" : "transparent");
+  return <span data-flash={f > 0 ? "up" : (f < 0 ? "down" : "")} style={Object.assign({}, props.style, { background:bg, boxShadow:f ? "0 0 0 2px " + bg : "none", borderRadius:2, transition:"background-color 0.25s" })}>{props.children}</span>;
+}
+
+// Exchange time of the newest live price with seconds, IST ("12:26:47").
+export function istClock(ms){
+  if(typeof ms != "number" || !isFinite(ms)) return "";
+  var d = new Date(ms + 19800000);
+  var p = function(n){ return (n < 10 ? "0" : "") + n; };
+  return p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" + p(d.getUTCSeconds());
+}
+
 // Seconds for one full loop: slow enough to read, about 6 s per index.
 export function tickerSeconds(n){ return Math.max(18, (n || 0) * 6); }
 
@@ -77,9 +102,18 @@ export default function HomeIndexStrip(props){
   var items = stripItems(all);
   // GIFT NIFTY only with a real value (his Dec 28 rule).
   items = items.filter(function(x){ return x.key != "GIFT" || x.value != null; });
+  // Dec 29: the points are the source's own change (e.g. -178.75), as a broker app shows it.
+  items = items.map(function(x){
+    var f = fast && fast[x.key];
+    if(!f || typeof f.change != "number" || !isFinite(f.change) || Date.now() - f.at > 30000 || x.value == null) return x;
+    return Object.assign({}, x, { chgAbs:f.change });
+  });
   if(!items.some(function(x){ return x.value != null; })) return null;
   var nifty = all.filter(function(x){ return x.key == "NIFTY"; })[0];
   var stamp = homeStamp(nifty, now, marketOpen());
+  // Dec 29 (his ask): while live, the time of the newest price with seconds, so a user can see it update.
+  var fn = fast && fast.NIFTY;
+  if(marketOpen() && fn && fn.asOf && Date.now() - fn.at < 30000) stamp = "Live \u2022 " + istClock(fn.asOf);
   var wide = !!props.wide;
   // The strip stays dark in Light and Dark mode, like the old market cards (same colours).
   var dark = c.scheme == "dark";
@@ -96,15 +130,16 @@ export default function HomeIndexStrip(props){
     if(it.key == "VIX") dir = -dir;
     var col = dir > 0 ? UP : (dir < 0 ? DOWN : "#AEB7C6");
     var pct = it.chgPct == null ? "" : (it.chgPct > 0 ? "+" : "") + it.chgPct.toFixed(2) + "%";
-    if(!wide) pct = changeText(it);
+    // Dec 29 (his ask): the laptop line shows points too, the same format as the phone.
+    pct = changeText(it);
     var val = has ? fmtPrice(it.value, it.digits) : "--";
     return (
       <button key={(dup ? "d-" : "") + it.key} type="button" data-testid={dup ? null : "strip-" + it.key} aria-hidden={dup ? "true" : null} tabIndex={dup ? -1 : null}
         onClick={function(){ if(longHold.current){ longHold.current = false; return; } open(it); }} title={it.label}
-        style={{flex:"0 0 auto",display:"flex",alignItems:"baseline",gap:wide ? 4 : 6,background:"none",border:"none",borderLeft:"1px solid #3A4558",padding:wide ? "0 5px" : "0 10px",height:"100%",alignSelf:"stretch",alignContent:"center",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",color:"#FFFFFF",fontVariantNumeric:"tabular-nums"}}>
-        <span style={{alignSelf:"center",fontSize:wide ? 11 : 11.5,fontWeight:800,color:"#AEB7C6"}}>{it.label}</span>
-        <span style={{alignSelf:"center",fontSize:wide ? 12 : 13,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6"}}>{val}</span>
-        {pct ? <span style={{alignSelf:"center",fontSize:wide ? 11.5 : 12,fontWeight:800,color:col}}>{pct}</span> : null}
+        style={{flex:"0 0 auto",display:"flex",alignItems:"baseline",gap:wide ? 2 : 6,background:"none",border:"none",borderLeft:"1px solid #3A4558",padding:wide ? "0 3px" : "0 10px",height:"100%",alignSelf:"stretch",alignContent:"center",cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap",color:"#FFFFFF",fontVariantNumeric:"tabular-nums"}}>
+        <span style={{alignSelf:"center",fontSize:wide ? 10.5 : 11.5,fontWeight:800,color:"#AEB7C6"}}>{it.label}</span>
+        <FlashNum value={has ? it.value : null} style={{alignSelf:"center",fontSize:wide ? 11.5 : 13,fontWeight:800,color:has ? "#FFFFFF" : "#AEB7C6"}}>{val}</FlashNum>
+        {pct ? <span style={{alignSelf:"center",fontSize:wide ? 11 : 12,fontWeight:800,color:col}}>{pct}</span> : null}
       </button>
     );
   };
@@ -112,7 +147,7 @@ export default function HomeIndexStrip(props){
   if(wide){
     return (
       <section data-testid="home-index-strip" aria-label="Index prices" style={shell}>
-        <div data-testid="home-index-scroll" style={{display:"flex",alignItems:"center",gap:0,overflowX:"auto",scrollbarWidth:"none",WebkitOverflowScrolling:"touch",padding:"0 8px",height:34,justifyContent:"space-between"}}>
+        <div data-testid="home-index-scroll" style={{display:"flex",alignItems:"center",gap:0,overflowX:"auto",scrollbarWidth:"none",WebkitOverflowScrolling:"touch",padding:"0 6px",height:34,justifyContent:"space-between"}}>
           {stamp ? <span data-testid="top-sec-stamp" style={{flex:"0 0 auto",fontSize:11,fontWeight:800,color:stamp.charAt(0) == "L" ? UP : "#AEB7C6",whiteSpace:"nowrap",padding:"0 6px 0 2px"}}>{stamp}</span> : null}
           {items.map(function(it){ return cell(it, false); })}
         </div>

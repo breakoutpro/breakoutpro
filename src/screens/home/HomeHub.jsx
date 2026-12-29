@@ -15,6 +15,8 @@ import HomeNewsLine from "./HomeNewsLine";
 import { useFastIndexQuotes, withFastPrices } from "../../hooks/useFastIndexQuotes";
 import HomeWhyMoving from "./HomeWhyMoving";
 import HomeBottomFeatures from "./HomeBottomFeatures";
+import HomeGainLose from "./HomeGainLose";
+import ProChart from "../../components/ProChart";
 import { useLiveScan } from "../../market/useLiveScan";
 import { todayBreakouts, breakoutScanInfo, lastSessionBreakouts } from "../../market/liveScan.js";
 
@@ -99,16 +101,30 @@ function Workspace(props){
   // Why is it moving?, Results Today and Options / Alerts / Big Deals. Expiry is a badge in the
   // index strip now (no Expiry card on Home).
   if(wide){
-    // Every card keeps its content height (no empty space inside). Breakouts grows with its rows (top
-    // 5); Latest News takes the height left down to the footer and spreads its 5 headlines over it.
+    // Dec 29 (his ask): under the cards the empty half of the page gets the NIFTY intraday chart (the
+    // app's own ProChart, 5 min, moves live) on the left and Top Gainers / Top Losers (HomeGainLose)
+    // beside it; Latest News keeps the right column. Everything fits 1366 x 768 with no scroll.
     var grow = function(el, k){ return el ? <div key={k} style={{flex:"1 1 auto",display:"flex",minHeight:0}}>{el}</div> : null; };
-    var cols = [[card.mood, card.candle], [card.range, card.brk],
-      [grow(<HomeNewsLine key="news" setTab={goTab} onStock={openStock} wide={true} fill={true}/>, "news")]];
+    var col = function(items, i){ return <div key={"col" + i} data-testid={"home-col-" + i} style={{display:"flex",flexDirection:"column",gap:10,minWidth:0}}>{items}</div>; };
     return (
-      <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",flex:"1 1 auto",width:"100%",minWidth:0,paddingBottom:4}}>
+      <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",flex:"1 1 auto",width:"100%",minWidth:0,minHeight:0,paddingBottom:4}}>
         <section data-testid="home-grid" aria-label="Home features"
-          style={{flex:"1 1 auto",maxHeight:560,display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr)",alignItems:"stretch",gap:10,padding:"10px 20px 2px",boxSizing:"border-box",width:"100%"}}>
-          {cols.map(function(col, i){ return <div key={"col" + i} data-testid={"home-col-" + (i + 1)} style={{display:"flex",flexDirection:"column",gap:10,minWidth:0}}>{col}</div>; })}
+          style={{flex:"1 1 auto",minHeight:0,display:"grid",gridTemplateColumns:"minmax(0, 2fr) minmax(0, 1.15fr)",alignItems:"stretch",gap:10,padding:"10px 20px 2px",boxSizing:"border-box",width:"100%"}}>
+          <div style={{display:"flex",flexDirection:"column",gap:10,minWidth:0,minHeight:0}}>
+            <div style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1fr)",gap:10,alignItems:"start"}}>
+              {col([card.mood, card.candle], 1)}
+              {col([card.range, card.brk], 2)}
+            </div>
+            <div data-testid="home-chart-row" style={{flex:"1 1 auto",minHeight:190,display:"grid",gridTemplateColumns:"minmax(0, 1.35fr) minmax(0, 1fr)",gap:10}}>
+              <div data-testid="home-nifty-chart" style={{display:"flex",flexDirection:"column",minWidth:0,minHeight:0}}>
+                <ProChart symbol="NIFTY" tf="5m" fill={true} compact={true}/>
+              </div>
+              <div data-testid="home-gainlose" style={{minWidth:0,minHeight:0,overflow:"hidden"}}>
+                <HomeGainLose scan={scan} rows={7} onStock={openStock}/>
+              </div>
+            </div>
+          </div>
+          {col([grow(<HomeNewsLine key="news" setTab={goTab} onStock={openStock} wide={true} fill={true}/>, "news")], 3)}
         </section>
       </div>
     );

@@ -9,7 +9,7 @@ import { indexCandles } from "./homeCandleModel";
 import { useNow } from "./hooks/useHomeFeeds.js";
 import { closeSessionDay, dayLabel } from "../../market/priceStamp.js";
 import { marketOpen } from "../../components/TopSecurities";
-import { MoodCard, RangeCard, BreakoutsCard, CandleCard, MoodTallCard, RangeTallCard, CandleTallCard, BreakoutsTallCard } from "./HomeFeatureCards";
+import { CARD_CLASS, MoodCard, RangeCard, BreakoutsCard, CandleCard, MoodTallCard, RangeTallCard, CandleTallCard, BreakoutsTallCard } from "./HomeFeatureCards";
 import { HomeResultsOnly } from "./HomeTopRows";
 import HomeNewsLine from "./HomeNewsLine";
 import { useFastIndexQuotes, withFastPrices } from "../../hooks/useFastIndexQuotes";
@@ -77,13 +77,16 @@ function Workspace(props){
   var candles = indexCandles(data);
   var candleWhen = marketOpen() ? "today" : dayLabel(closeSessionDay(now));
   var showBrk = brkAll.some(function(b){ return b.kind == "up" || b.kind == "down"; }) || !!brkInfo;
-  // Taps: on PC each card opens its own page (Dec 25); the phone keeps its taps as they were.
+  // Dec 29 (his ask): a card opens the same page on phone and laptop - Market Mood, NIFTY's Range
+  // Intelligence, the Breakout Scanner and Candle Psychology. Only the layout differs.
   var go = {
-    range:wide ? function(){ try{ window.dispatchEvent(new CustomEvent("bp_open_stock", { detail:{ sym:"NIFTY" } })); }catch(e){} } : function(){ goTab("markets"); },
-    mood:function(){ goTab(wide ? "marketmood" : "markets"); },
-    brk:function(){ goTab(wide ? "breakoutscan" : "scan"); },
+    range:function(){ try{ window.dispatchEvent(new CustomEvent("bp_open_stock", { detail:{ sym:"NIFTY" } })); }catch(e){} },
+    mood:function(){ goTab("marketmood"); },
+    brk:function(){ goTab("breakoutscan"); },
     candle:function(){ goTab("candle"); }
   };
+  // Hover: a hand cursor (set on each card) and a light highlight.
+  var hoverCss = <style>{"." + CARD_CLASS + "{transition:border-color .15s, box-shadow .15s}." + CARD_CLASS + ":hover{border-color:" + c.blue + " !important;box-shadow:0 2px 12px rgba(0,0,0,.10)}." + CARD_CLASS + ":focus-visible{outline:2px solid " + c.blue + ";outline-offset:1px}"}</style>;
   var grow = function(el, k){ return el ? <div key={k} style={{flex:"1 1 auto",display:"flex",minHeight:0}}>{el}</div> : null; };
   var card = {
     mood:mood ? <MoodCard key="mood" c={c} tx={tx} m={mood} wide={wide} go={go.mood}/> : null,
@@ -121,6 +124,7 @@ function Workspace(props){
     ].filter(Boolean);
     return (
       <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",flex:"1 1 auto",width:"100%",minWidth:0,minHeight:0}}>
+        {hoverCss}
         <section data-testid="home-grid" aria-label="Home features"
           style={{flex:"1 1 auto",minHeight:0,display:"grid",gridTemplateColumns:"minmax(0, 65fr) minmax(0, 35fr)",gridTemplateRows:"minmax(0, 1fr)",gap:10,padding:"8px 16px 8px",boxSizing:"border-box",width:"100%"}}>
           <div data-testid="home-cards" style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1fr)",gridTemplateRows:tall.length > 2 ? "minmax(0, 1fr) minmax(0, 1fr)" : "minmax(0, 1fr)",gap:10,minWidth:0,minHeight:0}}>{tall}</div>
@@ -133,6 +137,7 @@ function Workspace(props){
   }
   return (
     <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",width:"100%",minWidth:0,paddingBottom:24}}>
+      {hoverCss}
       <section data-testid="home-grid" aria-label="Home features" style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:8,padding:"8px 10px 0",boxSizing:"border-box",width:"100%"}}>
         {[card.mood, card.range, card.brk, card.candle]}
         <HomeNewsLine setTab={goTab} onStock={openStock} wide={false}/>

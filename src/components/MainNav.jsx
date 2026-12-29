@@ -146,7 +146,7 @@ export default function MainNav(props){
   function tabBtn(id, label, act, onClick, extra){
     return (
       <button key={id} type="button" aria-current={act ? "page" : undefined} onClick={onClick} {...(extra || {})}
-        style={{flex:"0 0 auto",background:"none",border:"none",borderBottom:"2.5px solid " + (act ? c.text1 : "transparent"),marginBottom:-1,padding:header ? "11px 14px 10px" : "12px 11px 10px",
+        style={{flex:"0 0 auto",background:"none",border:"none",borderBottom:"2.5px solid " + (act ? c.text1 : "transparent"),marginBottom:-1,padding:header ? "8px 13px 7px" : "12px 11px 10px",
           cursor:"pointer",fontFamily:"inherit",fontSize:font,fontWeight:act ? 800 : 600,color:act ? c.text1 : c.text3,whiteSpace:"nowrap",letterSpacing:-0.1}}>{label}</button>
     );
   }

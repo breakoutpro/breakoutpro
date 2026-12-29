@@ -30,12 +30,38 @@ function Bar(props){
     </span>
   );
 }
+// Dec 29 (his ask, Home must fit 100% zoom on a laptop): slim cards - the name and the big number
+// on one row, then one line of text. Same data, colours and names.
+function SlimShell(props){
+  var c = props.c;
+  return (
+    <span style={{display:"flex",flexDirection:"column",minWidth:0,width:"100%"}}>
+      <span style={{display:"flex",alignItems:"baseline",gap:8,minWidth:0}}>
+        <span style={{flex:"0 0 auto"}}><Caption c={c} text={props.title}/></span>
+        <span style={{display:"flex",alignItems:"baseline",gap:6,minWidth:0,flex:"1 1 auto",overflow:"hidden",whiteSpace:"nowrap"}}>{props.head}</span>
+        {props.right ? <span style={{flex:"0 0 auto",marginLeft:"auto"}}>{props.right}</span> : null}
+      </span>
+      <span data-testid={props.lineId} style={{display:"block",fontSize:12,fontWeight:600,lineHeight:1.35,color:c.text2,marginTop:3,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontVariantNumeric:"tabular-nums"}}>{props.line}</span>
+    </span>
+  );
+}
+function slimStyle(c){ return Object.assign({}, shell(c, true), { height:"auto", padding:"7px 12px", gap:0 }); }
+function slimBig(c, col){ return { fontSize:21, fontWeight:900, lineHeight:1.1, color:col || c.text1, fontVariantNumeric:"tabular-nums", letterSpacing:-0.2 }; }
+
 function pctText(p){ return typeof p == "number" && isFinite(p) ? (p > 0 ? "+" : "") + p.toFixed(1) + "%" : ""; }
 
 export function MoodCard(props){
   var c = props.c, tx = props.tx, m = props.m, wide = props.wide;
   var col = m.tone == "down" ? c.down : (m.tone == "up" ? c.up : c.gold);
   var reasons = m.reasons.map(function(k){ return tx[k]; }).join(" \u2022 ");
+  if(props.slim) return (
+    <button type="button" data-testid="home-mood-card" data-slim="1" onClick={props.go} title={tx.moodTitle} style={slimStyle(c)}>
+      <SlimShell c={c} title={tx.moodTitle} lineId="home-mood-reasons"
+        head={[<span key="n" style={slimBig(c, col)}>{m.score}<span style={{fontSize:12,fontWeight:800,color:c.text3}}>/100</span></span>,
+          <span key="w" data-testid="home-mood-word" style={{fontSize:14,fontWeight:800,color:col}}>{tx[m.wordKey]}</span>]}
+        line={reasons}/>
+    </button>
+  );
   return (
     <button type="button" data-testid="home-mood-card" onClick={props.go} title={tx.moodTitle} style={cardStyle(c, wide)}>
       <Caption c={c} text={tx.moodTitle}/>
@@ -61,6 +87,14 @@ export function RangeCard(props){
     ? (r.res != null ? tx.res + " " + fmtLevel(r.res) + " \u2022 " + r.resPts + " pts " + tx.away : tx.high3m + " " + fmtLevel(r.high3m))
     : (r.sup != null ? tx.sup + " " + fmtLevel(r.sup) + " \u2022 " + r.supPts + " pts " + tx.away : tx.low3m + " " + fmtLevel(r.low3m));
   var dotLeft = "clamp(0px, calc(" + r.pos + "% - 6px), calc(100% - 12px))";
+  if(props.slim) return (
+    <button type="button" data-testid="home-range-card" data-slim="1" onClick={props.go} title={tx.rangeTitle} style={slimStyle(c)}>
+      <SlimShell c={c} title={tx.rangeTitle} lineId={useSup ? "home-range-res" : "home-range-sup"}
+        head={bigPts != null ? [<span key="n" data-testid="home-range-big" style={slimBig(c)}>{bigPts}<span style={{fontSize:12,fontWeight:800}}> pts</span></span>,
+          <span key="t" style={{fontSize:12,fontWeight:700,color:c.text2,overflow:"hidden",textOverflow:"ellipsis"}}>to {bigTo}</span>] : null}
+        line={[<span key="h" style={{color:headCol,fontWeight:700}}>{head}</span>, " \u2022 " + other]}/>
+    </button>
+  );
   return (
     <button type="button" data-testid="home-range-card" onClick={props.go} title={tx.rangeTitle} style={cardStyle(c, wide)}>
       <Caption c={c} text={tx.rangeTitle}/>
@@ -90,6 +124,21 @@ export function BreakoutsCard(props){
   var count = function(n, word, col){
     return <span style={{display:"inline-flex",alignItems:"baseline",gap:4}}><span style={big(c, n ? col : c.text1, wide)}>{n}</span><span style={{fontSize:12.5,fontWeight:700,color:c.text2}}>{word}</span></span>;
   };
+  if(props.slim){
+    var top = items.slice(0, 4);
+    return (
+      <button type="button" data-testid="home-breakouts-card" data-slim="1" data-empty={items.length ? "0" : "1"} onClick={props.go} title="Breakouts / Breakdowns" style={slimStyle(c)}>
+        <SlimShell c={c} title="Breakouts / Breakdowns" lineId="home-brk-line"
+          head={[<span key="u" style={slimBig(c, h.up ? c.up : null)}>{h.up}</span>, <span key="uw" style={{fontSize:11.5,fontWeight:700,color:c.text2}}>up</span>,
+            <span key="d" style={slimBig(c, h.down ? c.down : null)}>{h.down}</span>, <span key="dw" style={{fontSize:11.5,fontWeight:700,color:c.text2}}>down</span>]}
+          right={<span style={{fontSize:11,fontWeight:600,color:c.text3}}>{when}</span>}
+          line={top.length ? top.map(function(b, i){
+            var p = typeof b.chgPct == "number" && isFinite(b.chgPct) ? b.chgPct : null;
+            return <span key={b.sym} data-testid="home-brk-row">{i ? " \u2022 " : ""}<b style={{color:c.text1}}>{b.sym}</b> <span style={{color:b.kind == "up" ? c.up : c.down,fontWeight:700}}>{b.kind == "up" ? "Breakout" : "Breakdown"} {pctText(p)}</span></span>;
+          }) : (props.info ? props.info.checked + " stocks checked against their 15-day high and low" : "")}/>
+      </button>
+    );
+  }
   return (
     <button type="button" data-testid="home-breakouts-card" data-empty={items.length ? "0" : "1"} onClick={props.go} title="Breakouts / Breakdowns" style={Object.assign(cardStyle(c, wide), props.fill ? { height:"100%" } : null)}>
       <Caption c={c} text="Breakouts / Breakdowns"/>
@@ -153,6 +202,27 @@ export function CandleCard(props){
   if(!n) return null;
   var k = list[i % n];
   var col = k.green ? c.up : c.down;
+  var dots = n > 1 ? (
+    <span data-testid="home-candle-dots" style={{display:"flex",justifyContent:"center",gap:6,marginTop:props.slim ? 0 : 6}}>
+      {list.map(function(x, j){
+        var on = j == i % n;
+        return <button key={x.key} type="button" aria-label={"Show " + x.label} aria-current={on ? "true" : undefined}
+          onClick={function(e){ e.stopPropagation(); setI(j); setPaused(true); }}
+          style={{width:on ? 14 : 7,height:7,borderRadius:4,border:"none",padding:0,cursor:"pointer",background:on ? c.blue : c.border,transition:"width 0.2s"}}/>;
+      })}
+    </span>
+  ) : null;
+  if(props.slim) return (
+    <div data-testid="home-candle-card" data-slim="1" data-index={k.key} data-paused={paused ? "1" : "0"} role="group" aria-label="Candle Psychology"
+      onClick={function(){ setPaused(function(p){ return !p; }); }} title={paused ? "Tap to start turning again" : "Tap to stop on this one"}
+      style={Object.assign(slimStyle(c), { cursor:"pointer", userSelect:"none" })}>
+      <SlimShell c={c} title="Candle Psychology" lineId="home-candle-line"
+        head={[<CandleSvg key="s" k={k} c={c} h={20}/>, <span key="l" data-testid="home-candle-label" style={{fontSize:12.5,fontWeight:800,color:c.text1}}>{k.label}</span>,
+          <span key="n" data-testid="home-candle-name" style={{fontSize:15,fontWeight:900,color:col,overflow:"hidden",textOverflow:"ellipsis"}}>{k.name}</span>]}
+        right={dots}
+        line={k.line + " \u2022 Open " + Math.round(k.o).toLocaleString("en-IN") + " \u2022 Now " + Math.round(k.c).toLocaleString("en-IN")}/>
+    </div>
+  );
   return (
     <div data-testid="home-candle-card" data-index={k.key} data-paused={paused ? "1" : "0"} role="group" aria-label="Candle Psychology"
       onClick={function(){ setPaused(function(p){ return !p; }); }} title={paused ? "Tap to start turning again" : "Tap to stop on this one"}
@@ -172,16 +242,7 @@ export function CandleCard(props){
       </span>
       <span style={small(c, c.text3, wide)}>{k.stats}</span>
       {wide ? <span style={small(c, c.text3, wide)}>{k.rangeText}</span> : null}
-      {n > 1 ? (
-        <span data-testid="home-candle-dots" style={{display:"flex",justifyContent:"center",gap:7,marginTop:6}}>
-          {list.map(function(x, j){
-            var on = j == i % n;
-            return <button key={x.key} type="button" aria-label={"Show " + x.label} aria-current={on ? "true" : undefined}
-              onClick={function(e){ e.stopPropagation(); setI(j); setPaused(true); }}
-              style={{width:on ? 16 : 7,height:7,borderRadius:4,border:"none",padding:0,cursor:"pointer",background:on ? c.blue : c.border,transition:"width 0.2s"}}/>;
-          })}
-        </span>
-      ) : null}
+      {dots}
     </div>
   );
 }

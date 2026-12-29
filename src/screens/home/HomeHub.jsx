@@ -1,4 +1,4 @@
-import { useRef, useCallback, useMemo } from "react";
+import { useRef, useCallback, useMemo, useState } from "react";
 import { useScannerData } from "./hooks/useScannerData";
 import HomeLanding from "./HomeLanding";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -17,6 +17,8 @@ import HomeWhyMoving from "./HomeWhyMoving";
 import HomeBottomFeatures from "./HomeBottomFeatures";
 import HomeGainLose from "./HomeGainLose";
 import ProChart from "../../components/ProChart";
+import { useOptionChainSnapshot } from "../../hooks/useOptionChainSnapshot";
+import { homeSignals } from "./homeSignalsModel";
 import { useLiveScan } from "../../market/useLiveScan";
 import { todayBreakouts, breakoutScanInfo, lastSessionBreakouts } from "../../market/liveScan.js";
 
@@ -86,6 +88,9 @@ function Workspace(props){
     brk:function(){ goTab(wide ? "breakoutscan" : "scan"); },
     candle:function(){ goTab("candle"); }
   };
+  var [chartCandles, setChartCandles] = useState(null);
+  var onChartData = useCallback(function(k){ setChartCandles(k); }, []);
+  var grow = function(el, k){ return el ? <div key={k} style={{flex:"1 1 auto",display:"flex",minHeight:0}}>{el}</div> : null; };
   var card = {
     mood:mood ? <MoodCard key="mood" c={c} tx={tx} m={mood} wide={wide} go={go.mood}/> : null,
     range:range ? <RangeCard key="range" c={c} tx={tx} r={range} wide={wide} go={go.range}/> : null,
@@ -101,30 +106,36 @@ function Workspace(props){
   // Why is it moving?, Results Today and Options / Alerts / Big Deals. Expiry is a badge in the
   // index strip now (no Expiry card on Home).
   if(wide){
-    // Dec 29 (his ask): under the cards the empty half of the page gets the NIFTY intraday chart (the
-    // app's own ProChart, 5 min, moves live) on the left and Top Gainers / Top Losers (HomeGainLose)
-    // beside it; Latest News keeps the right column. Everything fits 1366 x 768 with no scroll.
-    var grow = function(el, k){ return el ? <div key={k} style={{flex:"1 1 auto",display:"flex",minHeight:0}}>{el}</div> : null; };
-    var col = function(items, i){ return <div key={"col" + i} data-testid={"home-col-" + i} style={{display:"flex",flexDirection:"column",gap:10,minWidth:0}}>{items}</div>; };
+    // Dec 29 (his second ask, 100% zoom on a 1366 x 768 laptop): Home fills the window with no
+    // scroll. Slim cards (name + big number on one row, one line under it) in two rows, then one
+    // signal line, then the NIFTY chart (clean: candles + volume) taking all the height left, with
+    // Top Gainers / Losers beside it; Latest News (4) on the right.
+    var slimCards = [
+      card.mood ? <MoodCard key="mood" c={c} tx={tx} m={mood} wide={true} slim={true} go={go.mood}/> : null,
+      card.range ? <RangeCard key="range" c={c} tx={tx} r={range} wide={true} slim={true} go={go.range}/> : null,
+      card.candle ? <CandleCard key="candle" c={c} list={candles} when={candleWhen} wide={true} slim={true} go={go.candle}/> : null,
+      card.brk ? <BreakoutsCard key="brk" c={c} items={brkAll} info={brkInfo} rows={4} wide={true} slim={true} go={go.brk}/> : null
+    ].filter(Boolean);
+    var niftyNow = fast && fast.NIFTY && typeof fast.NIFTY.price == "number" ? fast.NIFTY.price : null;
     return (
-      <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",flex:"1 1 auto",width:"100%",minWidth:0,minHeight:0,paddingBottom:4}}>
+      <div data-testid="home-hub" style={{display:"flex",flexDirection:"column",flex:"1 1 auto",width:"100%",minWidth:0,minHeight:0}}>
         <section data-testid="home-grid" aria-label="Home features"
-          style={{flex:"1 1 auto",minHeight:0,display:"grid",gridTemplateColumns:"minmax(0, 2fr) minmax(0, 1.15fr)",alignItems:"stretch",gap:10,padding:"10px 20px 2px",boxSizing:"border-box",width:"100%"}}>
-          <div style={{display:"flex",flexDirection:"column",gap:10,minWidth:0,minHeight:0}}>
-            <div style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1fr)",gap:10,alignItems:"start"}}>
-              {col([card.mood, card.candle], 1)}
-              {col([card.range, card.brk], 2)}
-            </div>
-            <div data-testid="home-chart-row" style={{flex:"1 1 auto",minHeight:190,display:"grid",gridTemplateColumns:"minmax(0, 1.35fr) minmax(0, 1fr)",gap:10}}>
-              <div data-testid="home-nifty-chart" style={{display:"flex",flexDirection:"column",minWidth:0,minHeight:0}}>
-                <ProChart symbol="NIFTY" tf="5m" fill={true} compact={true}/>
+          style={{flex:"1 1 auto",minHeight:0,display:"grid",gridTemplateColumns:"minmax(0, 2fr) minmax(0, 1fr)",gridTemplateRows:"minmax(0, 1fr)",gap:8,padding:"8px 16px 4px",boxSizing:"border-box",width:"100%"}}>
+          <div data-testid="home-col-1" style={{display:"flex",flexDirection:"column",gap:8,minWidth:0,minHeight:0}}>
+            <div data-testid="home-cards" style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr) minmax(0, 1fr)",gap:8,flexShrink:0}}>{slimCards}</div>
+            <HomeSignalLine c={c} candles={chartCandles} price={niftyNow}/>
+            <div data-testid="home-chart-row" style={{flex:"1 1 auto",minHeight:150,display:"grid",gridTemplateColumns:"minmax(0, 1.5fr) minmax(0, 1fr)",gridTemplateRows:"minmax(0, 1fr)",gap:8}}>
+              <div data-testid="home-nifty-chart" style={{display:"flex",flexDirection:"column",minWidth:0,minHeight:0,border:"1px solid " + c.border,borderRadius:10,overflow:"hidden",background:c.card}}>
+                <ProChart symbol="NIFTY" tf="5m" fill={true} compact={true} clean={true} onData={onChartData}/>
               </div>
               <div data-testid="home-gainlose" style={{minWidth:0,minHeight:0,overflow:"hidden"}}>
-                <HomeGainLose scan={scan} rows={7} onStock={openStock}/>
+                <HomeGainLose scan={scan} rows={6} onStock={openStock}/>
               </div>
             </div>
           </div>
-          {col([grow(<HomeNewsLine key="news" setTab={goTab} onStock={openStock} wide={true} fill={true}/>, "news")], 3)}
+          <div data-testid="home-col-3" style={{display:"flex",flexDirection:"column",minWidth:0,minHeight:0}}>
+            {grow(<HomeNewsLine key="news" setTab={goTab} onStock={openStock} wide={true} fill={true}/>, "news")}
+          </div>
         </section>
       </div>
     );
@@ -138,6 +149,31 @@ function Workspace(props){
       <HomeWhyMoving onStock={openStock} wide={false}/>
       <HomeResultsOnly onOptions={openOptions} onStock={openStock} setTab={goTab}/>
       <HomeBottomFeatures setTab={goTab} onOptions={openOptions} onStock={openStock} wide={false}/>
+    </div>
+  );
+}
+
+// Dec 29 (his ask): one line above the Home chart - VWAP, EMA 20 trend, PCR, Max Pain, FII net -
+// each green or red, only the ones with real data (homeSignalsModel.js). PCR / Max Pain: the NIFTY
+// option chain the app already reads; FII: NSE's daily report; VWAP / EMA: the chart's own candles.
+function HomeSignalLine(props){
+  var c = props.c;
+  var oc = useOptionChainSnapshot("NIFTY");
+  var fd = useFiiDii();
+  var s = oc && oc.summary;
+  var fii = fd && fd.state == "live" && fd.data && fd.data.fii ? fd.data.fii : null;
+  var fdate = fd && fd.data && fd.data.date ? String(fd.data.date).replace(/-\d{4}$/, "").replace("-", " ") : null;
+  var list = homeSignals({ candles:props.candles, price:props.price, pcr:s ? s.pcr : null, maxPain:s ? s.maxPain : null,
+    fiiNet:fii ? fii.net : null, fiiDate:fdate });
+  if(!list.length) return null;
+  return (
+    <div data-testid="home-signal-line" style={{display:"flex",alignItems:"center",gap:6,flexWrap:"nowrap",overflow:"hidden",flexShrink:0}}>
+      <span style={{fontSize:11.5,fontWeight:800,color:c.text3,whiteSpace:"nowrap"}}>NIFTY</span>
+      {list.map(function(x){
+        var col = x.tone == "up" ? c.up : c.down;
+        return <span key={x.key} data-testid={"home-signal-" + x.key} data-tone={x.tone}
+          style={{fontSize:11.5,fontWeight:800,color:col,whiteSpace:"nowrap",border:"1px solid " + col,borderRadius:10,padding:"2px 8px",fontVariantNumeric:"tabular-nums"}}>{x.text}</span>;
+      })}
     </div>
   );
 }

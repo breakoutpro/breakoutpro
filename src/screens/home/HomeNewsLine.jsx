@@ -22,7 +22,8 @@ import { Caption } from "./HomeRangeMoodRow";
 //   spreads its 5 headlines over it)
 // Rules: no backtick, no triple-equals, ASCII only.
 
-export var HOME_NEWS_PC = 5;
+// Dec 29 (his ask): 4 on laptop so Home fits 100% zoom; headlines cut to 2 lines.
+export var HOME_NEWS_PC = 4;
 export var HOME_NEWS_PHONE = 3;
 var SEEN_KEY = "bp_home_news_seen";
 // On the first visit a story from the last hour counts as new.
@@ -66,7 +67,7 @@ function HomeNewsLine(props){
             onKeyDown={function(e){ if(e.key == "Enter") open(); }}
             style={{display:"flex",gap:10,alignItems:"flex-start",borderTop:i ? "1px solid " + c.border : "none",marginTop:i ? 0 : 4,padding:"7px 0",cursor:"pointer",minWidth:0}}>
             <div style={{flex:1,minWidth:0}}>
-              <div data-testid="home-news-title" style={{fontSize:wide ? 13.5 : 14,fontWeight:800,color:c.text1,lineHeight:1.3,overflowWrap:"anywhere"}}>
+              <div data-testid="home-news-title" style={Object.assign({fontSize:wide ? 13 : 14,fontWeight:800,color:c.text1,lineHeight:1.3,overflowWrap:"anywhere"}, wide ? {display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"} : null)}>
                 {fresh ? <span data-testid="home-news-new" title="New since your last visit" style={{display:"inline-flex",alignItems:"center",gap:3,marginRight:6,fontSize:10,fontWeight:900,color:c.blue,verticalAlign:"1px"}}><span style={{width:6,height:6,borderRadius:3,background:c.blue,display:"inline-block"}}/>NEW</span> : null}
                 {n.title}
               </div>

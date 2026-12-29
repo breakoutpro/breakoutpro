@@ -110,17 +110,20 @@ function ProChart(props){
   var [type, setTypeState] = useState(function(){ return read(TYPE_KEY) || "candles"; });
   var [state, setState] = useState({ loading:true, error:null, source:null, isIndex:false, built:null });
   var [legend, setLegend] = useState(null);
-  var [showProfile, setShowProfile] = useState(true);
-  var [ind, setInd] = useState(loadInd);
+  // Dec 29 (his ask): clean = the Home chart, candles + volume only (no EMA, PDH / PDL, volume
+  // profile, swing Res / Sup or tool bar). The chart page keeps its own indicators untouched.
+  var clean = !!props.clean;
+  var [showProfile, setShowProfile] = useState(!clean);
+  var [ind, setInd] = useState(function(){ return clean ? { vol:true } : loadInd(); });
   var [menu, setMenu] = useState(false);
   var [full, setFull] = useState(false);
   var compact = !!props.compact;
   var drawKey = compact ? DRAW_KEY_M : DRAW_KEY;
-  var [drawOpen, setDrawOpenState] = useState(function(){ var v = read(drawKey); return v == null ? (!!props.fill && !compact) : v == "1"; });
+  var [drawOpen, setDrawOpenState] = useState(function(){ if(clean) return false; var v = read(drawKey); return v == null ? (!!props.fill && !compact) : v == "1"; });
   var boxRef = useRef(null), canvasRef = useRef(null);
   var primRef = useRef(null);
   if(!primRef.current) primRef.current = createDrawingsPrimitive();
-  var ref = useRef({ chart:null, main:null, vol:null, lines:[], data:[], times:[], step:60, profileOn:true, ind:loadInd(), st:{}, ov:[], vol0:false });
+  var ref = useRef({ chart:null, main:null, vol:null, lines:[], data:[], times:[], step:60, profileOn:!clean, ind:clean ? { vol:true } : loadInd(), st:{}, ov:[], vol0:false });
   var height = props.height || 380;
   // Latest render values for code that runs later (the 20 s refresh, chart callbacks).
   ref.current.type = type; ref.current.tf = tf; ref.current.c = c; ref.current.props = props;
@@ -244,6 +247,7 @@ function ProChart(props){
       if(price == null || !isFinite(price)) return;
       r.lines.push(r.main.createPriceLine({ price:price, color:color, lineWidth:width || 1, lineStyle:style, axisLabelVisible:true, title:title }));
     }
+    if(r.props.clean) return;
     var lv = r.props.levels || [];
     if(INTRADAY_TF[tf] && r.ind.pdhl && !hasGroup(lv, "pdhl")){
       var pd = previousDayLevels(data);
@@ -378,7 +382,8 @@ function ProChart(props){
   useEffect(function(){
     var r = ref.current;
     r.ind = ind;
-    store(IND_KEY, JSON.stringify(ind));
+    // The clean Home chart never saves its (empty) indicator set over the chart page's choice.
+    if(!clean) store(IND_KEY, JSON.stringify(ind));
     if(!r.chart) return;
     r.st = buildStudies(r.chart, r.st, studyInd(ind, props.levels), c, boxRef.current ? boxRef.current.clientHeight : height);
     if(r.vol) r.vol.applyOptions({ visible:!!(ind.vol && r.vol0) });
@@ -459,7 +464,7 @@ function ProChart(props){
 
   return (
     <div data-testid="pro-chart" style={wrap}>
-      {compact ? (
+      {clean ? null : compact ? (
         <CompactChartBar c={c} tfs={CHART_TIMEFRAMES} tf={tf} setTf={setTf} type={type} setType={setType}
           onIndicators={function(){ setMenu(!menu); }} sheetOpen={menu} indCount={active.length}
           drawOpen={drawOpen} setDrawOpen={setDrawOpen} onReset={resetView} full={full} setFull={setFull}/>
@@ -489,7 +494,7 @@ function ProChart(props){
                 {ohlc}
                 {props.legendExtra || null}
               </div>
-              {badges.length ? <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginTop:3 }}>{badges}</div> : null}
+              {badges.length && !clean ? <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginTop:3 }}>{badges}</div> : null}
             </div>
           ) : null}
           {tool ? <div style={{ position:"absolute", top:compact ? 50 : 6, left:8, zIndex:4, fontSize:11, color:c.blue, background:c.card, border:"1px solid " + c.border, borderRadius:8, padding:"3px 8px", pointerEvents:"none" }}>
@@ -503,7 +508,7 @@ function ProChart(props){
         <div style={{ display:"flex", gap:8, fontSize:9, color:c.text3, padding:"2px 6px", whiteSpace:"nowrap", overflow:"hidden", flexShrink:0 }}>
           <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" style={{ color:c.text3 }}>Charts by TradingView</a>
           {state.source ? <span>{(state.source == "dhan" || state.source == "angelone") ? "NSE Market Data" : "Market data"}{state.at ? " \u00b7 " + state.at + " IST" : ""}</span> : null}
-          <span>PDH / PDL amber, Res / Sup swing, POC most traded</span>
+          {clean ? null : <span>PDH / PDL amber, Res / Sup swing, POC most traded</span>}
         </div>
       ) : (
         <div style={{ display:"flex", flexWrap:"wrap", gap:"2px 10px", fontSize:10, color:c.text3, paddingTop:4 }}>

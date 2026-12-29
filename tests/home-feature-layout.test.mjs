@@ -83,14 +83,14 @@ test("stock page line: RELIANCE Expiry: 25 Jan, Monday, 28 days left", function(
 
 test("laptop Home: Mood + Candle | Range + Breakouts | News (5); phone: Mood, Range, Breakouts, Candle, News (3)", function(){
   var hub = read("src/screens/home/HomeHub.jsx");
-  assert.ok(hub.indexOf("col([card.mood, card.candle], 1)") > 0 && hub.indexOf("col([card.range, card.brk], 2)") > 0 && hub.indexOf("col([grow(<HomeNewsLine key=\"news\"") > 0);
-  // Dec 29: NIFTY chart + Top Gainers / Losers under the cards (existing components)
-  assert.ok(hub.indexOf("<ProChart symbol=\"NIFTY\" tf=\"5m\"") > 0 && hub.indexOf("<HomeGainLose scan={scan}") > 0);
+  // Dec 29 (100% zoom): slim cards, signal line, clean NIFTY chart filling the height, movers, News 4
+  assert.ok(hub.indexOf("slim={true}") > 0 && hub.indexOf("<HomeSignalLine") > 0 && hub.indexOf("grow(<HomeNewsLine key=\"news\"") > 0);
+  assert.ok(hub.indexOf("<ProChart symbol=\"NIFTY\" tf=\"5m\" fill={true} compact={true} clean={true}") > 0 && hub.indexOf("<HomeGainLose scan={scan}") > 0);
   assert.ok(hub.indexOf("{[card.mood, card.range, card.brk, card.candle]}") > 0 && hub.indexOf("<HomeNewsLine setTab={goTab} onStock={openStock} wide={false}/>") > 0);
-  assert.ok(hub.indexOf("rows={wide ? 5 : 3}") > 0, "Breakouts: laptop top 5, phone top 3");
+  assert.ok(hub.indexOf("rows={wide ? 5 : 3}") > 0, "Breakouts: phone top 3");
   assert.ok(hub.indexOf("ExpiryCard") < 0 && hub.indexOf("MoversCard") < 0, "no Expiry card on Home (badge in the strip)");
   var news = read("src/screens/home/HomeNewsLine.jsx");
-  assert.ok(news.indexOf("HOME_NEWS_PC = 5") > 0 && news.indexOf("HOME_NEWS_PHONE = 3") > 0 && news.indexOf("openStory(n.link)") > 0 && news.indexOf("home-news-new") > 0);
+  assert.ok(news.indexOf("HOME_NEWS_PC = 4") > 0 && news.indexOf("HOME_NEWS_PHONE = 3") > 0 && news.indexOf("openStory(n.link)") > 0 && news.indexOf("home-news-new") > 0);
   var cards = read("src/screens/home/HomeFeatureCards.jsx");
   assert.ok(cards.indexOf("b.kind == \"up\" ? \"Breakout\" : \"Breakdown\"") > 0, "a breakdown is never called a breakout");
 });
@@ -297,4 +297,21 @@ test("Phone index line shows points and %: up green triangle, down red triangle"
 test("VIX on the index line: up red, down green, arrow shows the move", function(){
   var src = read("src/screens/home/HomeIndexStrip.jsx");
   assert.ok(src.indexOf("if(it.key == \"VIX\") dir = -dir;") > 0 && src.indexOf("    pct = changeText(it);") > 0);
+});
+
+test("Home signal line: only real data, green / red, his order", async function(){
+  var m = await import("../src/screens/home/homeSignalsModel.js");
+  var t0 = Date.UTC(2026, 11, 29, 3, 45) / 1000;
+  var cs = []; for(var i = 0; i < 30; i++) cs.push({ t:t0 + i * 300, o:100 + i, h:101 + i, l:99 + i, c:100 + i, v:1000 });
+  var out = m.homeSignals({ candles:cs, price:140, pcr:0.82, maxPain:120, fiiNet:-1855.15, fiiDate:"24 Dec" });
+  assert.deepEqual(out.map(function(x){ return x.key; }), ["vwap", "ema", "pcr", "maxpain", "fii"]);
+  assert.equal(out[0].tone, "up"); assert.equal(out[2].tone, "down"); assert.equal(out[4].text, "FII net -1,855 Cr (24 Dec)");
+  assert.deepEqual(m.homeSignals({}), [], "no data, nothing shown");
+  var noVol = cs.map(function(k){ return Object.assign({}, k, { v:0 }); });
+  assert.ok(m.homeSignals({ candles:noVol, price:140 }).every(function(x){ return x.key != "vwap"; }), "no volume, no VWAP");
+});
+
+test("Home chart is clean and never overwrites the chart page's indicators", function(){
+  var src = read("src/components/ProChart.jsx");
+  assert.ok(src.indexOf("var clean = !!props.clean;") > 0 && src.indexOf("if(r.props.clean) return;") > 0 && src.indexOf("if(!clean) store(IND_KEY") > 0);
 });

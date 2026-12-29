@@ -23,9 +23,9 @@ import HomeHub from "./HomeHub";
 // Rules: no backtick, no triple-equals, ASCII only, theme via useTheme().
 
 // Dec 28 (his ask: the whole laptop Home on one screen at 1366 x 768, 100% zoom, no empty space):
-// the app header + tab row (98 px) and the one-line disclaimer under Home (40 px) are taken from
+// the app header + tab row (83 px since Dec 29) and the one-line disclaimer under Home (33 px) are taken from
 // the window height, and Home fills the rest (the feature grid grows to the footer).
-export var PC_CHROME_PX = 138;
+export var PC_CHROME_PX = 116;
 
 export default function ProHomeTerminal(props){
   var shared = useSharedMood();
@@ -49,7 +49,7 @@ function Terminal(props){
   // Top Securities strip, then (Dec 24, his ask) one row: NIFTY Range Intelligence | Market Mood
   // (HomeRangeMoodRow), then the editorial feed (HomeHub: news 65% | signal rows 35% on laptop).
   return (
-    <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",display:"flex",flexDirection:"column",minHeight:!guest && props.variant != "tablet" ? "calc(100vh - " + PC_CHROME_PX + "px)" : undefined,padding:guest ? "6px 10px 12px" : "0 0 12px",fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
+    <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",display:"flex",flexDirection:"column",height:!guest && props.variant != "tablet" ? "calc(100vh - " + PC_CHROME_PX + "px)" : undefined,minHeight:!guest && props.variant != "tablet" ? 420 : undefined,padding:guest ? "6px 10px 12px" : (props.variant != "tablet" ? 0 : "0 0 12px"),fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
       {!guest ? <HomeIndexStrip setTab={setTab} wide={props.variant != "tablet"}/> : null}
       <HomeHub variant={props.variant} mm={mm} news={props.news} setTab={setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
     </div>

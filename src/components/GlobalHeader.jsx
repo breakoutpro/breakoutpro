@@ -29,7 +29,7 @@ export function headerLayout(winW){
     searchMax: w < 1440 ? 300 : 360,
     placeholder: w < 1180 ? "Search stocks..." : "Search any NSE stock...",
     navPad: w < 1180 ? "6px 7px" : (w < 1366 ? "7px 9px" : "7px 11px"),
-    navFont: w < 1180 ? 13.5 : 14
+    navFont: w < 1180 ? 13 : 13.5
   };
 }
 
@@ -57,7 +57,7 @@ export default function GlobalHeader(props){
 
   return (
     <div style={{flexShrink:0,width:"100%"}}>
-    <div data-testid="global-header" style={{height:54,display:"flex",alignItems:"center",padding:"0 " + L.padX + "px",gap:L.gap,background:headerBg(c),width:"100%",boxSizing:"border-box",minWidth:0}}>
+    <div data-testid="global-header" style={{height:46,display:"flex",alignItems:"center",padding:"0 " + L.padX + "px",gap:L.gap,background:headerBg(c),width:"100%",boxSizing:"border-box",minWidth:0}}>
       <div style={{display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
         <BrandLogo size={28} fontSize={17} textColor="#FFFFFF" onClick={function(){ props.setTab("home"); }}/>
         <MarketStatusDot/>

@@ -20,6 +20,9 @@ import { useScannerData } from "./home/hooks/useScannerData";
 import { useGiftNifty } from "../hooks/useGiftNifty";
 import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 import { dataWord } from "../utils/dataWords";
+import { useFiiDii } from "../state/fiiDiiFeed";
+import { homeMood, rangeMoodText } from "./home/homeRangeMoodModel";
+import { moodFactors, moodChangeLine } from "./moodPageModel";
 
 // BreakoutPro - MarketMood.jsx
 // AI Market Mood - full open page. Owns page COMPOSITION only.
@@ -36,7 +39,8 @@ function speakText(t){
 }
 
 export default function MarketMood(props){
-  useLang(); // re-render on language change (existing i18n system)
+  var lang = useLang(); // re-render on language change (existing i18n system)
+  var fd = useFiiDii();
   var theme = useTheme(); // reuses the existing ThemeProvider - no new theme system
   var MT = buildMT(theme);
   var mm = props.mm || {};
@@ -113,9 +117,9 @@ export default function MarketMood(props){
 
       {/* HEADER - single compact line, no hero area */}
       <div style={{background:MT.CARD,borderBottom:"1px solid "+MT.BD,position:"sticky",top:0,zIndex:5}}>
-        <div style={{display:"flex",alignItems:"center",gap:10,padding:wideLayout?"4px 10px":"6px 12px",maxWidth:1440,margin:"0 auto",boxSizing:"border-box"}}>
+        <div style={{display:"flex",alignItems:"center",gap:10,padding:wideLayout?"6px 20px":"6px 12px",boxSizing:"border-box"}}>
           <button onClick={props.onClose} style={{background:theme.c.blueSoft,border:"none",borderRadius:8,width:30,height:30,color:MT.T1,fontSize:14,cursor:"pointer",flexShrink:0}}>&#8592;</button>
-          <div style={{fontSize:13,fontWeight:800,color:MT.T1}}>{tr("nm.title")}</div>
+          <div data-testid="mood-page-title" style={{fontSize:wideLayout?17:15,fontWeight:800,color:MT.T1}}>Market Mood</div>
           <button onClick={onVoice} style={{background:"transparent",border:"1px solid "+MT.BLUE,borderRadius:7,padding:"4px 10px",color:MT.BLUE,fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"inherit",display:"inline-flex",alignItems:"center",gap:5}}>
             <span style={{fontSize:12}} dangerouslySetInnerHTML={{__html:"&#128266;"}}/>
             {speaking ? "Playing..." : "Listen"}
@@ -127,7 +131,7 @@ export default function MarketMood(props){
         </div>
       </div>
 
-      <div style={{padding:wideLayout?"4px 8px":"10px 12px 16px",maxWidth:1440,margin:"0 auto",width:"100%",boxSizing:"border-box"}}>
+      <div data-testid="mood-page-body" style={{padding:wideLayout?"12px 20px 20px":"10px 12px 16px",width:"100%",boxSizing:"border-box"}}>
 
         {showLoading ? (
           <div>
@@ -141,7 +145,13 @@ export default function MarketMood(props){
         {/* NEXT MOVE INTELLIGENCE - the compact primary card. Everything else
             (evidence, EMA values, market mood, timeline, data quality) sits in
             ONE collapsed "Detailed Analysis" section directly below it. */}
-        <NextMoveCard nextMove={nextMove} wideLayout={wideLayout} gapV={gapV} padV={padV}/>
+        {/* Dec 29 (his ask): the page opens on the mood itself - score, one line per reason, what
+            would change it. Next Move Intelligence is its own section below. */}
+        <MoodSummary MT={MT} c={theme.c} wide={wideLayout} mood={noMood ? null : mood} data={data} lang={lang}
+          fii={fd && fd.state == "live" && fd.data && fd.data.fii ? { net:fd.data.fii.net, date:fd.data.date ? String(fd.data.date).replace(/-\d{4}$/, "").replace("-", " ") : null } : null}
+          breadth={breadth} sectors={sectorSection.available ? sectorSection.items : null}/>
+        <div data-testid="mood-page-more" style={wideLayout ? { zoom:1.2 } : null}>
+        <div data-testid="next-move-section"><NextMoveCard nextMove={nextMove} wideLayout={wideLayout} gapV={gapV} padV={padV}/></div>
         <DetailedAnalysis nextMove={nextMove} mood={noMood ? null : mood} evolution={evolution} vixQuote={vixQ} usingDemo={noMood} wideLayout={wideLayout} gapV={gapV} padV={padV}/>
 
         {/* MARKET INTELLIGENCE - grounded AI text. Shown only when real text
@@ -361,11 +371,56 @@ export default function MarketMood(props){
           <span>Freshness is shown on each value &#8226; Sections without a verified source say Data unavailable</span>
           <span>Market Mood Score is deterministic and data-driven.</span>
         </div>
+        </div>
 
           </>
         )}
 
       </div>
     </div>
+  );
+}
+
+// Dec 29 (his ask): the top of the page - the score big with its word, then one short line per
+// reason (VIX, Market Breadth, FII, Sectors, BANKNIFTY) in green or red, then one line on what
+// would change the mood. Plain words, no paragraphs. Only real data: a reason with none is left out.
+function MoodSummary(props){
+  var MT = props.MT, c = props.c, wide = props.wide;
+  var tx = rangeMoodText(props.lang);
+  var m = props.mood ? homeMood(props.mood, props.data, props.fii ? { fii:{ net:props.fii.net } } : null) : null;
+  var rows = moodFactors({ indices:props.data && props.data.indices, breadth:props.breadth, fii:props.fii, sectors:props.sectors });
+  var change = m ? moodChangeLine(m.score, rows) : null;
+  var toneCol = function(t){ return t == "up" ? c.up : (t == "down" ? c.down : MT.T2); };
+  var col = m ? (m.tone == "down" ? c.down : (m.tone == "up" ? c.up : c.gold)) : MT.T2;
+  return (
+    <section data-testid="mood-summary" aria-label="Market Mood"
+      style={{display:wide ? "grid" : "block",gridTemplateColumns:wide ? "minmax(260px, 1fr) minmax(0, 2.4fr)" : undefined,gap:wide ? 24 : 0,
+        background:MT.CARD,border:"1px solid " + MT.BD,borderRadius:12,padding:wide ? "18px 22px" : "14px 14px",marginBottom:14,boxSizing:"border-box"}}>
+      <div>
+        <div style={{fontSize:wide ? 15 : 14,fontWeight:800,color:MT.T2}}>Market Mood score</div>
+        {m ? (
+          <div style={{display:"flex",alignItems:"baseline",gap:10,marginTop:4,flexWrap:"wrap"}}>
+            <span data-testid="mood-score" style={{fontSize:wide ? 64 : 52,fontWeight:900,lineHeight:1,color:col,fontVariantNumeric:"tabular-nums",letterSpacing:-1}}>{m.score}<span style={{fontSize:wide ? 22 : 18,fontWeight:800,color:MT.T3}}>/100</span></span>
+            <span data-testid="mood-word" style={{fontSize:wide ? 26 : 22,fontWeight:900,color:col}}>{tx[m.wordKey]}</span>
+          </div>
+        ) : <div style={{fontSize:15,fontWeight:700,color:MT.T2,marginTop:6}}>Score not available yet</div>}
+        {m ? <div aria-hidden="true" style={{position:"relative",height:8,borderRadius:4,background:MT.BD,marginTop:12}}><div style={{position:"absolute",left:0,top:0,bottom:0,width:m.score + "%",borderRadius:4,background:col}}/></div> : null}
+        {change ? <div data-testid="mood-change" style={{fontSize:wide ? 15 : 14,fontWeight:700,color:MT.T1,lineHeight:1.4,marginTop:12}}>{change}</div> : null}
+      </div>
+      <div style={{marginTop:wide ? 0 : 12}}>
+        <div style={{fontSize:wide ? 15 : 14,fontWeight:800,color:MT.T2,marginBottom:4}}>Why</div>
+        {rows.length ? rows.map(function(r){
+          return (
+            <div key={r.key} data-testid="mood-why-row" data-tone={r.tone}
+              style={{display:"grid",gridTemplateColumns:wide ? "12px 150px 220px minmax(0,1fr)" : "12px 110px minmax(0,1fr)",alignItems:"baseline",gap:wide ? 12 : 8,padding:wide ? "9px 0" : "8px 0",borderTop:"1px solid " + MT.BD,fontSize:wide ? 16 : 14,fontVariantNumeric:"tabular-nums"}}>
+              <span aria-hidden="true" style={{width:10,height:10,borderRadius:5,background:toneCol(r.tone),alignSelf:"center"}}/>
+              <b style={{color:MT.T1}}>{r.name}</b>
+              <span style={{color:toneCol(r.tone),fontWeight:800}}>{r.value}</span>
+              <span style={{color:MT.T2,fontWeight:600,gridColumn:wide ? undefined : "2 / 4"}}>{r.note}</span>
+            </div>
+          );
+        }) : <div style={{fontSize:14,color:MT.T2}}>No reason data yet.</div>}
+      </div>
+    </section>
   );
 }

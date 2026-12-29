@@ -119,7 +119,7 @@ test("NEW dot: newer than the last visit; first visit = the last hour", async fu
   assert.equal(isNewStory(Date.UTC(2026, 11, 28, 3, 0), null, Date.UTC(2026, 11, 28, 6, 30)), false);
 });
 
-test("Candle Psychology turns NIFTY -> BANK NIFTY -> SENSEX every 5 s; tap stops it; dots", async function(){
+test("Candle Psychology turns NIFTY -> BANK NIFTY -> SENSEX every 5 s; a dot stops it; a tap opens the page", async function(){
   var m = await import("../src/screens/home/homeCandleModel.js");
   var data = { indices:{
     NIFTY:{ open:25280.8, high:25373.55, low:25163.55, ltp:25353.75 },
@@ -128,7 +128,9 @@ test("Candle Psychology turns NIFTY -> BANK NIFTY -> SENSEX every 5 s; tap stops
   assert.deepEqual(m.indexCandles(data).map(function(x){ return x.key; }), ["NIFTY", "BANKNIFTY", "SENSEX"]);
   assert.deepEqual(m.indexCandles({ indices:{ NIFTY:data.indices.NIFTY } }).map(function(x){ return x.label; }), ["NIFTY"], "an index with no candle is left out");
   var cards = read("src/screens/home/HomeFeatureCards.jsx");
-  assert.ok(cards.indexOf("CANDLE_ROTATE_MS = 5000") > 0 && cards.indexOf("setPaused(function(p){ return !p; })") > 0 && cards.indexOf("home-candle-dots") > 0);
+  assert.ok(cards.indexOf("CANDLE_ROTATE_MS = 5000") > 0 && cards.indexOf("setPaused(true)") > 0 && cards.indexOf("home-candle-dots") > 0);
+  // Dec 29 (his ask): a tap anywhere on a Home card opens that feature (a dot still picks an index).
+  assert.ok(cards.indexOf("{...tapProps(props.go, \"Candle Psychology\")}") > 0 && cards.indexOf("CardArrow") > 0);
 });
 
 test("fast prices: laid over the index quotes, old ones ignored, market closed = no request", async function(){
@@ -328,4 +330,18 @@ test("Home signal line: only real data, green / red, his order", async function(
 test("Home chart is clean and never overwrites the chart page's indicators", function(){
   var src = read("src/components/ProChart.jsx");
   assert.ok(src.indexOf("var clean = !!props.clean;") > 0 && src.indexOf("if(r.props.clean) return;") > 0 && src.indexOf("if(!clean) store(IND_KEY") > 0);
+});
+
+test("Market Mood page reasons: real inputs only, green / red by what they do to the mood", async function(){
+  var m = await import("../src/screens/moodPageModel.js");
+  var rows = m.moodFactors({ indices:{ VIX:{ ltp:13.01, chgPct:2.76 }, NIFTY:{ chgPct:0.29 }, BANKNIFTY:{ chgPct:0.25 } },
+    breadth:{ adv:30, dec:20, total:50 }, fii:{ net:-1855, date:"24 Dec" },
+    sectors:[{ name:"Pharma", chgPct:0.57 }, { name:"IT", chgPct:-0.67 }, { name:"Realty", chgPct:-0.97 }] });
+  assert.deepEqual(rows.map(function(r){ return r.key + ":" + r.tone; }), ["vix:down", "breadth:up", "fii:down", "sectors:down", "bank:up"]);
+  assert.deepEqual(m.moodFactors({}), [], "no data, no rows");
+  assert.equal(m.moodChangeLine(40, rows), "Mood gets better if VIX falls, FII turn buyers and more sectors turn green.");
+  assert.equal(m.moodChangeLine(75, rows), "Mood gets weaker if more stocks fall than rise and BANKNIFTY turns down.");
+  var page = read("src/screens/MarketMood.jsx");
+  assert.ok(page.indexOf("<MoodSummary") > 0 && page.indexOf("<MoodSummary") < page.indexOf("<NextMoveCard"), "the page opens on the mood, Next Move below");
+  assert.ok(page.indexOf("maxWidth:1440") < 0, "full width on laptop");
 });

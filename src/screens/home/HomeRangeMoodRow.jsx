@@ -103,7 +103,7 @@ export function shell(c, wide){
 // Dec 25 (his ask): the card's name is the biggest line - 16px bold, normal case
 // ("Range Intelligence", not "RANGE INTELLIGENCE"); the line under it is 12px grey.
 export function Caption(props){
-  return <span style={Object.assign({display:"block",fontSize:16,fontWeight:800,lineHeight:1.25,color:props.c.text1}, ONE_LINE)}>{props.text} <span aria-hidden="true" style={{color:props.c.text3,fontWeight:700}}>&#8250;</span></span>;
+  return <span style={Object.assign({display:"block",fontSize:16,fontWeight:800,lineHeight:1.25,color:props.c.text1}, ONE_LINE)}>{props.text}{props.noArrow ? null : <span aria-hidden="true" style={{color:props.c.text3,fontWeight:700}}> &#8250;</span>}</span>;
 }
 
 // The line right under a card's name: 12px grey (a tone colour only where the data has one).

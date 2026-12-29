@@ -48,6 +48,19 @@ function SlimShell(props){
 function slimStyle(c){ return Object.assign({}, shell(c, true), { height:"auto", padding:"7px 12px", gap:0 }); }
 function slimBig(c, col){ return { fontSize:21, fontWeight:900, lineHeight:1.1, color:col || c.text1, fontVariantNumeric:"tabular-nums", letterSpacing:-0.2 }; }
 
+// Dec 29 (his ask): every Home feature card is tappable all over - a click anywhere on it opens
+// that feature's page (the same page on phone and laptop), with a hand cursor, a light highlight
+// on hover (class bp-home-card, styled in HomeHub) and a > arrow at the top right.
+export var CARD_CLASS = "bp-home-card";
+function CardArrow(props){
+  return <span aria-hidden="true" data-testid="home-card-arrow" style={{position:"absolute",top:6,right:12,fontSize:22,fontWeight:800,lineHeight:1,color:props.c.text3,pointerEvents:"none"}}>&#8250;</span>;
+}
+function tapProps(go, label){
+  return { role:"button", tabIndex:0, "aria-label":"Open " + label, title:"Open " + label, onClick:go,
+    onKeyDown:function(e){ if(e.key == "Enter" || e.key == " "){ e.preventDefault(); if(go) go(); } } };
+}
+var REL = { position:"relative", cursor:"pointer" };
+
 function pctText(p){ return typeof p == "number" && isFinite(p) ? (p > 0 ? "+" : "") + p.toFixed(1) + "%" : ""; }
 
 export function MoodCard(props){
@@ -63,8 +76,9 @@ export function MoodCard(props){
     </button>
   );
   return (
-    <button type="button" data-testid="home-mood-card" onClick={props.go} title={tx.moodTitle} style={cardStyle(c, wide)}>
-      <Caption c={c} text={tx.moodTitle}/>
+    <button type="button" className={CARD_CLASS} data-testid="home-mood-card" onClick={props.go} title={tx.moodTitle} style={Object.assign(cardStyle(c, wide), REL)}>
+      <CardArrow c={c}/>
+      <Caption c={c} text={tx.moodTitle} noArrow={true}/>
       <span style={{display:"flex",alignItems:"baseline",gap:8,marginTop:3,flexWrap:"wrap"}}>
         <span style={big(c, col, wide)}>{m.score}<span style={{fontSize:14,fontWeight:800,color:c.text3}}>/100</span></span>
         <span data-testid="home-mood-word" style={{fontSize:15,fontWeight:800,color:col}}>{tx[m.wordKey]}</span>
@@ -96,8 +110,9 @@ export function RangeCard(props){
     </button>
   );
   return (
-    <button type="button" data-testid="home-range-card" onClick={props.go} title={tx.rangeTitle} style={cardStyle(c, wide)}>
-      <Caption c={c} text={tx.rangeTitle}/>
+    <button type="button" className={CARD_CLASS} data-testid="home-range-card" onClick={props.go} title={tx.rangeTitle} style={Object.assign(cardStyle(c, wide), REL)}>
+      <CardArrow c={c}/>
+      <Caption c={c} text={tx.rangeTitle} noArrow={true}/>
       <span style={small(c, headCol, wide)}>{head}</span>
       {bigPts != null ? (
         <span style={{display:"flex",alignItems:"baseline",gap:6,flexWrap:"wrap",marginTop:1}}>
@@ -140,8 +155,9 @@ export function BreakoutsCard(props){
     );
   }
   return (
-    <button type="button" data-testid="home-breakouts-card" data-empty={items.length ? "0" : "1"} onClick={props.go} title="Breakouts / Breakdowns" style={Object.assign(cardStyle(c, wide), props.fill ? { height:"100%" } : null)}>
-      <Caption c={c} text="Breakouts / Breakdowns"/>
+    <button type="button" className={CARD_CLASS} data-testid="home-breakouts-card" data-empty={items.length ? "0" : "1"} onClick={props.go} title="Breakouts / Breakdowns" style={Object.assign(cardStyle(c, wide), REL, props.fill ? { height:"100%" } : null)}>
+      <CardArrow c={c}/>
+      <Caption c={c} text="Breakouts / Breakdowns" noArrow={true}/>
       <span data-testid="home-breakouts-head" style={{display:"flex",alignItems:"baseline",gap:12,flexWrap:"wrap",marginTop:3}}>
         {count(h.up, h.up == 1 ? "breakout" : "breakouts", c.up)}
         {count(h.down, h.down == 1 ? "breakdown" : "breakdowns", c.down)}
@@ -224,13 +240,12 @@ export function CandleCard(props){
     </div>
   );
   return (
-    <div data-testid="home-candle-card" data-index={k.key} data-paused={paused ? "1" : "0"} role="group" aria-label="Candle Psychology"
-      onClick={function(){ setPaused(function(p){ return !p; }); }} title={paused ? "Tap to start turning again" : "Tap to stop on this one"}
-      style={Object.assign(cardStyle(c, wide), { cursor:"pointer", userSelect:"none" })}>
-      <span style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:8}}>
-        <button type="button" data-testid="home-candle-open" onClick={function(e){ e.stopPropagation(); if(props.go) props.go(); }}
-          style={{background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",textAlign:"left",minWidth:0}}><Caption c={c} text="Candle Psychology"/></button>
-        {paused ? <span data-testid="home-candle-paused" style={{fontSize:11,fontWeight:700,color:c.text3,whiteSpace:"nowrap"}}>Paused</span> : null}
+    <div className={CARD_CLASS} data-testid="home-candle-card" data-index={k.key} data-paused={paused ? "1" : "0"} {...tapProps(props.go, "Candle Psychology")}
+      style={Object.assign(cardStyle(c, wide), REL, { userSelect:"none" })}>
+      <CardArrow c={c}/>
+      <span style={{display:"flex",alignItems:"baseline",gap:8,paddingRight:18}}>
+        <span data-testid="home-candle-open" style={{minWidth:0}}><Caption c={c} text="Candle Psychology" noArrow={true}/></span>
+        {paused ? <span data-testid="home-candle-paused" style={{fontSize:11,fontWeight:700,color:c.text3,whiteSpace:"nowrap",marginLeft:"auto"}}>Paused</span> : null}
       </span>
       <span style={{display:"flex",gap:10,alignItems:"center",marginTop:3,minWidth:0}}>
         <CandleSvg k={k} c={c} h={wide ? 60 : 56}/>
@@ -301,14 +316,13 @@ export function useCardTheme(){ return useTheme().c; }
 // Dec 29 (his final laptop Home): four big cards in a 2 x 2 grid, each stretched to the screen
 // height and filled with its own matter. Same data, colours and names as the cards above.
 // Each tall card fills its grid cell (height 100%) and spreads its rows over that height.
-function tallStyle(c){ return Object.assign({}, shell(c, true), { height:"100%", padding:"10px 14px", gap:0, overflow:"hidden", cursor:"default" }); }
+function tallStyle(c){ return Object.assign({}, shell(c, true), { height:"100%", padding:"10px 14px", gap:0, overflow:"hidden" }, REL); }
 function tallBig(c, col){ return { fontSize:38, fontWeight:900, lineHeight:1.05, color:col || c.text1, fontVariantNumeric:"tabular-nums", letterSpacing:-0.6 }; }
 function TallHead(props){
   var c = props.c;
   return (
-    <span style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:8,minWidth:0}}>
-      <button type="button" data-testid={props.testid} onClick={props.go} title={"Open " + props.title}
-        style={{background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",textAlign:"left",minWidth:0,color:c.text1}}><Caption c={c} text={props.title}/></button>
+    <span style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:8,minWidth:0,paddingRight:20}}>
+      <span data-testid={props.testid} style={{minWidth:0}}><Caption c={c} text={props.title} noArrow={true}/></span>
       {props.right ? <span style={{flex:"0 0 auto",fontSize:11.5,fontWeight:700,color:c.text3,whiteSpace:"nowrap"}}>{props.right}</span> : null}
     </span>
   );
@@ -343,7 +357,8 @@ export function MoodTallCard(props){
       col:bt || (f.bank.chgPct > 0 ? c.up : (f.bank.chgPct < 0 ? c.down : c.text2)), note:word(["bankStrong", "bankWeak"]) || (f.bank.chgPct >= 0 ? "BANKNIFTY up" : "BANKNIFTY down") });
   }
   return (
-    <div data-testid="home-mood-card" data-tall="1" style={tallStyle(c)}>
+    <div className={CARD_CLASS} {...tapProps(props.go, tx.moodTitle)} data-testid="home-mood-card" data-tall="1" style={tallStyle(c)}>
+      <CardArrow c={c}/>
       <TallHead c={c} title={tx.moodTitle} testid="home-mood-open" go={props.go}/>
       <span style={{display:"flex",alignItems:"baseline",gap:10,marginTop:4}}>
         <span style={tallBig(c, col)}>{m.score}<span style={{fontSize:16,fontWeight:800,color:c.text3}}>/100</span></span>
@@ -386,7 +401,8 @@ export function RangeTallCard(props){
     );
   };
   return (
-    <div data-testid="home-range-card" data-tall="1" style={tallStyle(c)}>
+    <div className={CARD_CLASS} {...tapProps(props.go, tx.rangeTitle)} data-testid="home-range-card" data-tall="1" style={tallStyle(c)}>
+      <CardArrow c={c}/>
       <TallHead c={c} title={tx.rangeTitle} testid="home-range-open" go={props.go}/>
       <span style={{fontSize:13.5,fontWeight:800,color:headCol,marginTop:2}}>{head}</span>
       <span style={{display:"flex",flexDirection:"column",justifyContent:"center",flex:"1 1 auto",minHeight:0,gap:4}}>
@@ -411,7 +427,8 @@ export function RangeTallCard(props){
 export function CandleTallCard(props){
   var c = props.c, list = props.list || [];
   return (
-    <div data-testid="home-candle-card" data-tall="1" role="group" aria-label="Candle Psychology" style={tallStyle(c)}>
+    <div className={CARD_CLASS} {...tapProps(props.go, "Candle Psychology")} data-testid="home-candle-card" data-tall="1" style={tallStyle(c)}>
+      <CardArrow c={c}/>
       <TallHead c={c} title="Candle Psychology" testid="home-candle-open" go={props.go} right={props.when}/>
       <span style={{display:"flex",flexDirection:"column",justifyContent:"space-evenly",flex:"1 1 auto",minHeight:0}}>
         {list.map(function(k, i){
@@ -449,7 +466,8 @@ export function BreakoutsTallCard(props){
     return <span style={{display:"inline-flex",alignItems:"baseline",gap:5}}><span style={tallBig(c, n ? col : c.text1)}>{n}</span><span style={{fontSize:13,fontWeight:700,color:c.text2}}>{word}</span></span>;
   };
   return (
-    <div data-testid="home-breakouts-card" data-tall="1" data-empty={items.length ? "0" : "1"} style={tallStyle(c)}>
+    <div className={CARD_CLASS} {...tapProps(props.go, "Breakouts / Breakdowns")} data-testid="home-breakouts-card" data-tall="1" data-empty={items.length ? "0" : "1"} style={tallStyle(c)}>
+      <CardArrow c={c}/>
       <TallHead c={c} title="Breakouts / Breakdowns" testid="home-breakouts-open" go={props.go} right={when}/>
       <span data-testid="home-breakouts-head" style={{display:"flex",alignItems:"baseline",gap:16,marginTop:2}}>
         {count(h.up, h.up == 1 ? "breakout" : "breakouts", c.up)}
@@ -460,7 +478,7 @@ export function BreakoutsTallCard(props){
           var p = typeof b.chgPct == "number" && isFinite(b.chgPct) ? b.chgPct : null;
           var col = p > 0 ? c.up : (p < 0 ? c.down : c.text2);
           return (
-            <button key={b.sym} type="button" data-testid="home-brk-row" onClick={function(){ if(props.onStock) props.onStock({ sym:b.sym }); }} title={"Open " + b.sym}
+            <button key={b.sym} type="button" data-testid="home-brk-row" onClick={function(e){ e.stopPropagation(); if(props.onStock) props.onStock({ sym:b.sym }); }} title={"Open " + b.sym}
               style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto 64px",gap:10,alignItems:"baseline",padding:"3px 0",border:"none",borderTop:"1px solid " + c.border,background:"none",cursor:"pointer",fontFamily:"inherit",textAlign:"left",fontSize:14,fontVariantNumeric:"tabular-nums",color:c.text1}}>
               <b style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{b.sym}</b>
               <span style={{fontSize:11.5,fontWeight:700,color:b.kind == "up" ? c.up : c.down}}>{b.kind == "up" ? "Breakout" : "Breakdown"}</span>

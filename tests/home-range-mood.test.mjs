@@ -79,7 +79,7 @@ test("levels print as whole points with Indian grouping", function(){
   assert.equal(fmtLevel(26250.4), "26,250");
 });
 
-test("Home draws Mood, Range and Breakouts first in the workspace (Dec 28), signed in only; phone taps go to Markets", function(){
+test("Home draws Mood, Range and Breakouts first in the workspace (Dec 28), signed in only; a card opens the same page on phone and laptop", function(){
   ["src/screens/home/EquityHomeMobile.jsx", "src/screens/home/ProHomeTerminal.jsx"].forEach(function(f){
     var s = read(f);
     assert.ok(s.indexOf("<HomeIndexStrip") > 0 && s.indexOf("<HomeIndexStrip") < s.indexOf("<HomeHub"), f + ": slim index strip above the workspace");
@@ -88,7 +88,7 @@ test("Home draws Mood, Range and Breakouts first in the workspace (Dec 28), sign
   var ws = hub.indexOf("function Workspace(");
   assert.ok(hub.indexOf("{[card.mood, card.range, card.brk, card.candle]}", ws) > ws, "phone order");
   assert.ok(hub.indexOf("<MoodCard key=\"mood\"", ws) > ws && hub.indexOf("<MoodTallCard", ws) > ws, "phone cards and laptop big cards");
-  assert.ok(hub.indexOf("goTab(wide ? \"marketmood\" : \"markets\")") > 0);
+  assert.ok(hub.indexOf("mood:function(){ goTab(\"marketmood\"); }") > 0);
   var cards = read("src/screens/home/HomeFeatureCards.jsx");
   assert.ok(cards.indexOf("Data unavailable") < 0 && cards.indexOf("\"--\"") < 0);
 });

@@ -126,10 +126,11 @@ test("view helpers: filters, direction, status text keys all resolve", function(
   assert.deepEqual(ageLabel(100000, 100000 - 30000), { unit:"s", n:30 }); assert.equal(ageLabel(1e7, 1e7 - 3600000 * 5).unit, "h"); assert.equal(ageLabel(1, "x").unit, "none");
 });
 
-test("voice: language list matches the app's five languages; voice choice and graceful fallback", function(){
+test("voice: language list matches the app's five full-pack languages; voice choice and graceful fallback", function(){
   var tr = read("src/i18n/translations.jsx");
-  var appCodes = (tr.match(/\{code:"([a-z]{2})"/g) || []).map(function(x){ return x.slice(7, 9); });
-  assert.deepEqual(VOICE_LANGS.map(function(l){ return l.id; }), appCodes);
+  // Dec 30: the picker lists 12 languages; alert voice phrases exist for the five with a full pack.
+  var appCodes = (tr.match(/\{code:"([a-z]{2})"[^}]*pack:true/g) || []).map(function(x){ return x.slice(7, 9); });
+  assert.deepEqual(VOICE_LANGS.map(function(l){ return l.id; }).sort(), appCodes.sort());
   assert.deepEqual(VOICE_LANGS.map(function(l){ return l.code; }), ["en-IN", "te-IN", "hi-IN", "kn-IN", "ta-IN"]);
   assert.equal(speechCodeFor("kn"), "kn-IN"); assert.equal(speechCodeFor("zz"), "en-IN");
   var voices = [{ lang:"en-US", name:"a" }, { lang:"hi_IN", name:"b" }, { lang:"te-IN", name:"c" }];

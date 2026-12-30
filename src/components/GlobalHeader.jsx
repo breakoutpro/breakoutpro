@@ -5,6 +5,7 @@ import { useStockSearch } from "../market/instruments";
 import BrandLogo from "./BrandLogo";
 import MarketStatusDot from "./MarketStatusDot";
 import MainNav from "./MainNav";
+import LangPicker from "./LangPicker";
 import AuthButton from "./AuthButton";
 import { MicNavButton } from "../voice/CopilotParts";
 import { headerBg, BellIcon, GetProButton, ThemeSwitch } from "./AppHeader";
@@ -94,6 +95,7 @@ export default function GlobalHeader(props){
         {props.user ? <MicNavButton onClick={function(){ props.setTab("voice"); }} color="#FFFFFF" style={{width:34,height:34}}/> : null}
         {props.user ? <IconBtn onClick={function(){ props.setTab("alerts"); }} title="Alerts"><BellIcon size={19}/></IconBtn> : null}
         {props.user && !props.isPrem ? <span style={{margin:"0 4px",display:"flex"}}><GetProButton onClick={function(){ props.setTab("sub"); }} height={32}/></span> : null}
+        <LangPicker color="#FFFFFF" height={32}/>
         <ThemeSwitch/>
         {!props.user ? <AuthButton onClick={props.onLogin}/> : (
           <div style={{position:"relative",flexShrink:0}}>

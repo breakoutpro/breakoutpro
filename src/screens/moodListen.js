@@ -1,8 +1,7 @@
 import { mtx } from "./moodI18n.js";
 
 // BreakoutPro - screens/moodListen.js
-// Dec 30 (his ask): Listen says the page in about 30 seconds, in this order and nothing else -
-// the mood score, the top 3 reasons, crude and dollar, the key level, and what would change it.
+// Dec 30 (his ask): Listen speaks a short, clear script about the market in the app's language.
 // Built fresh from the page's current numbers each time Listen is pressed. English numbers are
 // spelled out (25,079 -> "twenty five thousand seventy nine"); other languages get plain digits
 // with no commas, which their phone voices read in that language.
@@ -37,26 +36,52 @@ function pctSay(lang, v){
 }
 function numSay(lang, v){ return lang == "en" ? numWordsEn(v) : String(Math.round(v)); }
 
-// in: { lang, mood:{score, wordKey}, view (reasonsView), niftyChg, rows (moodReasonsRanked), levels (nextLevels) }
-// out: the sentences to speak, in order.
+// Dec 30 (his ask, round 2): the script names the sectors that moved the market, with their %.
+// Order: 1 mood and how the market is, 2 the weakest (or strongest) sectors by name and % as the
+// main drag (or lift), banks too, 3 VIX and rupee / dollar, 4 what works the other way, 5 the
+// NIFTY level and what would change the mood. Each language has its own natural sentences
+// (moodI18n "ls_" keys), not a word-for-word copy of the English.
+// in: { lang, mood:{score}, niftyChg, rows (moodReasonsRanked), sectors:[{name, chgPct}], bankChg, levels (nextLevels) }
 export function listenScript(inp){
   var x = inp || {}, L = x.lang || "en", out = [];
-  if(x.mood && isNum(x.mood.score)) out.push(mtx(L, "s_mood", { s:numSay(L, x.mood.score), w:mtx(L, "w_" + x.mood.wordKey) }));
-  var top = x.view && x.view.main ? x.view.main.filter(function(r){ return !r.missing; }).slice(0, 3) : [];
-  if(top.length){
-    var said = top.map(function(r){ return mtx(L, "r_" + r.key + "_" + (r.dir || "flat")); }).join(", ");
-    var k = isNum(x.niftyChg) ? (x.niftyChg < 0 ? "s_r_down" : (x.niftyChg > 0 ? "s_r_up" : "s_r_flat")) : "s_r_flat";
-    out.push(mtx(L, k, { r:said }));
+  var t = function(k, v){ return mtx(L, "ls_" + k, v); };
+  var score = x.mood && isNum(x.mood.score) ? x.mood.score : null;
+  var dir = isNum(x.niftyChg) && x.niftyChg != 0 ? (x.niftyChg < 0 ? -1 : 1) : (score != null ? (score <= 50 ? -1 : 1) : 0);
+  if(score != null) out.push(t(score <= 40 ? "s1_weak" : (score > 60 ? "s1_strong" : "s1_mixed"), { s:numSay(L, score) }));
+  var andW = t("and_w");
+  var joinList = function(a){
+    if(a.length < 2) return a.join("");
+    return a.slice(0, -1).join(", ") + (andW == "," ? ", " : " " + andW + " ") + a[a.length - 1];
+  };
+  // 2. Sectors: the three that fell most on a falling day (rose most on a rising day), by name and %.
+  var secs = (x.sectors || []).filter(function(s){ return s && s.name && isNum(s.chgPct) && (dir < 0 ? s.chgPct < 0 : s.chgPct > 0); })
+    .sort(function(a, b){ return dir < 0 ? a.chgPct - b.chgPct : b.chgPct - a.chgPct; }).slice(0, 3);
+  if(dir != 0 && secs.length){
+    var item = function(s){ return s.name + (L == "en" ? (dir < 0 ? " down " : " up ") : " ") + t("pct", { p:pctSay(L, s.chgPct) }); };
+    out.push(t(dir < 0 ? "s2_down" : "s2_up", { list:joinList(secs.map(item)) }));
   }
-  var byKey = function(key){ return (x.rows || []).filter(function(r){ return r.key == key && isNum(r.chg) && r.chg != 0; })[0]; };
-  var crude = byKey("crude"), dollar = byKey("dollar");
-  if(crude) out.push(mtx(L, crude.chg > 0 ? "s_crude_up" : "s_crude_down", { p:pctSay(L, crude.chg) }));
-  if(dollar) out.push(mtx(L, dollar.chg > 0 ? "s_dollar_up" : "s_dollar_down", { p:pctSay(L, dollar.chg) }));
+  if(dir < 0 && isNum(x.bankChg) && x.bankChg < 0) out.push(t("bank_weak"));
+  if(dir > 0 && isNum(x.bankChg) && x.bankChg > 0) out.push(t("bank_strong"));
+  // 3. VIX, then rupee and dollar, when they push the same way as the market.
+  var row = function(k){ return (x.rows || []).filter(function(r){ return r.key == k && !r.missing; })[0]; };
+  var lead = dir < 0 ? "down" : "up";
+  var vix = row("vix"), fx = row("usdinr"), dxy = row("dollar");
+  if(dir != 0 && vix && vix.tone == lead) out.push(t(vix.dir == "up" ? "x_vix_up" : "x_vix_down"));
+  var fxOn = dir != 0 && fx && fx.tone == lead, dxyOn = dir != 0 && dxy && dxy.tone == lead;
+  var good = dir > 0 ? "good" : "bad";
+  if(fxOn && dxyOn) out.push(t("x_fx_" + good));
+  else if(fxOn) out.push(t("x_rupee_" + good));
+  else if(dxyOn) out.push(t("x_dollar_" + good));
+  // 4. What works the other way: crude, foreign funds, world markets.
+  var counter = ["crude", "fii", "global"].map(row).filter(function(r){ return r && dir != 0 && r.tone && r.tone != "flat" && r.tone != lead; })
+    .map(function(r){ return t("c_" + r.key + "_" + r.dir); });
+  if(counter.length) out.push(t(dir < 0 ? "s4_support" : "s4_pressure", { x:joinList(counter) }));
+  // 5. The level, and what would change the mood.
   var lv = x.levels;
   if(lv){
-    if(lv.state == "below") out.push(mtx(L, "s_lv_below", { n:numSay(L, lv.downPts), d:numSay(L, lv.down) }));
-    else if(lv.state == "above") out.push(mtx(L, "s_lv_above", { n:numSay(L, lv.upPts), u:numSay(L, lv.up) }));
-    else out.push(mtx(L, "s_lv_inside", { p:numSay(L, lv.price), d:numSay(L, lv.down), u:numSay(L, lv.up) }));
+    if(lv.state == "below") out.push(t("lv_below", { d:numSay(L, lv.down) }));
+    else if(lv.state == "above") out.push(t("lv_above", { u:numSay(L, lv.up) }));
+    else out.push(t("lv_inside", { d:numSay(L, lv.down), u:numSay(L, lv.up) }));
   }
   return out;
 }

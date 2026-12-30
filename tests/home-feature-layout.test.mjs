@@ -413,16 +413,28 @@ test("Market Mood final (Dec 30): 12 languages, Listen script, seconds since the
   assert.equal(L.numWordsEn(25079), "twenty five thousand seventy nine");
   var m = await import("../src/screens/moodPageModel.js");
   var rows = m.moodReasonsRanked({ indices:{ VIX:{ ltp:13.44, chgPct:2.6 } }, fii:{ net:-1855 }, global:[{ name:"Crude Oil (WTI)", ltp:77.95, chgPct:-1.24 }, { name:"Dollar Index", ltp:106.8, chgPct:0.06 }] });
-  var lines = L.listenScript({ lang:"en", mood:{ score:40, wordKey:"down" }, view:m.reasonsView(rows, -0.6), niftyChg:-0.6, rows:rows,
-    levels:m.nextLevels(25080, { support:25164, resistance:26050 }) });
-  assert.equal(lines[0], "Market mood is forty out of 100, Down.");
-  assert.ok(/^The market is falling\. Main reasons: /.test(lines[1]));
-  assert.equal(lines[2], "Crude oil is down one point two four percent.");
-  assert.ok(/eighty four points below/.test(lines[lines.length - 1]), "level in words, what ends the case");
-  assert.ok(L.listenSeconds(lines) <= 35, "about 30 seconds");
-  var te = L.listenScript({ lang:"te", mood:{ score:40, wordKey:"down" }, view:m.reasonsView(rows, -0.6), niftyChg:-0.6, rows:rows, levels:null });
-  assert.ok(/40/.test(te[0]) && /[\u0c00-\u0c7f]/.test(te[0]), "Telugu script, plain digits");
+  var secs = [{ name:"IT", chgPct:-0.01 }, { name:"Auto", chgPct:-0.83 }, { name:"FMCG", chgPct:-1.81 }, { name:"Metal", chgPct:-2.24 }, { name:"Realty", chgPct:0.04 }];
+  var rows2 = m.moodReasonsRanked({ indices:{ VIX:{ ltp:13.39, chgPct:2.21 } }, sectors:secs, usdinr:{ ltp:93.67, chgPct:0.12 },
+    global:[{ name:"Crude Oil (WTI)", ltp:76.8, chgPct:-2.7 }, { name:"Dollar Index", ltp:106.9, chgPct:0.12 }] });
+  var args = { mood:{ score:40 }, niftyChg:-0.78, rows:rows2, sectors:secs, bankChg:-0.31, levels:m.nextLevels(25078, { support:25164, resistance:26050 }) };
+  var lines = L.listenScript(Object.assign({ lang:"en" }, args));
+  // Dec 30 round 2: mood, weakest sectors by name and %, banks, VIX, rupee + dollar, what supports, level.
+  assert.equal(lines[0], "Today's mood is forty. The market is weak.");
+  assert.equal(lines[1], "Sectors falling most: Metal down two point two four percent, FMCG down one point eight one percent and Auto down zero point eight three percent. They are the main drag pulling the market down.");
+  assert.equal(lines[2], "Banks are weak too.");
+  assert.equal(lines[3], "VIX rose, so fear is higher.");
+  assert.equal(lines[4], "The rupee and the dollar are adding pressure too.");
+  assert.equal(lines[5], "But crude oil fell, and that gives support.");
+  assert.ok(/^NIFTY is below twenty five thousand one hundred sixty four\./.test(lines[6]));
+  assert.ok(lines.join(" ").indexOf("Most sectors down") < 0, "names the sectors");
+  var te = L.listenScript(Object.assign({ lang:"te" }, args));
+  assert.ok(/Metal 2\.24 /.test(te[1]) && /[\u0c00-\u0c7f]/.test(te[1]), "Telugu sentence with the sector name and plain digits");
+  assert.ok(/^\u0c08\u0c30\u0c4b\u0c1c\u0c41 \u0c2e\u0c42\u0c21\u0c4d 40\./.test(te[0]), "Telugu opens with today's mood 40");
+  var up = L.listenScript(Object.assign({ lang:"en" }, args, { niftyChg:0.6, mood:{ score:70 }, sectors:[{ name:"IT", chgPct:1.2 }, { name:"Auto", chgPct:0.4 }], bankChg:0.5 }));
+  assert.ok(/^Sectors rising most: IT up one point two percent and Auto up zero point four percent\./.test(up[1]) && up[2] == "Banks are strong too.", "rising day: the opposite");
   var C = read("src/screens/MoodPageCards.jsx");
+  assert.ok(C.indexOf("ellipsis\"}}>{note}") < 0 && C.indexOf("mood-level-rows") > 0, "phone: reason meaning never cut; levels one per line");
+  assert.ok(read("src/screens/MarketMood.jsx").indexOf("wideLayout ? \"start\" : \"stretch\"") > 0, "phone cards stretch to the screen, never wider");
   assert.ok(C.indexOf("upd_s") > 0 && C.indexOf("setInterval") > 0, "seconds counter on the strip");
   var tr = read("src/i18n/translations.jsx");
   assert.ok(/ENGLISH_ONLY = false/.test(tr) && (tr.match(/\{code:"/g) || []).length == 12, "12 languages in the one picker");

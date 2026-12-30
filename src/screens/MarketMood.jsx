@@ -115,7 +115,8 @@ export default function MarketMood(props){
     var st = player.current;
     st.run++;
     st.lang = L;
-    st.list = listenScript({ lang:L, mood:moodCard, view:view, niftyChg:niftyChg, rows:reasons, levels:levels });
+    st.list = listenScript({ lang:L, mood:moodCard, niftyChg:niftyChg, rows:reasons, levels:levels,
+      sectors:sectorSection.available ? sectorSection.items : null, bankChg:idx.BANKNIFTY ? idx.BANKNIFTY.chgPct : null });
     if(!st.list.length) return;
     setPlay("playing");
     sayFrom(0);
@@ -134,7 +135,7 @@ export default function MarketMood(props){
   var showOffline = status=="offline";
 
   return (
-    <div data-testid="mood-page" style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:MT.BG,zIndex:350,overflowY:"auto"}}>
+    <div data-testid="mood-page" style={{position:"fixed",top:0,left:0,right:0,bottom:0,background:MT.BG,zIndex:350,overflowY:"auto",overflowX:"hidden"}}>
       <div style={{background:MT.CARD,borderBottom:"1px solid "+MT.BD,position:"sticky",top:0,zIndex:5}}>
         <div style={{display:"flex",alignItems:"center",gap:8,padding:wideLayout?"5px 20px":"6px 12px",boxSizing:"border-box"}}>
           <button onClick={props.onClose} aria-label="Back" style={{background:theme.c.blueSoft,border:"none",borderRadius:8,width:30,height:30,color:MT.T1,fontSize:14,cursor:"pointer",flexShrink:0}}>&#8592;</button>
@@ -152,12 +153,12 @@ export default function MarketMood(props){
       <div data-testid="mood-page-body" style={{padding:wideLayout?"7px 20px 6px":"8px 10px 14px",width:"100%",boxSizing:"border-box",display:"flex",flexDirection:"column",gap:8}}>
         <MoodStrip MT={MT} c={theme.c} wide={wideLayout} L={L} idx={idx} ts={stripTs} open={marketOpen}/>
         {showOffline && !mood ? <div style={{color:MT.T2,fontSize:13}}>You are offline. Showing last-known data where available.</div> : null}
-        <div data-testid="mood-top" style={{display:wideLayout ? "grid" : "flex",flexDirection:"column",gridTemplateColumns:wideLayout ? "minmax(0, 1fr) minmax(0, 1fr)" : undefined,gap:8,alignItems:"start"}}>
-          <div data-testid="mood-col-left" style={{display:"flex",flexDirection:"column",gap:8,minWidth:0}}>
+        <div data-testid="mood-top" style={{display:wideLayout ? "grid" : "flex",flexDirection:"column",gridTemplateColumns:wideLayout ? "minmax(0, 1fr) minmax(0, 1fr)" : undefined,gap:8,alignItems:wideLayout ? "start" : "stretch",width:"100%",minWidth:0}}>
+          <div data-testid="mood-col-left" style={{display:"flex",flexDirection:"column",gap:8,minWidth:0,width:"100%"}}>
             <VerdictCard MT={MT} c={theme.c} wide={wideLayout} L={L} mood={moodCard} trend={trend} v={vKeys}/>
             <ReasonsCard MT={MT} c={theme.c} wide={wideLayout} L={L} view={view} titleKey={titleKey}/>
           </div>
-          <div data-testid="mood-col-right" style={{display:"flex",flexDirection:"column",gap:8,minWidth:0}}>
+          <div data-testid="mood-col-right" style={{display:"flex",flexDirection:"column",gap:8,minWidth:0,width:"100%"}}>
             <NewsImpactCard MT={MT} c={theme.c} wide={wideLayout} L={L} list={newsList}/>
             <LevelsSectorsCard MT={MT} c={theme.c} wide={wideLayout} L={L} levels={levels} breadth={breadth} sectors={sectorSection.available ? sectorSection.items : null}/>
           </div>

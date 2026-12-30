@@ -18,7 +18,7 @@ function Card(props){
   var MT = props.MT;
   return (
     <section data-testid={props.id} aria-label={props.title}
-      style={{background:MT.CARD,border:"1px solid " + MT.BD,borderRadius:12,padding:props.wide ? "8px 14px" : "10px 12px",boxSizing:"border-box",minWidth:0}}>
+      style={{background:MT.CARD,border:"1px solid " + MT.BD,borderRadius:12,padding:props.wide ? "8px 14px" : "10px 12px",boxSizing:"border-box",minWidth:0,maxWidth:"100%",overflow:"hidden"}}>
       <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:8,marginBottom:4}}>
         <h2 style={{margin:0,fontSize:15.5,fontWeight:900,color:MT.T1}}>{props.title}</h2>
         {props.right ? <span style={{fontSize:12,fontWeight:700,color:MT.T3,whiteSpace:"nowrap"}}>{props.right}</span> : null}
@@ -107,7 +107,8 @@ export function VerdictCard(props){
   );
 }
 
-// One reason on one line: dot, name, value, short meaning (cut with ... when the screen is narrow).
+// One reason: dot, name, value, and its meaning. When the meaning does not fit on the same line
+// it moves to the next line in full (Dec 30: no "..." cuts).
 function ReasonRow(props){
   var MT = props.MT, c = props.c, r = props.r, L = props.L;
   var col = r.missing ? MT.T3 : toneCol(c, MT, r.tone);
@@ -115,11 +116,13 @@ function ReasonRow(props){
   var note = r.missing ? mtx(L, "no_data") : mtx(L, "r_" + r.key + "_" + (r.dir || "flat"));
   return (
     <div data-testid="mood-reason-row" data-key={r.key} data-tone={r.tone}
-      style={{display:"grid",gridTemplateColumns:"9px auto auto minmax(0, 1fr)",columnGap:7,alignItems:"center",padding:"5px 0",borderTop:"1px solid " + MT.BD,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>
-      <span aria-hidden="true" style={{width:8,height:8,borderRadius:4,background:col}}/>
-      <b style={{fontSize:13.5,color:MT.T1}}>{r.name}</b>
-      <span style={{fontSize:13,fontWeight:800,color:col}}>{val}</span>
-      <span title={note} style={{fontSize:12.5,fontWeight:600,color:MT.T2,overflow:"hidden",textOverflow:"ellipsis"}}>{note}</span>
+      style={{display:"flex",flexWrap:"wrap",alignItems:"baseline",columnGap:7,rowGap:1,padding:"5px 0",borderTop:"1px solid " + MT.BD,fontVariantNumeric:"tabular-nums"}}>
+      <span style={{display:"inline-flex",alignItems:"baseline",gap:7,whiteSpace:"nowrap"}}>
+        <span aria-hidden="true" style={{width:8,height:8,borderRadius:4,background:col,alignSelf:"center"}}/>
+        <b style={{fontSize:13.5,color:MT.T1}}>{r.name}</b>
+        <span style={{fontSize:13,fontWeight:800,color:col}}>{val}</span>
+      </span>
+      <span style={{flex:"1 1 auto",minWidth:0,fontSize:12.5,fontWeight:600,color:MT.T2,lineHeight:1.3,paddingLeft:0}}>{note}</span>
     </div>
   );
 }
@@ -152,9 +155,9 @@ export function NewsImpactCard(props){
             style={{padding:"5px 0",borderTop:i ? "1px solid " + MT.BD : "none",cursor:n.link ? "pointer" : "default"}}>
             <div style={{display:"flex",gap:8,alignItems:"baseline",minWidth:0}}>
               <span data-testid="mood-news-tag" style={{flex:"0 0 auto",fontSize:11,fontWeight:900,color:props.c.blue,border:"1px solid " + props.c.blue,borderRadius:5,padding:"0 5px"}}>{x.tag}</span>
-              <span style={{fontSize:13.5,fontWeight:800,color:MT.T1,lineHeight:1.3,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{n.title}</span>
+              <span style={wide ? {fontSize:13.5,fontWeight:800,color:MT.T1,lineHeight:1.3,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden",minWidth:0} : {fontSize:13.5,fontWeight:800,color:MT.T1,lineHeight:1.3,minWidth:0,overflowWrap:"anywhere"}}>{n.title}</span>
             </div>
-            <div style={{fontSize:12,fontWeight:600,color:MT.T2,marginTop:2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+            <div style={wide ? {fontSize:12,fontWeight:600,color:MT.T2,marginTop:2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"} : {fontSize:12,fontWeight:600,color:MT.T2,marginTop:2,lineHeight:1.35}}>
               {first ? <span data-testid="mood-news-line">{mtx(L, "n_" + x.tag)} </span> : null}<span style={{color:MT.T3}}>{meta}</span>
             </div>
           </div>
@@ -187,16 +190,34 @@ export function LevelsSectorsCard(props){
       </div>
     );
   };
+  // Phone: one level per line - name on the left, the number and its distance on the right.
+  var row = function(lbl, v, pts, id, col){
+    return (
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:10,padding:"3px 0",borderTop:id == "up" ? "none" : "1px solid " + MT.BD}}>
+        <span style={{fontSize:12.5,fontWeight:700,color:MT.T3,flexShrink:0}}>{lbl}</span>
+        <span style={{textAlign:"right",minWidth:0}}>
+          <b data-testid={"mood-level-" + id} style={{fontSize:17,fontWeight:900,color:col}}>{v}</b>
+          {pts ? <span data-testid={"mood-level-" + id + "-pts"} style={{fontSize:12,fontWeight:700,color:MT.T2}}> {pts}</span> : null}
+        </span>
+      </div>
+    );
+  };
   return (
     <Card id="mood-levels" title={mtx(L, "levels")} MT={MT} wide={wide} right={mtx(L, "daily_lv")}>
       {!Lv ? <Wait MT={MT} L={L}/> : (
         <div data-testid="mood-levels-body" data-state={Lv.state}>
           {out ? <div data-testid="mood-level-badge" style={{display:"inline-block",fontSize:12.5,fontWeight:900,color:"#fff",background:dotCol,borderRadius:6,padding:"1px 8px",marginBottom:4}}>{mtx(L, Lv.state == "below" ? "trig_down" : "trig_up")}</div> : null}
+          {wide ? (
           <div style={{display:"grid",gridTemplateColumns:"1fr auto 1fr",alignItems:"end",gap:8,fontVariantNumeric:"tabular-nums"}}>
             {num(mtx(L, "lower"), fmt(Lv.down), dnTxt, "down", "left")}
             <div style={{textAlign:"center"}}><div style={{fontSize:11.5,fontWeight:700,color:MT.T3}}>{mtx(L, "nifty_now")}</div><div data-testid="mood-level-now" style={{fontSize:18,fontWeight:900,color:out ? dotCol : c.blue}}>{fmt(Lv.price)}</div></div>
             {num(mtx(L, "upper"), fmt(Lv.up), upTxt, "up", "right")}
-          </div>
+          </div>) : (
+          <div data-testid="mood-level-rows" style={{fontVariantNumeric:"tabular-nums"}}>
+            {row(mtx(L, "upper"), fmt(Lv.up), upTxt, "up", MT.T1)}
+            {row(mtx(L, "nifty_now"), fmt(Lv.price), "", "now", out ? dotCol : c.blue)}
+            {row(mtx(L, "lower"), fmt(Lv.down), dnTxt, "down", MT.T1)}
+          </div>)}
           <div aria-hidden="true" style={{position:"relative",height:7,borderRadius:4,background:MT.BD,margin:"7px 24px 3px"}}>
             <span data-testid="mood-level-dot" style={{position:"absolute",top:-4,left:dotLeft,width:15,height:15,borderRadius:8,background:dotCol,border:"3px solid " + MT.CARD,boxSizing:"border-box"}}/>
           </div>

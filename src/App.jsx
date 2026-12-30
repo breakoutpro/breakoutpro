@@ -533,6 +533,8 @@ function AppInner() {
   // so opening them (and coming Back to them) never waits on a download.
   useEffect(function(){
     var loaders = [
+      // Dec 30 (his ask): Market Mood first, so a tap on the Home card opens it without a blank wait.
+      function(){ return import("./screens/MarketMood"); },
       function(){ return import("./screens/StockRange"); },
       function(){ return import("./screens/OptionsIntelPro"); },
       function(){ return import("./screens/sector/SectorView"); },

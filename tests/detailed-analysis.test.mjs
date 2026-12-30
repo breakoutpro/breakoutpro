@@ -73,9 +73,9 @@ test("sections appear in the specified order: A evidence, B indicators, C contex
 
 test("the page no longer repeats the Early Direction evidence or the old gauge under the card", function(){
   var page = fs.readFileSync(new URL("../src/screens/MarketMood.jsx", import.meta.url), "utf8");
-  assert.ok(page.indexOf("<DetailedAnalysis") >= 0);
+  // Dec 30 (his ask, final): Next Move details and Detailed Analysis are off the Market Mood page.
+  assert.ok(page.indexOf("<DetailedAnalysis") < 0 && page.indexOf("<NextMoveCard") < 0);
   assert.ok(page.indexOf("<EarlyDirectionPanel") < 0 && page.indexOf("<SemicircleGauge") < 0 && page.indexOf("<StageTimeline") < 0);
-  assert.ok(page.indexOf("<NextMoveCard") < page.indexOf("<DetailedAnalysis"));
 });
 
 // ---- 3. No empty cards or blank bullets ---------------------------------------------------

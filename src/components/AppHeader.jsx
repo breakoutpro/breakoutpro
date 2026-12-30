@@ -1,6 +1,7 @@
 import { useTheme } from "../theme/ThemeProvider";
 import BrandLogo from "./BrandLogo";
 import AuthButton from "./AuthButton";
+import LangPicker from "./LangPicker";
 
 // BreakoutPro - components/AppHeader.jsx
 // Dec 24 (his ask, Bloomberg India + Investing.com look): the clean top header.
@@ -51,16 +52,17 @@ export default function AppHeader(props){
   var c = useTheme().c;
   var setTab = props.setTab || function(){};
   var guest = !props.user;
-  var icon = {width:40,height:40,display:"inline-flex",alignItems:"center",justifyContent:"center",background:"none",border:"none",cursor:"pointer",padding:0,flexShrink:0};
+  var icon = {width:33,height:40,display:"inline-flex",alignItems:"center",justifyContent:"center",background:"none",border:"none",cursor:"pointer",padding:0,flexShrink:0};
   return (
     <header data-testid="app-header" style={{background:headerBg(c),height:56,display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"0 10px 0 14px",boxSizing:"border-box",flexShrink:0}}>
       <BrandLogo size={26} fontSize={16} textColor="#FFFFFF" onClick={function(){ setTab("home"); }}/>
       <div style={{display:"flex",alignItems:"center",gap:2,flexShrink:0}}>
+        <LangPicker color="#FFFFFF" compact={true} height={40} fontSize={11.5}/>
         {guest ? <ThemeSwitch/> : null}
         {guest ? <span style={{marginLeft:4,display:"flex"}}><AuthButton short={true} height={30} fontSize={12} onClick={props.onLogin}/></span> : null}
         {!guest ? <button type="button" aria-label="Alerts" title="Alerts" onClick={function(){ setTab("alerts"); }} style={icon}><BellIcon/></button> : null}
         {!guest ? <button type="button" aria-label="Search" title="Search" onClick={function(){ setTab("search"); }} style={icon}><SearchIcon/></button> : null}
-        {!guest && !props.isPrem ? <span style={{marginLeft:6,display:"flex"}}><GetProButton onClick={function(){ setTab("sub"); }}/></span> : null}
+        {!guest && !props.isPrem ? <span style={{marginLeft:4,display:"flex"}}><GetProButton padX={10} onClick={function(){ setTab("sub"); }}/></span> : null}
       </div>
     </header>
   );

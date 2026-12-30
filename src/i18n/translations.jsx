@@ -33,16 +33,25 @@ import TA from "./lang/ta";
 // already handles the lock + upgrade path).
 export var LANGUAGE_PREMIUM_GATE = false;
 // Dec 25 (his ask): "App motham English matrame. Telugu words okkati kuda vaddhu." The whole app is
-// English only: every screen reads "en" and no language picker offers another language. The packs
-// stay in ./lang, so setting this to false brings the choice back.
-export var ENGLISH_ONLY = true;
+// Dec 30 (his ask): one language picker in the header, for the whole app, saved. English stays
+// the default. Full-app packs exist for English, Telugu, Hindi, Kannada and Tamil; for the other
+// languages the Market Mood page and its Listen script are translated and every other screen
+// falls back to English (t() falls back per key). pack:false marks those.
+export var ENGLISH_ONLY = false;
 var GATED = LANGUAGE_PREMIUM_GATE;
 export var LANGUAGES = [
-  {code:"en", native:"English",   name:"English", free:true},
-  {code:"te", native:"\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41", name:"Telugu",  free:!GATED},
-  {code:"hi", native:"\u0939\u093f\u0928\u094d\u0926\u0940", name:"Hindi",   free:!GATED},
-  {code:"kn", native:"\u0c95\u0ca8\u0ccd\u0ca8\u0ca1", name:"Kannada", free:!GATED},
-  {code:"ta", native:"\u0ba4\u0bae\u0bbf\u0bb4\u0bcd", name:"Tamil",   free:!GATED}
+  {code:"en", native:"English", name:"English", free:true, pack:true},
+  {code:"hi", native:"\u0939\u093f\u0928\u094d\u0926\u0940", name:"Hindi", free:!GATED, pack:true},
+  {code:"te", native:"\u0c24\u0c46\u0c32\u0c41\u0c17\u0c41", name:"Telugu", free:!GATED, pack:true},
+  {code:"ta", native:"\u0ba4\u0bae\u0bbf\u0bb4\u0bcd", name:"Tamil", free:!GATED, pack:true},
+  {code:"kn", native:"\u0c95\u0ca8\u0ccd\u0ca8\u0ca1", name:"Kannada", free:!GATED, pack:true},
+  {code:"ml", native:"\u0d2e\u0d32\u0d2f\u0d3e\u0d33\u0d02", name:"Malayalam", free:!GATED, pack:false},
+  {code:"mr", native:"\u092e\u0930\u093e\u0920\u0940", name:"Marathi", free:!GATED, pack:false},
+  {code:"bn", native:"\u09ac\u09be\u0982\u09b2\u09be", name:"Bengali", free:!GATED, pack:false},
+  {code:"gu", native:"\u0a97\u0ac1\u0a9c\u0ab0\u0abe\u0aa4\u0ac0", name:"Gujarati", free:!GATED, pack:false},
+  {code:"pa", native:"\u0a2a\u0a70\u0a1c\u0a3e\u0a2c\u0a40", name:"Punjabi", free:!GATED, pack:false},
+  {code:"or", native:"\u0b13\u0b21\u0b3c\u0b3f\u0b06", name:"Odia", free:!GATED, pack:false},
+  {code:"ur", native:"\u0627\u0631\u062f\u0648", name:"Urdu", free:!GATED, pack:false}
 ];
 
 // The languages a picker may offer (English only while ENGLISH_ONLY is on).
@@ -151,7 +160,7 @@ export function getCoverage(){
   var enTerms = Object.keys(GLOSS.en);
   var out = {};
   LANGUAGES.forEach(function(l){
-    var p = PACKS[l.code], g = GLOSS[l.code];
+    var p = PACKS[l.code] || {}, g = GLOSS[l.code] || {};
     var missing = enKeys.filter(function(k){ return p[k]==undefined || p[k]==""; });
     var missingTerms = enTerms.filter(function(k){ return g[k]==undefined || g[k]==""; });
     out[l.code] = {

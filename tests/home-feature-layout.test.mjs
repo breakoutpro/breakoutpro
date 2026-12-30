@@ -347,7 +347,9 @@ test("Market Mood page reasons: real inputs only, green / red by what they do to
 
 test("Market Mood page order (Dec 30): verdict, reasons, news, levels, sectors + breadth; details closed; duplicates gone", async function(){
   var page = read("src/screens/MarketMood.jsx");
-  var order = ["<VerdictCard", "<ReasonsCard", "<NewsImpactCard", "<LevelsCard", "<SectorsBreadthCard", "<details data-testid=\"mood-more\"", "<NextMoveCard"];
+  // Dec 30 final: a top strip and four cards; Next Move details are off this page.
+  var order = ["<MoodStrip", "<VerdictCard", "<ReasonsCard", "<NewsImpactCard", "<LevelsSectorsCard"];
+  ["<details", "<NextMoveCard", "<DetailedAnalysis"].forEach(function(t){ assert.ok(page.indexOf(t) < 0, t + " removed from the page"); });
   order.reduce(function(at, t){ var i = page.indexOf(t); assert.ok(i > at, t + " in his order"); return i; }, 0);
   ["MARKET SNAPSHOT", "PREVIOUS / CURRENT SESSION", "RISK LEVEL", "AI TRADE BIAS", "3-DAY EVOLUTION", "SkeletonCard"].forEach(function(t){ assert.ok(page.indexOf(t) < 0, t + " removed"); });
   assert.ok(page.indexOf("state/liveFeeds") < 0, "no news store import: it made the bundles load in a loop (blank app)");
@@ -364,8 +366,10 @@ test("Market Mood page order (Dec 30): verdict, reasons, news, levels, sectors +
   assert.equal(dxy.tone, "down", "dollar up is bad for FII flows");
   assert.equal(crude.time, "10:16 am", "crude shows its own time");
   assert.deepEqual(m.moodReasonsRanked({}), [], "no data, no rows");
-  var news = m.newsImpact([{ title:"Oil prices jump as OPEC cuts output" }, { title:"Tata Motors Q3 results" }, { title:"RBI keeps repo rate unchanged" }], 3);
-  assert.deepEqual(news.map(function(x){ return x.tag; }), ["Crude", "RBI", "Results"], "driver tags first, then filled up to 3");
+  var news = m.newsImpact([{ title:"Oil prices jump as OPEC cuts output" }, { title:"Tata Motors Q3 results" }, { title:"RBI keeps repo rate unchanged" },
+    { title:"Arrow Greentech share price ends 1.4% higher despite market sell-off" }, { title:"Suzlon Energy among 9 stocks hitting 52-week low" },
+    { title:"Stock market today: Sensex falls 635 points, Nifty slips 0.78%" }, { title:"Small-cap IT stock skyrockets 17%", summary:"amid rally in the Indian stock market" }], 3);
+  assert.deepEqual(news.map(function(x){ return x.tag; }), ["Crude", "RBI", "Market"], "market news only: no single-stock or results headlines");
   assert.ok(news.every(function(x){ return /pressure/.test(x.line) && !/because|due to/i.test(x.line); }), "pressure, never a cause");
   assert.equal(m.nextLevels(25354, { support:25248, resistance:26050 }).line, "Above 26,050: the up case starts. Below 25,248: the down case starts.");
   assert.equal(m.nextLevels(25354, null), null);
@@ -387,14 +391,40 @@ test("Market Mood fixes (Dec 30): level states, reason groups, news against the 
   assert.ok(v.other.some(function(r){ return r.key == "fii"; }), "FII buying sits under Support");
   ["dollar", "usdinr", "global"].forEach(function(k){
     var r = v.main.concat(v.other).filter(function(x){ return x.key == k; })[0];
-    assert.ok(r, k + " always shown"); assert.equal(r.value, "No data right now", k + " says there is no data");
+    assert.ok(r, k + " always shown"); assert.ok(r.missing, k + " says there is no data");
   });
+  assert.ok(v.main.length <= 5 && v.other.length <= 3, "top 5 + Support");
   assert.equal(m.reasonsView(rows, 0.5).otherTitle, "Pressure");
   var news = m.newsImpact([{ title:"FIIs sold Rs 2,000 crore in cash market" }, { title:"Oil prices jump on supply worries" }, { title:"RBI keeps repo rate unchanged" }], 3, { fiiNet:1297, crudeChg:-1.2 });
   assert.deepEqual(news.map(function(x){ return x.tag; }), ["RBI"], "FII bought -> no FII selling headline; crude down -> no crude jump headline");
   var en = read("src/i18n/lang/en.js");
   assert.ok(en.indexOf("so the trend turned weak") > 0 && !/reversal_(up|dn)":"[^"]*heuristic/.test(en), "Next Move reason in plain words");
-  var page = read("src/screens/MarketMood.jsx"), cards = read("src/screens/MoodPageCards.jsx");
-  assert.ok(cards.indexOf("Key Levels Today") > 0 && cards.indexOf("Next 15-60 minutes") < 0);
-  assert.ok(page.indexOf("mood-updated") > 0 && page.indexOf("nm.sess.") < 0 && page.indexOf("nm.status.") < 0, "one status: Updated N min ago");
+  var page = read("src/screens/MarketMood.jsx"), cards = read("src/screens/MoodPageCards.jsx"), tx = read("src/screens/moodI18n.js");
+  assert.ok(tx.indexOf("Key Levels Today") > 0 && tx.indexOf("Next 15-60 minutes") < 0);
+  assert.ok(cards.indexOf("mood-updated") > 0 && page.indexOf("nm.sess.") < 0 && page.indexOf("nm.status.") < 0, "one status line");
+});
+
+test("Market Mood final (Dec 30): 12 languages, Listen script, seconds since the price", async function(){
+  var t = await import("../src/screens/moodI18n.js");
+  ["en", "hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or", "ur"].forEach(function(l){ assert.ok(t.moodLangHas(l), l); });
+  assert.equal(t.mtx("en", "l_below", { n:84, d:"25,164" }), "NIFTY is 84 pts below 25,164. A daily close back above 25,164 ends the down case.");
+  assert.equal(t.mtx("zz", "verdict"), "Verdict", "unknown language falls back to English");
+  var L = await import("../src/screens/moodListen.js");
+  assert.equal(L.numWordsEn(25079), "twenty five thousand seventy nine");
+  var m = await import("../src/screens/moodPageModel.js");
+  var rows = m.moodReasonsRanked({ indices:{ VIX:{ ltp:13.44, chgPct:2.6 } }, fii:{ net:-1855 }, global:[{ name:"Crude Oil (WTI)", ltp:77.95, chgPct:-1.24 }, { name:"Dollar Index", ltp:106.8, chgPct:0.06 }] });
+  var lines = L.listenScript({ lang:"en", mood:{ score:40, wordKey:"down" }, view:m.reasonsView(rows, -0.6), niftyChg:-0.6, rows:rows,
+    levels:m.nextLevels(25080, { support:25164, resistance:26050 }) });
+  assert.equal(lines[0], "Market mood is forty out of 100, Down.");
+  assert.ok(/^The market is falling\. Main reasons: /.test(lines[1]));
+  assert.equal(lines[2], "Crude oil is down one point two four percent.");
+  assert.ok(/eighty four points below/.test(lines[lines.length - 1]), "level in words, what ends the case");
+  assert.ok(L.listenSeconds(lines) <= 35, "about 30 seconds");
+  var te = L.listenScript({ lang:"te", mood:{ score:40, wordKey:"down" }, view:m.reasonsView(rows, -0.6), niftyChg:-0.6, rows:rows, levels:null });
+  assert.ok(/40/.test(te[0]) && /[\u0c00-\u0c7f]/.test(te[0]), "Telugu script, plain digits");
+  var C = read("src/screens/MoodPageCards.jsx");
+  assert.ok(C.indexOf("upd_s") > 0 && C.indexOf("setInterval") > 0, "seconds counter on the strip");
+  var tr = read("src/i18n/translations.jsx");
+  assert.ok(/ENGLISH_ONLY = false/.test(tr) && (tr.match(/\{code:"/g) || []).length == 12, "12 languages in the one picker");
+  assert.ok(read("src/components/AppHeader.jsx").indexOf("<LangPicker") > 0 && read("src/components/GlobalHeader.jsx").indexOf("<LangPicker") > 0, "picker in the header");
 });

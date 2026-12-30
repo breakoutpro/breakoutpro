@@ -103,35 +103,35 @@ export function moodReasonsRanked(inp){
   var add = function(r){ if(r && isFinite(r.impact)) rows.push(r); };
   var vix = idx.VIX;
   if(vix && isNum(vix.ltp) && isNum(vix.chgPct)) add({ key:"vix", name:"VIX", value:vix.ltp.toFixed(2), pct:pct(vix.chgPct), tone:vix.chgPct > 0 ? "down" : (vix.chgPct < 0 ? "up" : "flat"),
-    note:vix.chgPct > 0 ? "Fear is rising: pressure on stocks" : (vix.chgPct < 0 ? "Fear is easing: supports buying" : "Fear is steady"), impact:Math.abs(vix.chgPct) * 0.5 });
+    note:vix.chgPct > 0 ? "Fear is rising: pressure on stocks" : (vix.chgPct < 0 ? "Fear is easing: supports buying" : "Fear is steady"), dir:sgn(vix.chgPct), impact:Math.abs(vix.chgPct) * 0.5 });
   var b = x.breadth;
   if(b && isNum(b.adv) && isNum(b.dec) && (b.adv + b.dec) > 0){
     var tot = isNum(b.total) && b.total > 0 ? b.total : b.adv + b.dec;
-    add({ key:"breadth", name:"Breadth", value:b.adv + " up / " + b.dec + " down", pct:"", tone:b.adv > b.dec ? "up" : (b.adv < b.dec ? "down" : "flat"),
+    add({ key:"breadth", name:"Breadth", value:b.adv + " \u25b2 / " + b.dec + " \u25bc", pct:"", dir:b.adv > b.dec ? "up" : (b.adv < b.dec ? "down" : "flat"), tone:b.adv > b.dec ? "up" : (b.adv < b.dec ? "down" : "flat"),
       note:b.adv > b.dec ? "Most of the 50 large caps are rising" : (b.adv < b.dec ? "Most of the 50 large caps are falling" : "Rising and falling stocks even"), impact:Math.abs(b.adv - b.dec) / tot * 3 });
   }
   var f = x.fii;
   if(f && isNum(f.net)) add({ key:"fii", name:"FII", value:crore(f.net), pct:f.date ? "(" + f.date + ")" : "", tone:sgn(f.net),
-    note:f.net > 0 ? "Foreign funds bought: support" : (f.net < 0 ? "Foreign funds sold: pressure" : "Foreign funds flat"), impact:Math.abs(f.net) / 1500 });
+    note:f.net > 0 ? "Foreign funds bought: support" : (f.net < 0 ? "Foreign funds sold: pressure" : "Foreign funds flat"), dir:sgn(f.net), impact:Math.abs(f.net) / 1500 });
   var bn = idx.BANKNIFTY;
   if(bn && isNum(bn.chgPct)) add({ key:"bank", name:"BANKNIFTY", value:isNum(bn.ltp) ? lvl(bn.ltp) : "", pct:pct(bn.chgPct), tone:sgn(bn.chgPct),
-    note:bn.chgPct > 0 ? "Banks up: they carry the index" : (bn.chgPct < 0 ? "Banks down: they drag the index" : "Banks flat"), impact:Math.abs(bn.chgPct) * 1.5 });
+    note:bn.chgPct > 0 ? "Banks up: they carry the index" : (bn.chgPct < 0 ? "Banks down: they drag the index" : "Banks flat"), dir:sgn(bn.chgPct), impact:Math.abs(bn.chgPct) * 1.5 });
   var secs = (x.sectors || []).filter(function(s){ return s && isNum(s.chgPct); });
   if(secs.length){
     var up = secs.filter(function(s){ return s.chgPct > 0; }).length, dn = secs.filter(function(s){ return s.chgPct < 0; }).length;
-    add({ key:"sectors", name:"Sectors", value:up + " of " + secs.length + " up", pct:"", tone:up > dn ? "up" : (dn > up ? "down" : "flat"),
+    add({ key:"sectors", name:"Sectors", value:up + " \u25b2 / " + dn + " \u25bc", pct:"", tone:up > dn ? "up" : (dn > up ? "down" : "flat"), dir:up > dn ? "up" : (dn > up ? "down" : "flat"),
       note:up > dn ? "Buying is spread across sectors" : (dn > up ? "Most sectors are falling" : "Sectors are split"), impact:Math.abs(up - dn) / secs.length * 2 });
   }
   var g = x.global || [];
   var crude = byName(g, "Crude Oil (WTI)");
   if(crude && isNum(crude.chgPct)) add({ key:"crude", name:"Crude Oil", value:"$" + crude.ltp.toFixed(2), pct:pct(crude.chgPct), time:istTime(crude.ts), tone:crude.chgPct > 0 ? "down" : (crude.chgPct < 0 ? "up" : "flat"),
-    note:crude.chgPct > 0 ? "Crude up: bad for India (costlier oil)" : (crude.chgPct < 0 ? "Crude down: good for India (cheaper oil)" : "Crude flat"), impact:Math.abs(crude.chgPct) });
+    note:crude.chgPct > 0 ? "Crude up: bad for India (costlier oil)" : (crude.chgPct < 0 ? "Crude down: good for India (cheaper oil)" : "Crude flat"), dir:sgn(crude.chgPct), chg:crude.chgPct, impact:Math.abs(crude.chgPct) });
   var dxy = byName(g, "Dollar Index");
   if(dxy && isNum(dxy.chgPct)) add({ key:"dollar", name:"Dollar Index", value:dxy.ltp.toFixed(2), pct:pct(dxy.chgPct), time:istTime(dxy.ts), tone:dxy.chgPct > 0 ? "down" : (dxy.chgPct < 0 ? "up" : "flat"),
-    note:dxy.chgPct > 0 ? "Dollar up: bad for FII flows" : (dxy.chgPct < 0 ? "Dollar down: good for FII flows" : "Dollar flat"), impact:Math.abs(dxy.chgPct) * 3 });
+    note:dxy.chgPct > 0 ? "Dollar up: bad for FII flows" : (dxy.chgPct < 0 ? "Dollar down: good for FII flows" : "Dollar flat"), dir:sgn(dxy.chgPct), chg:dxy.chgPct, impact:Math.abs(dxy.chgPct) * 3 });
   var fx = x.usdinr;
   if(fx && isNum(fx.ltp) && isNum(fx.chgPct)) add({ key:"usdinr", name:"USD/INR", value:fx.ltp.toFixed(2), pct:pct(fx.chgPct), time:istTime(fx.ts), tone:fx.chgPct > 0 ? "down" : (fx.chgPct < 0 ? "up" : "flat"),
-    note:fx.chgPct > 0 ? "Rupee weaker: pressure on FII flows" : (fx.chgPct < 0 ? "Rupee stronger: supports FII flows" : "Rupee flat"), impact:Math.abs(fx.chgPct) * 4 });
+    note:fx.chgPct > 0 ? "Rupee weaker: pressure on FII flows" : (fx.chgPct < 0 ? "Rupee stronger: supports FII flows" : "Rupee flat"), dir:sgn(fx.chgPct), impact:Math.abs(fx.chgPct) * 4 });
   var asia = ["Nikkei 225", "Hang Seng"].map(function(n){ return byName(g, n); }).filter(function(q){ return q && isNum(q.chgPct); });
   var us = ["Dow Jones", "Nasdaq"].map(function(n){ return byName(g, n); }).filter(function(q){ return q && isNum(q.chgPct); });
   var avg = function(a){ return a.length ? a.reduce(function(s, q){ return s + q.chgPct; }, 0) / a.length : null; };
@@ -140,9 +140,9 @@ export function moodReasonsRanked(inp){
     var all = asia.concat(us), aAll = avg(all);
     var parts = [];
     if(aA != null) parts.push("Asia " + pct(aA));
-    if(aU != null) parts.push("US " + pct(aU) + " (last close)");
+    if(aU != null) parts.push("US " + pct(aU));
     add({ key:"global", name:"Global", value:parts.join(", "), pct:"", tone:aAll > 0 ? "up" : (aAll < 0 ? "down" : "flat"),
-      note:aAll > 0 ? "World markets up: positive cue" : (aAll < 0 ? "World markets down: negative cue" : "World markets flat"), impact:Math.abs(aAll) * 1.2 });
+      note:aAll > 0 ? "World markets up: positive cue" : (aAll < 0 ? "World markets down: negative cue" : "World markets flat"), dir:sgn(aAll), impact:Math.abs(aAll) * 1.2 });
   }
   return rows.sort(function(a, c){ return c.impact - a.impact; });
 }
@@ -159,11 +159,12 @@ var NEWS_TAGS = [
   { tag:"Dollar", rx:/\b(dollar|rupee|forex|currency)\b/i, line:"Currency moves can put pressure on foreign fund flows." },
   { tag:"Global", rx:/\b(fed|wall street|us markets?|global markets?|asian markets?|china|tariffs?|nasdaq|dow jones)\b/i, line:"World market cues can put pressure on today's mood." }
 ];
-var FILL_TAGS = [
-  { tag:"Results", rx:/\b(results?|earnings|profit|revenue|q[1-4])\b/i, line:"Earnings news can put pressure on that stock and its sector." },
-  { tag:"IPO", rx:/\b(ipo|listing|listed)\b/i, line:"IPO news can pull money toward new listings." },
-  { tag:"Stocks", rx:/./, line:"Stock news can put pressure on that stock." }
-];
+// Dec 30 (his ask, final): market news only. A headline about one company (its share price,
+// results, IPO, "stocks to buy") is left out even when it mentions oil or FII; a headline about
+// the whole market (Sensex, Nifty, Dalal Street, market outlook) gets the tag "Market".
+var MARKET_TAG = { tag:"Market", line:"Market-wide news can add pressure on today's mood.", rx:/\b(sensex|nifty|stock markets?|share markets?|dalal street|indian (equities|markets?)|benchmark (indices|index)|equity markets?|market (outlook|today|wrap|close|opening|crash|rally|holiday))\b/i };
+var ONE_STOCK = /\b(share price|52-week|lower circuit|upper circuit|do you own|newly listed|listings?|buyback|stake|(stocks?|shares?) (of|skyrockets?|jumps?|surges?|falls?|rises?|slumps?|soars?|rall(y|ies)|down|up|hits?|gains?|tanks?|zooms?|crash(es)?|plunges?)|stocks? to (buy|watch|sell)|to buy\b|target price|buy or sell|ipo|q[1-4] (results?|earnings)|results? (today|preview)|multibagger|stock picks?|stock recommendations?|top gainers|top losers|block deal|bulk deal|dividend|bonus issue|stock split|qip|order win|bags order)/i;
+
 var UP_WORDS = /\b(rise|rises|rising|rose|jump|jumps|jumped|surge|surges|surged|gain|gains|gained|rally|rallies|climb|climbs|soar|soars|buy|buys|buying|bought|inflows?|strengthens?|firm)\b/i;
 var DOWN_WORDS = /\b(fall|falls|falling|fell|drop|drops|dropped|slip|slips|slipped|slide|slides|plunge|plunges|decline|declines|tumble|tumbles|sell|sells|selling|sold|outflows?|weakens?|weak)\b/i;
 function headlineDir(text){
@@ -181,20 +182,21 @@ function goesAgainst(tag, text, ctx){
 }
 export function newsImpact(items, max, ctx){
   var n = max || 3, out = [], used = {};
+  var tags = NEWS_TAGS.concat([MARKET_TAG]);
   var pick = function(tags, n0){
     (items || []).forEach(function(it, i){
       if(out.length >= n || used[i] || !it || !it.title) return;
       var text = it.title + " " + (it.summary || "");
+      if(ONE_STOCK.test(it.title)){ used[i] = 1; return; }
       for(var k = 0; k < tags.length; k++){
-        if(tags[k].rx.test(text)){
+        if(tags[k].rx.test(tags[k].tag == "Market" ? it.title : text)){
           if(goesAgainst(tags[k].tag, text, ctx)){ used[i] = 1; return; }
           used[i] = 1; out.push({ tag:tags[k].tag, line:tags[k].line, n:it }); return;
         }
       }
     });
   };
-  pick(NEWS_TAGS);
-  pick(FILL_TAGS);
+  pick(tags);
   return out;
 }
 
@@ -239,18 +241,33 @@ var ALWAYS = [["dollar", "Dollar Index"], ["usdinr", "USD/INR"], ["global", "Glo
 export function reasonsView(rows, niftyChgPct){
   var list = (rows || []).slice();
   ALWAYS.forEach(function(a){
-    if(!list.some(function(r){ return r.key == a[0]; })) list.push({ key:a[0], name:a[1], value:"No data right now", pct:"", tone:"flat", note:"Data not available at the moment", impact:-1, missing:true });
+    if(!list.some(function(r){ return r.key == a[0]; })) list.push({ key:a[0], name:a[1], value:"", pct:"", tone:"flat", dir:"flat", note:"Data not available at the moment", impact:-1, missing:true });
   });
   var isAlways = function(r){ return ALWAYS.some(function(a){ return a[0] == r.key; }); };
-  var others = list.filter(function(r){ return !isAlways(r); }).sort(function(a, b){ return b.impact - a.impact; });
-  var shown = others.slice(0, 5).concat(list.filter(isAlways));
-  var more = others.slice(5);
   var dir = isNum(niftyChgPct) ? (niftyChgPct < 0 ? -1 : (niftyChgPct > 0 ? 1 : 0)) : 0;
   var lead = dir < 0 ? "down" : (dir > 0 ? "up" : null);
   var against = dir < 0 ? "up" : (dir > 0 ? "down" : null);
   var rank = function(r){ return r.missing ? 3 : (lead && r.tone == lead ? 0 : (r.tone == "flat" ? 1 : 2)); };
   var byRank = function(a, b){ return rank(a) - rank(b) || b.impact - a.impact; };
-  var main = shown.filter(function(r){ return !against || r.tone != against; }).sort(byRank);
-  var other = against ? shown.filter(function(r){ return r.tone == against; }).sort(function(a, b){ return b.impact - a.impact; }) : [];
-  return { main:main, other:other, otherTitle:dir < 0 ? "Support" : "Pressure", more:more };
+  // cap(rows, n): the always-shown rows stay; the other slots go to the biggest moves.
+  var cap = function(rs, n){
+    var keep = rs.filter(isAlways), rest = rs.filter(function(r){ return !isAlways(r); }).sort(function(a, b){ return b.impact - a.impact; });
+    var room = Math.max(0, n - keep.length);
+    return { shown:rest.slice(0, room).concat(keep), left:rest.slice(room) };
+  };
+  var mainAll = list.filter(function(r){ return !against || r.tone != against; });
+  var otherAll = against ? list.filter(function(r){ return r.tone == against; }) : [];
+  var m = cap(mainAll, 5), o = cap(otherAll, 3);
+  return { main:m.shown.sort(byRank), other:o.shown.sort(function(a, b){ return b.impact - a.impact; }), otherTitle:dir < 0 ? "Support" : "Pressure",
+    otherKey:dir < 0 ? "support" : "pressure", more:m.left.concat(o.left) };
+}
+
+// Dec 30 (his ask, final): the verdict as keys for the page language - today's state with the
+// daily trend, and the level that can turn the trend.
+export function verdictKeys(score, trend, tech){
+  if(!isNum(score) || !trend) return null;
+  var today = score > 60 ? "strong" : (score <= 40 ? "weak" : "mixed");
+  var tk = trend.key == "up" ? "up" : (trend.key == "weak" ? "weak" : "side");
+  var e = tech && isNum(tech.ema21) ? lvl(tech.ema21) : null;
+  return { key:"v_" + today + "_" + tk, turn:e ? (tk == "weak" ? "v_turn_up" : (tk == "up" ? "v_turn_down" : "v_avg")) : null, e:e };
 }

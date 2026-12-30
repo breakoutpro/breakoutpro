@@ -14,7 +14,7 @@
 
 export var VOICE_RATE = 0.95;
 export var VOICE_PITCH = 1.05;
-export var LANG_CODES = { en:"en-IN", te:"te-IN", hi:"hi-IN", ta:"ta-IN", kn:"kn-IN" };
+export var LANG_CODES = { en:"en-IN", te:"te-IN", hi:"hi-IN", ta:"ta-IN", kn:"kn-IN", ml:"ml-IN", mr:"mr-IN", bn:"bn-IN", gu:"gu-IN", pa:"pa-IN", or:"or-IN", ur:"ur-IN" };
 
 // Female voice names seen on Windows / Edge, Chrome, Android, iOS and macOS for these languages.
 var FEMALE = ["female", "woman", "shruti", "swara", "pallavi", "sapna", "neerja", "kalpana", "heera", "lekha", "aditi", "raveena",
@@ -82,6 +82,12 @@ export function scriptLang(text){
   if(/[\u0900-\u097F]/.test(s)) return "hi";
   if(/[\u0B80-\u0BFF]/.test(s)) return "ta";
   if(/[\u0C80-\u0CFF]/.test(s)) return "kn";
+  if(/[\u0D00-\u0D7F]/.test(s)) return "ml";
+  if(/[\u0980-\u09FF]/.test(s)) return "bn";
+  if(/[\u0A80-\u0AFF]/.test(s)) return "gu";
+  if(/[\u0A00-\u0A7F]/.test(s)) return "pa";
+  if(/[\u0B00-\u0B7F]/.test(s)) return "or";
+  if(/[\u0600-\u06FF]/.test(s)) return "ur";
   return null;
 }
 
@@ -109,4 +115,12 @@ export function speak(text, lang, opts){
     window.speechSynthesis.speak(u);
     return { ok:true, voice:v ? v.name : null, exact:!!v };
   }catch(e){ return { ok:false, voice:null, exact:false }; }
+}
+
+// Dec 30 (his ask): the languages this phone or browser can speak. A language is listed only when
+// an installed voice speaks it (its two-letter base matches, so ur-PK counts for Urdu).
+export function voiceLangs(voices){
+  var have = {};
+  (voices || []).forEach(function(v){ var b = lc(v && v.lang).replace("_", "-").split("-")[0]; if(b) have[b] = 1; });
+  return have;
 }

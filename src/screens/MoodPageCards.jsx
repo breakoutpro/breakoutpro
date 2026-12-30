@@ -53,32 +53,43 @@ export function VerdictCard(props){
   );
 }
 
+function ReasonRow(props){
+  var MT = props.MT, c = props.c, r = props.r, wide = props.wide;
+  var col = r.missing ? MT.T3 : toneCol(c, MT, r.tone);
+  return (
+    <div data-testid="mood-reason-row" data-key={r.key} data-tone={r.tone}
+      style={{display:"grid",gridTemplateColumns:"10px minmax(78px, auto) minmax(0, 1fr)",columnGap:8,rowGap:1,alignItems:"baseline",padding:wide ? "4px 0" : "6px 0",borderTop:"1px solid " + MT.BD,fontVariantNumeric:"tabular-nums"}}>
+      <span aria-hidden="true" style={{width:9,height:9,borderRadius:5,background:col,alignSelf:"center"}}/>
+      <b style={{fontSize:14,color:MT.T1,whiteSpace:"nowrap"}}>{r.name}</b>
+      <span style={{fontSize:14,minWidth:0}}>
+        <span style={{fontWeight:r.missing ? 600 : 800,color:col}}>{r.value}{r.pct ? " " + r.pct : ""}</span>
+        {r.time ? <span style={{fontSize:11.5,fontWeight:600,color:MT.T3}}> {"\u2022"} {r.time}</span> : null}
+      </span>
+      <span/>
+      <span style={{gridColumn:"2 / 4",fontSize:13,fontWeight:600,color:MT.T2,lineHeight:1.3}}>{r.note}</span>
+    </div>
+  );
+}
+
+// Dec 30 (his fix): falling market - negative reasons first, positive ones under "Support";
+// rising market - positive first, negative under "Pressure". Dollar Index, USD/INR and Global
+// are always shown (with "No data right now" when missing). The rest open with "Show all".
 export function ReasonsCard(props){
-  var MT = props.MT, c = props.c, wide = props.wide, rows = props.rows || [];
+  var MT = props.MT, c = props.c, wide = props.wide, v = props.view;
   var [all, setAll] = useState(false);
-  var shown = all ? rows : rows.slice(0, 5);
+  var row = function(r){ return <ReasonRow key={r.key} r={r} MT={MT} c={c} wide={wide}/>; };
+  var sub = function(t, id){ return <div data-testid={id} style={{fontSize:12.5,fontWeight:900,color:MT.T2,letterSpacing:0.3,margin:"8px 0 2px"}}>{t}</div>; };
   return (
     <Card id="mood-reasons" title={props.title} MT={MT} wide={wide} right="Biggest move first">
-      {!rows.length ? <Wait MT={MT}/> : shown.map(function(r){
-        var col = toneCol(c, MT, r.tone);
-        return (
-          <div key={r.key} data-testid="mood-reason-row" data-key={r.key} data-tone={r.tone}
-            style={{display:"grid",gridTemplateColumns:"10px minmax(78px, auto) minmax(0, 1fr)",columnGap:8,rowGap:1,alignItems:"baseline",padding:props.wide ? "4px 0" : "6px 0",borderTop:"1px solid " + MT.BD,fontVariantNumeric:"tabular-nums"}}>
-            <span aria-hidden="true" style={{width:9,height:9,borderRadius:5,background:col,alignSelf:"center"}}/>
-            <b style={{fontSize:14,color:MT.T1,whiteSpace:"nowrap"}}>{r.name}</b>
-            <span style={{fontSize:14,minWidth:0}}>
-              <span style={{fontWeight:800,color:col}}>{r.value}{r.pct ? " " + r.pct : ""}</span>
-              {r.time ? <span style={{fontSize:11.5,fontWeight:600,color:MT.T3}}> {"\u2022"} {r.time}</span> : null}
-            </span>
-            <span/>
-            <span style={{gridColumn:"2 / 4",fontSize:13,fontWeight:600,color:MT.T2,lineHeight:1.3}}>{r.note}</span>
-          </div>
-        );
-      })}
-      {rows.length > 5 ? (
+      {!v || (!v.main.length && !v.other.length) ? <Wait MT={MT}/> : v.main.map(row)}
+      {v && v.other.length ? sub(v.otherTitle, "mood-reasons-other") : null}
+      {v && v.other.length ? v.other.map(row) : null}
+      {v && all && v.more.length ? sub("More reasons", "mood-reasons-extra") : null}
+      {v && all ? v.more.map(row) : null}
+      {v && v.more.length ? (
         <button type="button" data-testid="mood-reasons-more" onClick={function(){ setAll(!all); }}
           style={{background:"none",border:"none",padding:"6px 0 0",color:c.blue,fontSize:13,fontWeight:800,cursor:"pointer",fontFamily:"inherit"}}>
-          {all ? "Show top 5" : "Show all " + rows.length}
+          {all ? "Show less" : "Show all " + (v.main.length + v.other.length + v.more.length)}
         </button>) : null}
     </Card>
   );
@@ -109,21 +120,29 @@ export function NewsImpactCard(props){
 }
 
 function fmt(v){ return Math.round(v).toLocaleString("en-IN"); }
+// Dec 30 (his fix): named "Key Levels Today" (a minute-by-minute name waits for an intraday
+// feed). A price below the lower level puts the dot outside the bar on the left in red with
+// "Down case triggered"; above the upper level, outside on the right in green with "Up case
+// triggered". Distances are always plain positive points.
 export function LevelsCard(props){
   var MT = props.MT, c = props.c, wide = props.wide, L = props.levels;
+  var out = L && L.state != "inside";
+  var dotCol = !L ? c.blue : (L.state == "below" ? c.down : (L.state == "above" ? c.up : c.blue));
+  var dotLeft = !L ? "0" : (L.state == "below" ? "-22px" : (L.state == "above" ? "calc(100% + 6px)" : "clamp(0px, calc(" + L.pos + "% - 8px), calc(100% - 16px))"));
   return (
-    <Card id="mood-levels" title="Next 15-60 minutes" MT={MT} wide={wide} right="Daily levels">
+    <Card id="mood-levels" title="Key Levels Today" MT={MT} wide={wide} right="Daily levels">
       {!L ? <Wait MT={MT}/> : (
-        <div>
+        <div data-testid="mood-levels-body" data-state={L.state}>
+          {L.badge ? <div data-testid="mood-level-badge" style={{display:"inline-block",fontSize:13,fontWeight:900,color:"#fff",background:dotCol,borderRadius:6,padding:"2px 8px",marginBottom:6}}>{L.badge}</div> : null}
           <div style={{display:"grid",gridTemplateColumns:"1fr auto 1fr",alignItems:"end",gap:8,fontVariantNumeric:"tabular-nums"}}>
-            <div><div style={{fontSize:12,fontWeight:700,color:MT.T3}}>Lower level</div><div data-testid="mood-level-down" style={{fontSize:19,fontWeight:900,color:MT.T1}}>{fmt(L.down)}</div><div style={{fontSize:12.5,fontWeight:700,color:MT.T2}}>{L.downPts} pts below</div></div>
-            <div style={{textAlign:"center"}}><div style={{fontSize:12,fontWeight:700,color:MT.T3}}>NIFTY now</div><div data-testid="mood-level-now" style={{fontSize:19,fontWeight:900,color:c.blue}}>{fmt(L.price)}</div></div>
-            <div style={{textAlign:"right"}}><div style={{fontSize:12,fontWeight:700,color:MT.T3}}>Upper level</div><div data-testid="mood-level-up" style={{fontSize:19,fontWeight:900,color:MT.T1}}>{fmt(L.up)}</div><div style={{fontSize:12.5,fontWeight:700,color:MT.T2}}>{L.upPts} pts above</div></div>
+            <div><div style={{fontSize:12,fontWeight:700,color:MT.T3}}>Lower level</div><div data-testid="mood-level-down" style={{fontSize:19,fontWeight:900,color:MT.T1}}>{fmt(L.down)}</div><div data-testid="mood-level-down-pts" style={{fontSize:12.5,fontWeight:700,color:L.state == "below" ? c.down : MT.T2}}>{L.downText}</div></div>
+            <div style={{textAlign:"center"}}><div style={{fontSize:12,fontWeight:700,color:MT.T3}}>NIFTY now</div><div data-testid="mood-level-now" style={{fontSize:19,fontWeight:900,color:out ? dotCol : c.blue}}>{fmt(L.price)}</div></div>
+            <div style={{textAlign:"right"}}><div style={{fontSize:12,fontWeight:700,color:MT.T3}}>Upper level</div><div data-testid="mood-level-up" style={{fontSize:19,fontWeight:900,color:MT.T1}}>{fmt(L.up)}</div><div data-testid="mood-level-up-pts" style={{fontSize:12.5,fontWeight:700,color:L.state == "above" ? c.up : MT.T2}}>{L.upText}</div></div>
           </div>
-          <div aria-hidden="true" style={{position:"relative",height:8,borderRadius:4,background:MT.BD,margin:"9px 0 4px"}}>
-            <span style={{position:"absolute",top:-4,left:"clamp(0px, calc(" + L.pos + "% - 8px), calc(100% - 16px))",width:16,height:16,borderRadius:8,background:c.blue,border:"3px solid " + MT.CARD,boxSizing:"border-box"}}/>
+          <div aria-hidden="true" style={{position:"relative",height:8,borderRadius:4,background:MT.BD,margin:"9px 24px 4px"}}>
+            <span data-testid="mood-level-dot" style={{position:"absolute",top:-4,left:dotLeft,width:16,height:16,borderRadius:8,background:dotCol,border:"3px solid " + MT.CARD,boxSizing:"border-box"}}/>
           </div>
-          <div data-testid="mood-level-line" style={{fontSize:13.5,fontWeight:700,color:MT.T1,lineHeight:1.35,marginTop:4}}>{L.line}</div>
+          <div data-testid="mood-level-line" style={{fontSize:13.5,fontWeight:700,color:out ? dotCol : MT.T1,lineHeight:1.35,marginTop:4}}>{L.line}</div>
           <div style={{fontSize:11.5,color:MT.T3,marginTop:3}}>No verified intraday feed, so these are daily levels with no minute timing.</div>
         </div>
       )}

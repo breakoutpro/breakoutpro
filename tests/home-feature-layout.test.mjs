@@ -365,8 +365,36 @@ test("Market Mood page order (Dec 30): verdict, reasons, news, levels, sectors +
   assert.equal(crude.time, "10:16 am", "crude shows its own time");
   assert.deepEqual(m.moodReasonsRanked({}), [], "no data, no rows");
   var news = m.newsImpact([{ title:"Oil prices jump as OPEC cuts output" }, { title:"Tata Motors Q3 results" }, { title:"RBI keeps repo rate unchanged" }], 3);
-  assert.deepEqual(news.map(function(x){ return x.tag; }), ["Crude", "RBI"], "only tagged headlines");
+  assert.deepEqual(news.map(function(x){ return x.tag; }), ["Crude", "RBI", "Results"], "driver tags first, then filled up to 3");
   assert.ok(news.every(function(x){ return /pressure/.test(x.line) && !/because|due to/i.test(x.line); }), "pressure, never a cause");
   assert.equal(m.nextLevels(25354, { support:25248, resistance:26050 }).line, "Above 26,050: the up case starts. Below 25,248: the down case starts.");
   assert.equal(m.nextLevels(25354, null), null);
+});
+
+test("Market Mood fixes (Dec 30): level states, reason groups, news against the data, plain words", async function(){
+  var m = await import("../src/screens/moodPageModel.js");
+  var t = { support:25164, resistance:26050 };
+  var mid = m.nextLevels(25354, t), lo = m.nextLevels(25080, t), hi = m.nextLevels(26100, t);
+  assert.equal(mid.state, "inside"); assert.equal(mid.downText, "190 pts below"); assert.equal(mid.upText, "696 pts above"); assert.equal(mid.badge, null);
+  assert.equal(lo.state, "below"); assert.equal(lo.downText, "84 pts below lower level"); assert.equal(lo.badge, "Down case triggered"); assert.equal(lo.pos, 0);
+  assert.equal(hi.state, "above"); assert.equal(hi.upText, "50 pts above upper level"); assert.equal(hi.badge, "Up case triggered"); assert.equal(hi.pos, 100);
+  [mid, lo, hi].forEach(function(L){ assert.ok(!/-\d/.test(L.downText + L.upText + L.line), "never a negative distance"); });
+  var rows = m.moodReasonsRanked({ indices:{ VIX:{ ltp:13.44, chgPct:2.6 }, BANKNIFTY:{ ltp:62636, chgPct:-0.34 } }, fii:{ net:1297.94, date:"29 Dec" },
+    breadth:{ adv:8, dec:41, total:49 }, global:[{ name:"Crude Oil (WTI)", ltp:77.95, chgPct:-1.24, ts:1 }] });
+  var v = m.reasonsView(rows, -0.62);
+  assert.equal(v.main[0].tone, "down", "falling market: negatives first");
+  assert.equal(v.otherTitle, "Support");
+  assert.ok(v.other.some(function(r){ return r.key == "fii"; }), "FII buying sits under Support");
+  ["dollar", "usdinr", "global"].forEach(function(k){
+    var r = v.main.concat(v.other).filter(function(x){ return x.key == k; })[0];
+    assert.ok(r, k + " always shown"); assert.equal(r.value, "No data right now", k + " says there is no data");
+  });
+  assert.equal(m.reasonsView(rows, 0.5).otherTitle, "Pressure");
+  var news = m.newsImpact([{ title:"FIIs sold Rs 2,000 crore in cash market" }, { title:"Oil prices jump on supply worries" }, { title:"RBI keeps repo rate unchanged" }], 3, { fiiNet:1297, crudeChg:-1.2 });
+  assert.deepEqual(news.map(function(x){ return x.tag; }), ["RBI"], "FII bought -> no FII selling headline; crude down -> no crude jump headline");
+  var en = read("src/i18n/lang/en.js");
+  assert.ok(en.indexOf("so the trend turned weak") > 0 && !/reversal_(up|dn)":"[^"]*heuristic/.test(en), "Next Move reason in plain words");
+  var page = read("src/screens/MarketMood.jsx"), cards = read("src/screens/MoodPageCards.jsx");
+  assert.ok(cards.indexOf("Key Levels Today") > 0 && cards.indexOf("Next 15-60 minutes") < 0);
+  assert.ok(page.indexOf("mood-updated") > 0 && page.indexOf("nm.sess.") < 0 && page.indexOf("nm.status.") < 0, "one status: Updated N min ago");
 });

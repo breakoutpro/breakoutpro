@@ -342,6 +342,31 @@ test("Market Mood page reasons: real inputs only, green / red by what they do to
   assert.equal(m.moodChangeLine(40, rows), "Mood gets better if VIX falls, FII turn buyers and more sectors turn green.");
   assert.equal(m.moodChangeLine(75, rows), "Mood gets weaker if more stocks fall than rise and BANKNIFTY turns down.");
   var page = read("src/screens/MarketMood.jsx");
-  assert.ok(page.indexOf("<MoodSummary") > 0 && page.indexOf("<MoodSummary") < page.indexOf("<NextMoveCard"), "the page opens on the mood, Next Move below");
   assert.ok(page.indexOf("maxWidth:1440") < 0, "full width on laptop");
+});
+
+test("Market Mood page order (Dec 30): verdict, reasons, news, levels, sectors + breadth; details closed; duplicates gone", async function(){
+  var page = read("src/screens/MarketMood.jsx");
+  var order = ["<VerdictCard", "<ReasonsCard", "<NewsImpactCard", "<LevelsCard", "<SectorsBreadthCard", "<details data-testid=\"mood-more\"", "<NextMoveCard"];
+  order.reduce(function(at, t){ var i = page.indexOf(t); assert.ok(i > at, t + " in his order"); return i; }, 0);
+  ["MARKET SNAPSHOT", "PREVIOUS / CURRENT SESSION", "RISK LEVEL", "AI TRADE BIAS", "3-DAY EVOLUTION", "SkeletonCard"].forEach(function(t){ assert.ok(page.indexOf(t) < 0, t + " removed"); });
+  assert.ok(page.indexOf("state/liveFeeds") < 0, "no news store import: it made the bundles load in a loop (blank app)");
+  var m = await import("../src/screens/moodPageModel.js");
+  assert.deepEqual(m.dailyTrend({ bear:true, ema21:25503 }), { key:"weak", word:"Weak", tone:"down" });
+  assert.equal(m.verdictLine(68, m.dailyTrend({ bear:true, ema21:25503 }), { ema21:25503 }),
+    "Today the market is strong, but the daily trend is still weak. A daily close above 25,503 (21-day average) can turn the trend up.");
+  var rows = m.moodReasonsRanked({ indices:{ VIX:{ ltp:12.63, chgPct:-3.59 }, BANKNIFTY:{ ltp:63227, chgPct:0.6 } }, breadth:{ adv:41, dec:8, total:50 },
+    fii:{ net:-1855, date:"24 Dec" }, global:[{ name:"Crude Oil (WTI)", ltp:77.98, chgPct:-1.2, ts:1798606008000 }, { name:"Dollar Index", ltp:106.78, chgPct:0.3, ts:1798606014000 },
+      { name:"Nikkei 225", chgPct:0.39 }, { name:"Dow Jones", chgPct:-0.05 }], usdinr:{ ltp:93.66, chgPct:0.1, ts:1798606613000 } });
+  assert.deepEqual(rows.slice(0, 3).map(function(r){ return r.key; }), ["breadth", "vix", "fii"], "biggest move first");
+  var crude = rows.filter(function(r){ return r.key == "crude"; })[0], dxy = rows.filter(function(r){ return r.key == "dollar"; })[0];
+  assert.equal(crude.tone, "up", "crude down is good for India");
+  assert.equal(dxy.tone, "down", "dollar up is bad for FII flows");
+  assert.equal(crude.time, "10:16 am", "crude shows its own time");
+  assert.deepEqual(m.moodReasonsRanked({}), [], "no data, no rows");
+  var news = m.newsImpact([{ title:"Oil prices jump as OPEC cuts output" }, { title:"Tata Motors Q3 results" }, { title:"RBI keeps repo rate unchanged" }], 3);
+  assert.deepEqual(news.map(function(x){ return x.tag; }), ["Crude", "RBI"], "only tagged headlines");
+  assert.ok(news.every(function(x){ return /pressure/.test(x.line) && !/because|due to/i.test(x.line); }), "pressure, never a cause");
+  assert.equal(m.nextLevels(25354, { support:25248, resistance:26050 }).line, "Above 26,050: the up case starts. Below 25,248: the down case starts.");
+  assert.equal(m.nextLevels(25354, null), null);
 });

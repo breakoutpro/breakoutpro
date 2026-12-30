@@ -21,7 +21,7 @@ import { speak as engineSpeak } from "../alerts/voiceEngine.js";
 import { dataWord } from "../utils/dataWords";
 import { useFiiDii } from "../state/fiiDiiFeed";
 import { homeMood, rangeMoodText } from "./home/homeRangeMoodModel";
-import { dailyTrend, verdictLine, moodReasonsRanked, newsImpact, nextLevels } from "./moodPageModel";
+import { dailyTrend, verdictLine, moodReasonsRanked, reasonsView, newsImpact, nextLevels } from "./moodPageModel";
 import { VerdictCard, ReasonsCard, NewsImpactCard, LevelsCard, SectorsBreadthCard } from "./MoodPageCards";
 
 // BreakoutPro - MarketMood.jsx
@@ -119,7 +119,17 @@ export default function MarketMood(props){
     }catch(e){}
     return function(){ alive = false; };
   }, []);
-  var newsList = newsImpact(newsItems, 3);
+  var crudeQ = globalItems.filter(function(g){ return g && g.name == "Crude Oil (WTI)"; })[0];
+  var dxyQ = globalItems.filter(function(g){ return g && g.name == "Dollar Index"; })[0];
+  var fxQ = data && data.macro ? data.macro.usdinr : null;
+  var newsList = newsImpact(newsItems, 3, { fiiNet:fiiLive ? fiiLive.net : null, crudeChg:crudeQ ? crudeQ.chgPct : null,
+    dxyChg:dxyQ ? dxyQ.chgPct : null, usdinrChg:fxQ ? fxQ.chgPct : null });
+  // Dec 30 (his fix): one status line - how old the data is ("Updated 2 min ago"), from the
+  // NIFTY quote's own time; "Market closed" goes in front only when the session is closed.
+  var upTs = srcTs || mm.lastUpdated || null;
+  var upMin = typeof upTs == "number" ? Math.max(0, Math.floor((Date.now() - upTs) / 60000)) : null;
+  var closedNow = session == "CLOSED" || session == "WEEKEND" || session == "POST_CLOSE" || session == "PRE_OPEN";
+  var updatedText = (closedNow ? "Closed \u2022 " : "") + (upMin == null ? "Updating..." : (upMin < 1 ? "Updated just now" : (upMin < 60 ? "Updated " + upMin + " min ago" : (upMin < 720 ? "Updated " + Math.floor(upMin / 60) + " hr ago" : "Updated " + String(formatIstTime(upTs)).split(",")[0]))));
   var levels = nextLevels(nextMove && nextMove.price ? nextMove.price.ltp : (idx.NIFTY ? idx.NIFTY.ltp : null), niftyTech);
 
   // Fires exactly once per genuine open (component mount), not on
@@ -146,14 +156,14 @@ export default function MarketMood(props){
       <div style={{background:MT.CARD,borderBottom:"1px solid "+MT.BD,position:"sticky",top:0,zIndex:5}}>
         <div style={{display:"flex",alignItems:"center",gap:10,padding:wideLayout?"6px 20px":"6px 12px",boxSizing:"border-box"}}>
           <button onClick={props.onClose} style={{background:theme.c.blueSoft,border:"none",borderRadius:8,width:30,height:30,color:MT.T1,fontSize:14,cursor:"pointer",flexShrink:0}}>&#8592;</button>
-          <div data-testid="mood-page-title" style={{fontSize:wideLayout?17:15,fontWeight:800,color:MT.T1}}>Market Mood</div>
+          <div data-testid="mood-page-title" style={{fontSize:wideLayout?17:15,fontWeight:800,color:MT.T1,whiteSpace:"nowrap"}}>Market Mood</div>
           <button onClick={onVoice} style={{background:"transparent",border:"1px solid "+MT.BLUE,borderRadius:7,padding:"4px 10px",color:MT.BLUE,fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"inherit",display:"inline-flex",alignItems:"center",gap:5}}>
             <span style={{fontSize:12}} dangerouslySetInnerHTML={{__html:"&#128266;"}}/>
             {speaking ? "Playing..." : "Listen"}
           </button>
           <div style={{fontSize:11,color:MT.T2,display:"flex",alignItems:"center",gap:4,marginLeft:"auto"}}>
             <span style={{width:6,height:6,borderRadius:"50%",background:sMeta.dot,display:"inline-block",flexShrink:0}}></span>
-            <span>{tr("nm.sess." + session, sMeta.label)}</span>
+            <span data-testid="mood-updated" style={{whiteSpace:"nowrap"}}>{updatedText}</span>
           </div>
         </div>
       </div>
@@ -170,7 +180,7 @@ export default function MarketMood(props){
         <div data-testid="mood-top" style={{display:wideLayout ? "grid" : "flex",flexDirection:"column",gridTemplateColumns:wideLayout ? "minmax(0, 1fr) minmax(0, 1fr)" : undefined,gap:wideLayout ? 10 : 10,alignItems:"start"}}>
           <div data-testid="mood-col-left" style={{display:"flex",flexDirection:"column",gap:wideLayout ? 10 : 10,minWidth:0}}>
             <VerdictCard MT={MT} c={theme.c} wide={wideLayout} tx={moodTx} mood={moodCard} trend={trend} line={vLine}/>
-            <ReasonsCard MT={MT} c={theme.c} wide={wideLayout} rows={reasons} title={niftyChg != null && niftyChg < 0 ? "Why is the market falling?" : (niftyChg != null && niftyChg > 0 ? "Why is the market rising?" : "Why is the market moving?")}/>
+            <ReasonsCard MT={MT} c={theme.c} wide={wideLayout} view={reasonsView(reasons, niftyChg)} title={niftyChg != null && niftyChg < 0 ? "Why is the market falling?" : (niftyChg != null && niftyChg > 0 ? "Why is the market rising?" : "Why is the market moving?")}/>
           </div>
           <div data-testid="mood-col-right" style={{display:"flex",flexDirection:"column",gap:wideLayout ? 10 : 10,minWidth:0}}>
             <NewsImpactCard MT={MT} c={theme.c} wide={wideLayout} list={newsList}/>
@@ -205,7 +215,6 @@ export default function MarketMood(props){
 
         <div data-testid="mood-footer" style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:8,fontSize:11.5,color:MT.T3,marginTop:4}}>
           <span>Educational market data only. Not investment advice.</span>
-          <span>{status!="ok" ? tr("nm.status.unavail") : (isLiveNow ? tr("nm.status.live") : (srcTs ? tr("nm.status.last",{t:formatIstTime(srcTs)}) : tr("nm.status.unavail")))}</span>
         </div>
       </div>
     </div>

@@ -147,8 +147,11 @@ export function moodReasonsRanked(inp){
   return rows.sort(function(a, c){ return c.impact - a.impact; });
 }
 
-// 3. News impact: the newest market headlines that name a market driver, tagged. The effect line
-// says "pressure" - a headline can add pressure, it does not prove why the market moved.
+// 3. News impact: the newest market headlines, tagged. The effect line says "pressure" - a
+// headline can add pressure, it does not prove why the market moved.
+// Dec 30 (his fix): always up to 3 (driver tags first, then the newest results / IPO / stock
+// news), and a headline whose direction goes against the data on the page is left out (FII
+// bought today -> no "FII selling" headline; crude down -> no "crude jumps" headline).
 var NEWS_TAGS = [
   { tag:"Crude", rx:/\b(crude|oil prices?|brent|opec)\b/i, line:"Oil price moves can put pressure on Indian stocks." },
   { tag:"RBI", rx:/\b(rbi|repo rate|monetary policy|reserve bank)\b/i, line:"Rate news can put pressure on banks and rate-sensitive stocks." },
@@ -156,23 +159,98 @@ var NEWS_TAGS = [
   { tag:"Dollar", rx:/\b(dollar|rupee|forex|currency)\b/i, line:"Currency moves can put pressure on foreign fund flows." },
   { tag:"Global", rx:/\b(fed|wall street|us markets?|global markets?|asian markets?|china|tariffs?|nasdaq|dow jones)\b/i, line:"World market cues can put pressure on today's mood." }
 ];
-export function newsImpact(items, max){
-  var out = [];
-  (items || []).forEach(function(n){
-    if(out.length >= (max || 3) || !n || !n.title) return;
-    var text = n.title + " " + (n.summary || "");
-    for(var i = 0; i < NEWS_TAGS.length; i++){
-      if(NEWS_TAGS[i].rx.test(text)){ out.push({ tag:NEWS_TAGS[i].tag, line:NEWS_TAGS[i].line, n:n }); return; }
-    }
-  });
+var FILL_TAGS = [
+  { tag:"Results", rx:/\b(results?|earnings|profit|revenue|q[1-4])\b/i, line:"Earnings news can put pressure on that stock and its sector." },
+  { tag:"IPO", rx:/\b(ipo|listing|listed)\b/i, line:"IPO news can pull money toward new listings." },
+  { tag:"Stocks", rx:/./, line:"Stock news can put pressure on that stock." }
+];
+var UP_WORDS = /\b(rise|rises|rising|rose|jump|jumps|jumped|surge|surges|surged|gain|gains|gained|rally|rallies|climb|climbs|soar|soars|buy|buys|buying|bought|inflows?|strengthens?|firm)\b/i;
+var DOWN_WORDS = /\b(fall|falls|falling|fell|drop|drops|dropped|slip|slips|slipped|slide|slides|plunge|plunges|decline|declines|tumble|tumbles|sell|sells|selling|sold|outflows?|weakens?|weak)\b/i;
+function headlineDir(text){
+  var u = UP_WORDS.test(text), d = DOWN_WORDS.test(text);
+  return u && !d ? 1 : (d && !u ? -1 : 0);
+}
+// ctx: { fiiNet, crudeChg, dxyChg, usdinrChg } - the numbers the page shows.
+function goesAgainst(tag, text, ctx){
+  var x = ctx || {}, dir = headlineDir(text), data = 0;
+  if(!dir) return false;
+  if(tag == "FII") data = isNum(x.fiiNet) ? Math.sign(x.fiiNet) : 0;
+  else if(tag == "Crude") data = isNum(x.crudeChg) ? Math.sign(x.crudeChg) : 0;
+  else if(tag == "Dollar") data = /\brupee\b/i.test(text) ? (isNum(x.usdinrChg) ? -Math.sign(x.usdinrChg) : 0) : (isNum(x.dxyChg) ? Math.sign(x.dxyChg) : 0);
+  return data != 0 && dir == -data;
+}
+export function newsImpact(items, max, ctx){
+  var n = max || 3, out = [], used = {};
+  var pick = function(tags, n0){
+    (items || []).forEach(function(it, i){
+      if(out.length >= n || used[i] || !it || !it.title) return;
+      var text = it.title + " " + (it.summary || "");
+      for(var k = 0; k < tags.length; k++){
+        if(tags[k].rx.test(text)){
+          if(goesAgainst(tags[k].tag, text, ctx)){ used[i] = 1; return; }
+          used[i] = 1; out.push({ tag:tags[k].tag, line:tags[k].line, n:it }); return;
+        }
+      }
+    });
+  };
+  pick(NEWS_TAGS);
+  pick(FILL_TAGS);
   return out;
 }
 
-// 4. Next levels: the daily support / resistance around the live price. There is no verified
+// 4. Key levels today: the daily support / resistance around the live price. There is no verified
 // intraday feed for this, so the card says "daily levels" and gives no minute timing.
+// Dec 30 (his fix): a price outside the levels is told plainly - "84 pts below the lower level",
+// never a negative "below" - and the case it set off is named.
 export function nextLevels(price, tech){
   if(!isNum(price) || !tech || !isNum(tech.support) || !isNum(tech.resistance) || tech.resistance <= tech.support) return null;
-  var pos = Math.max(0, Math.min(100, Math.round((price - tech.support) / (tech.resistance - tech.support) * 100)));
-  return { price:price, up:tech.resistance, down:tech.support, upPts:Math.round(tech.resistance - price), downPts:Math.round(price - tech.support), pos:pos,
-    line:"Above " + lvl(tech.resistance) + ": the up case starts. Below " + lvl(tech.support) + ": the down case starts." };
+  var up = tech.resistance, down = tech.support;
+  var state = price > up ? "above" : (price < down ? "below" : "inside");
+  var pos = Math.max(0, Math.min(100, Math.round((price - down) / (up - down) * 100)));
+  var out = { price:price, up:up, down:down, state:state, pos:pos,
+    upPts:Math.round(Math.abs(up - price)), downPts:Math.round(Math.abs(price - down)) };
+  if(state == "below"){
+    out.upText = out.upPts + " pts away";
+    out.downText = out.downPts + " pts below lower level";
+    out.badge = "Down case triggered";
+    out.line = "NIFTY is " + out.downPts + " pts below the lower level " + lvl(down) + ". A daily close back above " + lvl(down) + " ends the down case.";
+  } else if(state == "above"){
+    out.upText = out.upPts + " pts above upper level";
+    out.downText = out.downPts + " pts away";
+    out.badge = "Up case triggered";
+    out.line = "NIFTY is " + out.upPts + " pts above the upper level " + lvl(up) + ". A daily close back below " + lvl(up) + " ends the up case.";
+  } else {
+    out.upText = out.upPts + " pts above";
+    out.downText = out.downPts + " pts below";
+    out.badge = null;
+    out.line = "Above " + lvl(up) + ": the up case starts. Below " + lvl(down) + ": the down case starts.";
+  }
+  return out;
+}
+
+// Dec 30 (his fix): how the reasons are shown.
+//  - Dollar Index, USD/INR and Global are always in the rows shown (never only behind "Show all");
+//    with no data the row says so.
+//  - The top 5 other reasons by size of move join them.
+//  - When the market is falling the negative reasons come first and the positive ones sit under
+//    "Support"; when it is rising the positive ones come first and the negative ones sit under
+//    "Pressure".
+var ALWAYS = [["dollar", "Dollar Index"], ["usdinr", "USD/INR"], ["global", "Global"]];
+export function reasonsView(rows, niftyChgPct){
+  var list = (rows || []).slice();
+  ALWAYS.forEach(function(a){
+    if(!list.some(function(r){ return r.key == a[0]; })) list.push({ key:a[0], name:a[1], value:"No data right now", pct:"", tone:"flat", note:"Data not available at the moment", impact:-1, missing:true });
+  });
+  var isAlways = function(r){ return ALWAYS.some(function(a){ return a[0] == r.key; }); };
+  var others = list.filter(function(r){ return !isAlways(r); }).sort(function(a, b){ return b.impact - a.impact; });
+  var shown = others.slice(0, 5).concat(list.filter(isAlways));
+  var more = others.slice(5);
+  var dir = isNum(niftyChgPct) ? (niftyChgPct < 0 ? -1 : (niftyChgPct > 0 ? 1 : 0)) : 0;
+  var lead = dir < 0 ? "down" : (dir > 0 ? "up" : null);
+  var against = dir < 0 ? "up" : (dir > 0 ? "down" : null);
+  var rank = function(r){ return r.missing ? 3 : (lead && r.tone == lead ? 0 : (r.tone == "flat" ? 1 : 2)); };
+  var byRank = function(a, b){ return rank(a) - rank(b) || b.impact - a.impact; };
+  var main = shown.filter(function(r){ return !against || r.tone != against; }).sort(byRank);
+  var other = against ? shown.filter(function(r){ return r.tone == against; }).sort(function(a, b){ return b.impact - a.impact; }) : [];
+  return { main:main, other:other, otherTitle:dir < 0 ? "Support" : "Pressure", more:more };
 }

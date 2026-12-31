@@ -3,6 +3,7 @@ import { useSharedMood } from "../../state/sharedMood";
 import { useMarketMood } from "../../hooks/useMarketMood";
 import HomeIndexStrip from "./HomeIndexStrip";
 import HomeHub from "./HomeHub";
+import HomeWatchlistLine from "./HomeWatchlistLine";
 
 // BreakoutPro - ProHomeTerminal.jsx
 // ONE shared Home for Tablet / Laptop / Desktop (the EquityHome* wrappers
@@ -51,6 +52,8 @@ function Terminal(props){
   return (
     <div data-testid="pro-home" style={{background:c.bg,width:"100%",boxSizing:"border-box",display:"flex",flexDirection:"column",height:!guest && props.variant != "tablet" ? "calc(100vh - " + PC_CHROME_PX + "px)" : undefined,minHeight:!guest && props.variant != "tablet" ? 420 : undefined,padding:guest ? "6px 10px 12px" : (props.variant != "tablet" ? 0 : "0 0 12px"),fontFamily:"'Inter',Arial,sans-serif",color:c.text1}}>
       {!guest ? <HomeIndexStrip setTab={setTab} wide={props.variant != "tablet"}/> : null}
+      {/* Dec 31 (his ask): My Watchlist in one line on top of Home. */}
+      {!guest ? <HomeWatchlistLine setTab={setTab} wide={props.variant != "tablet"}/> : null}
       <HomeHub variant={props.variant} mm={mm} news={props.news} setTab={setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
     </div>
   );

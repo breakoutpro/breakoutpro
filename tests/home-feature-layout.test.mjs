@@ -37,12 +37,11 @@ test("no real candle -> no card (never a made-up value)", function(){
   assert.ok(!/\b(bullish|bearish|buy|sell|target|stop ?loss|signal|tip)\b/i.test(words.replace(/Rules:.*$/gm, "").replace(/not a call to buy or\s+\/\/\s*sell/, "")), "data words only");
 });
 
-test("index strip: his six, in his order; GIFT NIFTY left out with no value; no expiry on Home", async function(){
+test("index strip (Dec 31 order): NIFTY, SENSEX, BANK NIFTY after the movers; no expiry on Home", async function(){
   var src = read("src/screens/home/HomeIndexStrip.jsx");
-  assert.ok(src.indexOf("[\"NIFTY\", \"SENSEX\", \"BANKNIFTY\", \"VIX\", \"USDINR\", \"GIFT\"]") > 0);
-  assert.ok(src.indexOf("x.key != \"GIFT\" || x.value != null") > 0, "no GIFT NIFTY without a value");
-  assert.ok(src.indexOf("\"No feed\"") < 0 && src.indexOf("Data not available") < 0 || src.indexOf("(no \"No feed\", no \"Data not available\")") > 0);
-  assert.ok(src.indexOf("overflowX:\"auto\"") > 0 && src.indexOf("bp_open_index") > 0 && src.indexOf("expiryBadge(") < 0, "Dec 28: expiry only on the index / stock option pages");
+  assert.ok(src.indexOf("[\"NIFTY\", \"SENSEX\", \"BANKNIFTY\"]") > 0);
+  assert.ok(src.indexOf("\"No feed\"") < 0 && src.indexOf("Data not available") < 0);
+  assert.ok(src.indexOf("bp_open_index") > 0 && src.indexOf("bp_open_stock") > 0 && src.indexOf("expiryBadge(") < 0, "expiry only on the index / stock option pages");
   assert.ok(read("src/screens/IndexFullPage.jsx").indexOf("index-expiry-line") > 0);
   assert.ok(src.indexOf("useFastIndexQuotes()") > 0, "strip prices move in place");
 });
@@ -290,29 +289,23 @@ test("Marketaux rules: name in headline or summary, aliases, rejected tags count
   assert.ok(read("api/news.js").indexOf("\"public, s-maxage=\" + mxs") > 0);
 });
 
-test("Home index line on phone: fixed Closed/Live pill, slow looping ticker that stops under a finger; laptop as before", async function(){
+test("Home ticker (Dec 31): fixed Live / Delayed / Closed pill, endless loop that stops under a finger or the mouse", async function(){
   var src = read("src/screens/home/HomeIndexStrip.jsx");
-  assert.ok(src.indexOf("live ? \"Live\" : \"Closed\"") > 0, "pill says Live or Closed, no date");
-  assert.ok(src.indexOf("translate3d(-50%,0,0)") > 0 && src.indexOf("items.map(function(it){ return cell(it, true); })") > 0, "two copies moved by one copy: no gap, no jump");
-  assert.ok(src.indexOf("onTouchStart={tStart}") > 0 && src.indexOf("animation-play-state:paused") > 0, "finger stops it");
-  assert.ok(src.indexOf("if(wide){") > 0 && src.indexOf("data-testid=\"top-sec-stamp\"") > 0, "laptop keeps its line");
+  assert.ok(src.indexOf("\"Closed\"") > 0 && src.indexOf("\"Delayed\"") > 0 && src.indexOf("\"Live \\u2022 \"") > 0, "pill");
+  assert.ok(src.indexOf("copiesFor(") > 0 && src.indexOf("nextOffset(") > 0, "copies moved by one copy: no gap, no jump");
+  assert.ok(src.indexOf("onTouchStart:tStart") > 0 && src.indexOf("onMouseEnter:mouseIn") > 0, "finger / mouse stops it");
   var m = await import("../src/screens/home/HomeIndexStrip.jsx").catch(function(){ return null; });
-  if(m) assert.ok(m.tickerSeconds(6) >= 30, "slow: about 6 s per index");
+  if(m) assert.equal(m.tickerSeconds(13), 39, "3 s a name");
 });
 
 test("Phone index line shows points and %: up green triangle, down red triangle", async function(){
   var src = read("src/screens/home/HomeIndexStrip.jsx");
-  assert.ok(src.indexOf("    pct = changeText(it);") > 0);
+  assert.ok(src.indexOf("it.kind == \"index\" ? changeText(it) : pctText(it.chgPct)") > 0, "indexes: points + %; stocks: %");
   var m = await import("../src/screens/home/HomeIndexStrip.jsx").catch(function(){ return null; });
   if(!m) return;
   assert.equal(m.changeText({ value:25942.1, chgAbs:123.45, chgPct:0.48, digits:2 }), "\u25B2123.45 (+0.48%)");
   assert.equal(m.changeText({ value:25942.1, chgAbs:-1234.5, chgPct:-4.5, digits:2 }), "\u25BC1,234.50 (-4.50%)");
   assert.equal(m.changeText({ value:93.35, chgAbs:null, chgPct:0.45, digits:2 }).indexOf("\u25B20.42"), 0);
-});
-
-test("VIX on the index line: up red, down green, arrow shows the move", function(){
-  var src = read("src/screens/home/HomeIndexStrip.jsx");
-  assert.ok(src.indexOf("if(it.key == \"VIX\") dir = -dir;") > 0 && src.indexOf("    pct = changeText(it);") > 0);
 });
 
 test("Home signal line: only real data, green / red, his order", async function(){

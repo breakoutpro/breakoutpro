@@ -124,3 +124,20 @@ test("Auto-Poster Studio is admin only and the 9:10 AM run is scheduled", functi
   var yml = fs.readFileSync(new URL("../.github/workflows/auto-news-poster.yml", import.meta.url), "utf8");
   assert.ok(yml.indexOf('"40 3 * * *"') >= 0);
 });
+
+test("the Make.com webhook gets a JPEG poster link for Instagram, and the poster door serves fmt=jpg", async function(){
+  var eng = await import("../api/_lib/social/engine.js");
+  var env = { SOCIAL_WEBHOOK_URL:"https://hook.example/x", SESSION_SECRET:"test-session-secret-0123456789" };
+  var mv = buildMovers({ TCS:{ price:1, changePct:1 }, INFY:{ price:1, changePct:-1 } }, ist(10, 30));
+  var sent = null, realFetch = globalThis.fetch;
+  globalThis.fetch = async function(url, init){ sent = JSON.parse(init.body); return { ok:true, status:200 }; };
+  try{
+    var r = await eng.publishPayload({ k:"movers", m:mv, t:ist(10, 30) }, { env:env, store:null, scheduled:true, now:ist(10, 30) });
+    assert.ok(r.posted.webhook.ok);
+  } finally { globalThis.fetch = realFetch; }
+  assert.equal(sent.kind, "hourly_movers");
+  assert.ok(sent.imageUrlJpg.indexOf(sent.imageUrl) == 0 && /&fmt=jpg$/.test(sent.imageUrlJpg));
+  assert.deepEqual(sent.platforms, ["telegram", "instagram", "linkedin"]);
+  var api = fs.readFileSync(new URL("../api/social/news-poster.js", import.meta.url), "utf8");
+  assert.ok(api.indexOf('q.fmt == "jpg"') > 0 && api.indexOf("image/jpeg") > 0);
+});

@@ -162,7 +162,7 @@ export async function publishPayload(p, opts){
     result.posted.webhook = await sendWebhook({
       event:"breakoutpro.poster", kind:KIND_NAMES[p.k] || "news_alert", scheduled:!!opts.scheduled,
       platforms:platformList(env, !!opts.scheduled), title:caps.title || null,
-      imageUrl:imageUrl, caption:caps.en, caption_te:caps.te, caption_short:caps.short, hashtags:caps.tags,
+      imageUrl:imageUrl, imageUrlJpg:imageUrl + "&fmt=jpg", caption:caps.en, caption_te:caps.te, caption_short:caps.short, hashtags:caps.tags,
       tone:p.k == "news" ? p.s.tone : null, symbol:p.k == "news" ? p.s.sym : null, headline:p.k == "news" ? p.s.headline : null,
       priority:priority, createdAt:new Date(now).toISOString()
     }, env);

@@ -13,6 +13,7 @@
 // GET  /api/social/news-poster?kind=movers[&format=json]     Hourly Market Movers poster
 //      (format=json also returns "post": the title, key levels and hashtags the admin
 //       Auto-Poster Studio shows in its "Copy Title & Hashtags" box; &fresh=1 skips the cache)
+// GET  /api/social/news-poster?d=...&sig=...&fmt=jpg  the same signed poster as JPEG (for Instagram)
 // GET  /api/social/news-poster?d=...&sig=...        PNG of one signed poster (the link sent to
 //                                                    Telegram / the social webhook); unsigned or
 //                                                    altered content is refused
@@ -30,6 +31,7 @@
 import { verifySession } from "../_lib/alertAuth.js";
 import { buildPayload, buildDailyPayload, payloadPng, payloadCaptions, publishPayload, studioCopy } from "../_lib/social/engine.js";
 import { signPayload, verifyPayload, publicStatus, openSocialStore } from "../_lib/social/publish.js";
+import { jpegPhoto } from "../_lib/imageShrink.js";
 import { findStory, storyUrls, linkFromId, storyHtml, storyImage, storyPicture } from "../_lib/social/newsShare.js";
 
 function bearer(req){
@@ -92,7 +94,19 @@ export default async function handler(req, res){
       if(q.d || q.sig){
         var p = verifyPayload(String(q.d || ""), String(q.sig || ""));
         if(!validPayload(p)) return res.status(403).json({ ok:false, reason:"bad_signature" });
-        return sendPng(res, await payloadPng(p), "public, max-age=86400, s-maxage=604800, immutable");
+        var png = await payloadPng(p);
+        // &fmt=jpg: the same poster as JPEG (Instagram's API takes JPEG only). PNG if it cannot.
+        if(q.fmt == "jpg"){
+          var jp = await jpegPhoto(png, 1080, p.k == "daily" ? 1350 : 1080);
+          if(jp){
+            res.setHeader("Content-Type", "image/jpeg");
+            res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800, immutable");
+            res.setHeader("Content-Length", String(jp.length));
+            res.statusCode = 200;
+            return res.end(jp);
+          }
+        }
+        return sendPng(res, png, "public, max-age=86400, s-maxage=604800, immutable");
       }
       var kind = q.kind == "daily" ? "daily" : (["wrap", "premarket", "movers"].indexOf(q.kind) >= 0 ? q.kind : "news");
       var built = kind == "daily" ? await buildDailyPayload({}) : await buildPayload(kind, kind == "news" ? { mode:"preview", store:openSocialStore() } : {});

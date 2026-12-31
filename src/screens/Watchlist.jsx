@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useWatchlist } from "../hooks/useWatchlist";
+import { useWatchlist, WATCHLIST_SEED } from "../hooks/useWatchlist";
 import { useTheme } from "../theme/ThemeProvider";
 import { useQuotes } from "../market/useQuotes";
 import QuoteBadge from "../market/QuoteBadge";
@@ -17,7 +17,7 @@ var BG="#07111F",CARD="#101B2E",BD="#1E3A5F",BLUE="#3B82F6",BLUE2="#60A5FA",UP="
 
 // Stable module-level reference - this screen's own historical first-run
 // seed, preserved exactly as before via the hook's optional customDefault.
-var LEGACY_DEFAULT_SEED = ["NIFTY 50","BANKNIFTY","RELIANCE","TCS","HDFCBANK"];
+var LEGACY_DEFAULT_SEED = WATCHLIST_SEED;
 
 
 

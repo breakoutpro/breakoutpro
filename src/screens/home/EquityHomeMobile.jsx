@@ -3,6 +3,7 @@ import { useSharedMood } from "../../state/sharedMood";
 import { useTheme } from "../../theme/ThemeProvider";
 import HomeIndexStrip from "./HomeIndexStrip";
 import HomeHub from "./HomeHub";
+import HomeWatchlistLine from "./HomeWatchlistLine";
 
 // BreakoutPro - EquityHomeMobile.jsx
 // Mobile Home (360-430px).
@@ -38,6 +39,8 @@ function MobileHome(props){
   return (
     <div data-testid="mobile-home" style={{background:c.bg,minHeight:"100%",width:"100%",boxSizing:"border-box",overflowX:"hidden",fontFamily:"'Inter',Arial,sans-serif",paddingBottom:16,color:c.text1}}>
       {!guest ? <HomeIndexStrip setTab={props.setTab}/> : null}
+      {/* Dec 31 (his ask): My Watchlist in one line on top of Home. */}
+      {!guest ? <HomeWatchlistLine setTab={props.setTab}/> : null}
       <div style={{padding:guest ? "8px 10px 0" : 0,boxSizing:"border-box"}}>
         <HomeHub variant="mobile" mm={props.mm} news={props.news} setTab={props.setTab} onStock={props.onStock} onScalp={props.onScalp} onOptions={props.onOptions} user={props.user} isPrem={props.isPrem} isAdmin={props.isAdmin} onLogin={props.onLogin}/>
       </div>

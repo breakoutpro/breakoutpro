@@ -8,6 +8,9 @@ import { useState, useEffect } from "react";
 var KEY = "bp_watchlist";
 var EVT = "bp_watchlist_change";
 var DEFAULT = ["NIFTY","RELIANCE","HDFCBANK"];
+// Dec 31: the Watchlist screen's first-run list, shared so Home's My Watchlist line shows the same
+// stocks as the Watchlist screen before the user changes anything.
+export var WATCHLIST_SEED = ["NIFTY 50","BANKNIFTY","RELIANCE","TCS","HDFCBANK"];
 
 function readRaw(){
   try{

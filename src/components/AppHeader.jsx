@@ -2,11 +2,12 @@ import { useTheme } from "../theme/ThemeProvider";
 import BrandLogo from "./BrandLogo";
 import AuthButton from "./AuthButton";
 import LangPicker from "./LangPicker";
+import BellButton from "./BellButton";
 
 // BreakoutPro - components/AppHeader.jsx
 // Dec 24 (his ask, Bloomberg India + Investing.com look): the clean top header.
 //   Left : B BREAKOUT PRO logo (tap = Home)
-//   Right: notification bell, search icon and a crisp orange "Get Pro" button
+//   Right: notification bell (Dec 31: red number for today's watchlist alerts, BellButton.jsx), search icon and a crisp orange "Get Pro" button
 // A black bar in Light and Dark mode, like the Bloomberg app. A Pro member sees no Get Pro
 // button. A visitor (not logged in) sees the theme switch and the Login / Sign Up button.
 // Used on phone and tablet by App.jsx; the laptop header (GlobalHeader) uses the same pieces.
@@ -60,7 +61,7 @@ export default function AppHeader(props){
         <LangPicker color="#FFFFFF" compact={true} height={40} fontSize={11.5}/>
         {guest ? <ThemeSwitch/> : null}
         {guest ? <span style={{marginLeft:4,display:"flex"}}><AuthButton short={true} height={30} fontSize={12} onClick={props.onLogin}/></span> : null}
-        {!guest ? <button type="button" aria-label="Alerts" title="Alerts" onClick={function(){ setTab("alerts"); }} style={icon}><BellIcon/></button> : null}
+        {!guest ? <BellButton setTab={setTab}/> : null}
         {!guest ? <button type="button" aria-label="Search" title="Search" onClick={function(){ setTab("search"); }} style={icon}><SearchIcon/></button> : null}
         {!guest && !props.isPrem ? <span style={{marginLeft:4,display:"flex"}}><GetProButton padX={10} onClick={function(){ setTab("sub"); }}/></span> : null}
       </div>
